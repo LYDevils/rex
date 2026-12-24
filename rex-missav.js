@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.0",
+  version: "1.4.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -248,9 +248,12 @@ async function loadDetail(link) {
   if (idx && idx[2] !== "ranking") {
     const listHtml = await fetchHtml(link);
     let name = idx[2]; try { name = decodeURIComponent(idx[2]); } catch (e) {}
+    const children = parseList(listHtml);
+    // Rex video detail renders relatedItems; childItems alone is only
+    // documented for music albumList, so provide both.
     return { id: idx[1] + ":" + idx[2], type: "url", link: link, title: name,
       mediaType: "movie", description: name + " 的影片列表",
-      childItems: parseList(listHtml) };
+      childItems: children, relatedItems: children };
   }
   const html = await fetchHtml(link);
   const $ = Widget.html.load(html);
@@ -261,11 +264,23 @@ async function loadDetail(link) {
   const streams = extractStreams(html);
   if (!streams.length) throw new Error("未找到播放源（可能需要登录或站点结构已变化）");
   cacheStreams(link, streams);
+  // Cast: Rex detail field is peoples [{id,title,avatar,role}].
+  const peoples = []; const seenPeople = {};
+  $("a[href*='/cn/actresses/']").each(function () {
+    const a = $(this); const href = a.attr("href") || "";
+    const m = href.match(/\/cn\/actresses\/([^/?#]+)/);
+    if (!m || m[1] === "ranking" || seenPeople[m[1]]) return;
+    const name = a.text().trim().replace(/\s+/g, " ");
+    if (!name || name.length > 30) return;
+    seenPeople[m[1]] = 1;
+    peoples.push({ id: "actresses:" + m[1], title: name, role: "女优" });
+  });
   // Single episode only; quality variants are playback resources via loadResource.
   return {
     id: slug, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
     description: desc, mediaType: "movie",
+    peoples: peoples.length ? peoples : undefined,
     videoUrl: streams[0],
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: [{

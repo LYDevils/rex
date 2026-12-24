@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.0",
+  version: "1.4.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 0,
@@ -414,9 +414,12 @@ async function loadDetail(link) {
     try { name = decodeURIComponent(name); } catch (e) {}
     const $t = Widget.html.load(listHtml);
     const t = ($t("h1").first().text() || "").trim();
+    const children = parseList(listHtml, b0);
+    // Rex video detail renders relatedItems; childItems alone is only
+    // documented for music albumList, so provide both.
     return { id: "idx:" + link, type: "url", link: link, title: t || name,
       mediaType: "movie", description: (t || name) + " 的影片列表",
-      childItems: parseList(listHtml, b0) };
+      childItems: children, relatedItems: children };
   }
   const b = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
   const html = await fetchHtml(link, b + "/");
@@ -430,10 +433,26 @@ async function loadDetail(link) {
     throw new Error("未找到播放源：播放器 iframe 未返回直链，可能需先在 Rex 内置浏览器打开该站过验证，或站点结构已变化");
   }
   const idm = link.match(DETAIL_RE);
+  // Cast from JSON-LD "actor": Rex detail field is peoples [{id,title,avatar,role}].
+  const peoples = []; const seenPeople = {};
+  const actorRe = /"actor"\s*:\s*\[([\s\S]*?)\]/;
+  const am = html.match(actorRe);
+  if (am) {
+    const personRe = /"name"\s*:\s*"([^"]+)"(?:\s*,\s*"url"\s*:\s*"([^"]+)")?/g;
+    let pm;
+    while ((pm = personRe.exec(am[1])) !== null) {
+      const name = pm[1].trim();
+      if (!name || seenPeople[name]) continue;
+      seenPeople[name] = 1;
+      const uid = (pm[2] || "").match(/actor\/detail\/([0-9a-f-]{36})/i);
+      peoples.push({ id: uid ? uid[1] : name, title: name, role: "女优" });
+    }
+  }
   return {
     id: idm ? idm[1] : link, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
-    description: desc, mediaType: "movie", videoUrl: streams[0], playerType: "system",
+    description: desc, mediaType: "movie", peoples: peoples.length ? peoples : undefined,
+    videoUrl: streams[0], playerType: "system",
     customHeaders: streamHeaders(info.referer),
     // Single episode only; quality variants are playback resources via loadResource.
     episodeItems: [{
