@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.2.1",
+  version: "1.2.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -215,54 +215,117 @@ function collectEmbedUrls(html, b) {
   return urls.slice(0, 6);
 }
 
-function cacheStreams(link, streams) {
-  try { Widget.storage.set("javrate:streams:" + link, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {}
+function cacheStreams(link, streams, referer) {
+  try { Widget.storage.set("javrate:streams:" + link, JSON.stringify({ t: Date.now(), streams: streams, referer: referer || link })); } catch (e) {}
 }
 function cachedStreams(link) {
   try {
     const raw = Widget.storage.get("javrate:streams:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o.streams;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
   } catch (e) {}
   return null;
 }
 
+// Returns { streams, referer }: referer is the page the stream was found on
+// (player iframe page when embedded), which the CDN usually checks.
 async function getStreams(link, html) {
   const cached = cachedStreams(link);
   if (cached) return cached;
   const b = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
   if (!html) html = await fetchHtml(link, b + "/");
-  // 1) streams directly in detail page (incl. __NEXT_DATA__ / player config JSON)
   let streams = extractStreams(html);
-  // 2) player iframe pages
+  let referer = link;
   if (!streams.length) {
     const embeds = collectEmbedUrls(html, b);
     for (const u of embeds) {
       try {
         const found = extractStreams(await fetchHtml(u, link));
         for (const s of found) if (streams.indexOf(s) < 0) streams.push(s);
-        if (streams.length) break;
+        if (streams.length) { referer = u; break; }
       } catch (e) { /* try next embed */ }
     }
   }
-  if (streams.length) cacheStreams(link, streams);
-  return streams;
+  if (streams.length) cacheStreams(link, streams, referer);
+  return { streams: streams, referer: referer };
+}
+
+function streamHeaders(referer) {
+  const origin = (referer || "").replace(/^(https?:\/\/[^/]+).*$/, "$1");
+  return { Referer: referer, Origin: origin, "User-Agent": UA };
+}
+
+// Expand an HLS master playlist into per-resolution variants.
+// JavRate playlist.m3u8 carries no resolution in its URL; variants live inside.
+function parseMasterPlaylist(text, playlistUrl) {
+  if (!text || text.indexOf("#EXT-X-STREAM-INF") < 0) return [];
+  const dir = playlistUrl.replace(/[^/]*$/, "");
+  const origin = playlistUrl.replace(/^(https?:\/\/[^/]+).*$/, "$1");
+  const lines = text.split(/\r?\n/);
+  const variants = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (line.indexOf("#EXT-X-STREAM-INF") !== 0) continue;
+    const res = line.match(/RESOLUTION=(\d+)x(\d+)/i);
+    const bw = line.match(/BANDWIDTH=(\d+)/i);
+    let uri = "";
+    for (let j = i + 1; j < lines.length; j++) {
+      const t = lines[j].trim();
+      if (!t) continue;
+      if (t.charAt(0) !== "#") uri = t;
+      break;
+    }
+    if (!uri) continue;
+    let url;
+    if (/^https?:\/\//i.test(uri)) url = uri;
+    else if (uri.indexOf("//") === 0) url = "https:" + uri;
+    else if (uri.charAt(0) === "/") url = origin + uri;
+    else url = dir + uri;
+    const height = res ? Number(res[2]) : qualityNum(url);
+    variants.push({ url: url, height: height, bandwidth: bw ? Number(bw[1]) : 0 });
+  }
+  variants.sort(function (x, y) { return (y.height - x.height) || (y.bandwidth - x.bandwidth); });
+  const seen = {};
+  return variants.filter(function (v) {
+    const k = v.height || v.url;
+    if (seen[k]) return false;
+    seen[k] = 1;
+    return true;
+  });
+}
+
+async function expandStreams(streams, referer) {
+  const out = [];
+  for (const u of streams) {
+    const q = qualityNum(u);
+    if (q || !/\.m3u8(\?|$)/i.test(u)) { out.push({ url: u, height: q }); continue; }
+    let variants = [];
+    try {
+      const r = await Widget.http.get(u, { headers: streamHeaders(referer) });
+      variants = parseMasterPlaylist(typeof r.data === "string" ? r.data : String(r.data || ""), u);
+    } catch (e) { /* keep master as-is */ }
+    if (variants.length) {
+      for (const v of variants) out.push(v);
+    } else {
+      out.push({ url: u, height: 0 });
+    }
+  }
+  out.sort(function (x, y) { return y.height - x.height; });
+  return out;
 }
 
 // Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
 async function loadResource(params) {
   const link = (params && params.link) || "";
   if (!/^https?:\/\/(www\.)?javrate\.com\//i.test(link)) return [];
-  const streams = await getStreams(link);
-  const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
-    .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
-  const list = qualities.length ? qualities : streams;
-  return list.map(function (u) {
-    const q = qualityNum(u);
-    return { name: "JavRate", url: u,
-      description: q ? q + "P" : "自动画质",
-      customHeaders: { Referer: link, "User-Agent": UA } };
+  const info = await getStreams(link);
+  const list = await expandStreams(info.streams, info.referer);
+  return list.map(function (v) {
+    return { name: "JavRate", url: v.url,
+      description: v.height ? v.height + "P" : "自动画质",
+      playerType: "system",
+      customHeaders: streamHeaders(info.referer) };
   });
 }
 
@@ -273,7 +336,8 @@ async function loadDetail(link) {
   const title = ($("h1").first().text() || $("meta[property='og:title']").attr("content") || link).trim();
   const cover = absUrl($("meta[property='og:image']").attr("content") || "", b);
   const desc = $("meta[property='og:description']").attr("content") || "";
-  const streams = await getStreams(link, html);
+  const info = await getStreams(link, html);
+  const streams = info.streams;
   if (!streams.length) {
     throw new Error("未找到播放源：播放器 iframe 未返回直链，可能需先在 Rex 内置浏览器打开该站过验证，或站点结构已变化");
   }
@@ -281,14 +345,14 @@ async function loadDetail(link) {
   return {
     id: idm ? idm[1] : link, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
-    description: desc, mediaType: "movie", videoUrl: streams[0],
-    customHeaders: { Referer: link, "User-Agent": UA },
+    description: desc, mediaType: "movie", videoUrl: streams[0], playerType: "system",
+    customHeaders: streamHeaders(info.referer),
     // Single episode only; quality variants are playback resources via loadResource.
     episodeItems: [{
       id: (idm ? idm[1] : link) + "-1", type: "url", link: link, title: "正片",
-      season: 1, episode: 1, videoUrl: streams[0],
+      season: 1, episode: 1, videoUrl: streams[0], playerType: "system",
       posterPath: cover, coverUrl: cover,
-      customHeaders: { Referer: link, "User-Agent": UA }
+      customHeaders: streamHeaders(info.referer)
     }]
   };
 }
