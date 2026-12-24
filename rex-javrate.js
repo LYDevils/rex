@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.10",
+  version: "1.4.11",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 1,
@@ -30,7 +30,7 @@ var WidgetMetadata = {
     { id: "issuers", title: "A片厂商", functionName: "load_issuers", type: "video", params: [{ name: "page", title: "页码", type: "page" }], cacheDuration: 0 },
     { id: "keywords", title: "全部标签", functionName: "load_keywords", type: "video", params: [], cacheDuration: 0 },
     { id: "moviesets", title: "全部专辑", functionName: "load_moviesets", type: "video", params: [{ name: "page", title: "页码", type: "page" }], cacheDuration: 0 },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 0, params: [] }
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 5, params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search",
     params: [{ name: "page", title: "页码", type: "page" }] }
@@ -81,7 +81,7 @@ var DETAIL_RE = /\/movie\/detail\/([0-9a-fA-F-]{36})\.html/;
 var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Also covers the front-tag category ids /menu/uncensored, /menu/censored,
 // /movie/subtitle (plus sibling list pages), so genreId clicks resolve.
-var INDEX_PATH_RE = /^\/(actor\/detail\/[0-9a-f-]{36}\.html|issuer\/[^/?#]+|keywords\/movie\/[^/?#]+|moviesets\/[^/?#]+|menu\/(uncensored|censored|chinese)|movie\/(subtitle|demosaic|new)|search\/[^/?#]+)$/i;
+var INDEX_PATH_RE = /^\/(actor\/(detail|movie)\/[0-9a-f-]{36}\.html|issuer\/[^/?#]+|keywords\/movie\/[^/?#]+|moviesets\/[^/?#]+|menu\/(uncensored|censored|chinese)|movie\/(subtitle|demosaic|new)|search\/[^/?#]+)$/i;
 
 function stripPrefix(path) {
   return path.replace(/^\/[a-z0-9]{6}(?=\/(actor|issuer|keywords|moviesets|movie|menu|search)\/)/, "");
@@ -132,16 +132,48 @@ function filterPath(params) {
   if (p) return resolveIndexPath(p, "people");
   return "";
 }
+// Actress profile page /actor/detail/<uuid>.html only ever shows the first
+// 20 films and ignores ?page= (verified via Loon 2026-12-25: 河北彩花
+// profile = 20 cards, ?page=2/3 byte-identical). The full filmography is
+// the "收錄:N部" link on that page: /actor/movie/<other-id>.html, 20/page,
+// ?page=N works (45 total = 20/20/5), page beyond last clamps to last page.
+function actorMoviePath(html) {
+  const m = String(html || "").match(/href="([^"]*\/actor\/movie\/[0-9a-f-]{36}\.html)"/i);
+  if (!m) return "";
+  return stripPrefix(m[1].replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0]);
+}
+async function resolveActorListPath(b, path) {
+  const m = path.match(/^\/actor\/detail\/([0-9a-f-]{36})\.html$/i);
+  if (!m) return path;
+  const key = "javrate:actorMovie:" + m[1];
+  try {
+    const cached = Widget.storage.get(key);
+    if (cached) return cached;
+  } catch (e) {}
+  const moviePath = actorMoviePath(await fetchHtml(b + path, b + "/"));
+  if (moviePath) {
+    try { Widget.storage.set(key, moviePath); } catch (e) {}
+    return moviePath;
+  }
+  return path;
+}
 async function loadFilterList(params, path) {
   const b = base(params);
   const page = Number(params.page) || 1;
+  path = await resolveActorListPath(b, path);
   const enc = encodeURI(decodeURI(path));
   const candidates = page > 1 ? [b + enc + "?page=" + page] : [b + enc];
   let lastErr = null;
   for (const url of candidates) {
     try {
-      const items = parseList(await fetchHtml(url, b + "/"), b);
+      const html = await fetchHtml(url, b + "/");
+      // Beyond-last page clamps to the last page (title 第N頁/第N页);
+      // signal end-of-list instead of repeating the last page's items.
+      const pm = html.match(/第(\d+)[頁页]/);
+      if (page > 1 && pm && Number(pm[1]) < page) return [];
+      const items = parseList(html, b);
       if (items.length) return items;
+      if (page > 1) return [];
     } catch (e) { lastErr = e; }
   }
   if (lastErr) throw lastErr;
@@ -501,21 +533,38 @@ async function expandStreams(streams, referer) {
 
 // Playback resources: one entry per quality. Rex guide example:
 // [{ name: "线路 1", url, description: "1080P", customHeaders, playerType }]
-// Mia device 2026-12-25 still showed only 其他: loadResource likely failed or
-// was keyed by a non-canonical link, so Rex fell back to detail videoUrl.
-// Canonicalize every link form to the same detail URL loadDetail caches under,
-// never throw (retry once), and put quality in name too as belt-and-braces.
+// Mia device 2026-12-25 still showed only 其他 (Rex fallback to detail
+// videoUrl). Align return shape exactly with MissAV (which groups fine on
+// her device): plain name, description "1080P", no undocumented fields.
+// Resolve the film from ANY param form Rex may pass (guide: id/type/
+// seriesName/episodeName/season/episode/link, all strings): detail link,
+// episode id "<uuid>-1", bare uuid, or 番号 inside seriesName/title.
+// Only return [] when nothing identifies a JavRate film (other modules'
+// detail pages must not get our resources).
 async function loadResource(params) {
-  let link = (params && params.link) || "";
+  params = params || {};
+  let link = params.link || "";
   if (link && typeof link === "object") link = link.link || link.id || "";
   link = String(link || "").trim();
-  if (/^https?:\/\//i.test(link) && !/^https?:\/\/(www\.)?javrate\.com\//i.test(link)) return [];
   let m = link.match(DETAIL_RE);
   if (!m) {
-    const id = String((params && params.id) || "").replace(/-1$/, "");
+    const id = String(params.id || "").trim().replace(/-\d+$/, "");
     if (UUID_RE.test(id)) m = [null, id];
     else if (UUID_RE.test(link)) m = [null, link];
-    else return [];
+  }
+  if (!m) {
+    // 番号 fallback: search the site, take the first film.
+    const text = [params.seriesName, params.episodeName, params.title]
+      .filter(Boolean).join(" ");
+    const cm = text.match(/[A-Za-z]{2,6}-\d{2,5}/);
+    if (!cm) return [];
+    try {
+      const items = parseList(await fetchHtml(
+        "https://www.javrate.com/search/" + encodeURIComponent(cm[0].toLowerCase()),
+        "https://www.javrate.com/"), "https://www.javrate.com");
+      if (!items.length || !UUID_RE.test(items[0].id)) return [];
+      m = [null, items[0].id];
+    } catch (e) { return []; }
   }
   link = "https://www.javrate.com/movie/detail/" + m[1] + ".html";
   let info = null, list = [];
@@ -530,10 +579,10 @@ async function loadResource(params) {
   if (!list.length) return [];
   return list.map(function (v) {
     const q = v.height ? v.height + "P" : "自动画质";
-    return { name: "JavRate " + q, url: v.url,
-      description: q, quality: q,
+    return { name: "JavRate", url: v.url,
+      description: q,
       playerType: "app",
-      customHeaders: streamHeaders(info ? info.referer : link) };
+      customHeaders: { Referer: info ? info.referer : link, "User-Agent": UA } };
   });
 }
 
@@ -615,6 +664,8 @@ async function loadDetail(link) {
     idxPath = resolveIndexPath(link);
   }
   if (idxPath) {
+    // Actress profile only holds first 20; use her /actor/movie/ list page.
+    idxPath = await resolveActorListPath(b0, idxPath);
     const fetchUrl = b0 + encodeURI(decodeURI(idxPath));
     const listHtml = await fetchHtml(fetchUrl, b0 + "/");
     let name = idxPath.split("/").pop().replace(/\.html$/, "");
