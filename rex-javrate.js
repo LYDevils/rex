@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.3.8",
+  version: "1.4.0",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 0,
@@ -24,6 +24,12 @@ var WidgetMetadata = {
     { id: "uncensored", title: "无码A片", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "censored", title: "日本A片", functionName: "load_censored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "demosaic", title: "无码破解", functionName: "load_demosaic", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese", title: "国产AV", functionName: "load_chinese", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "subtitle", title: "中文字幕", functionName: "load_subtitle", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "actors", title: "AV女优", functionName: "load_actors", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "issuers", title: "A片厂商", functionName: "load_issuers", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "keywords", title: "全部标签", functionName: "load_keywords", type: "video", params: [] },
+    { id: "moviesets", title: "全部专辑", functionName: "load_moviesets", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 0, params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search",
@@ -132,6 +138,56 @@ async function load_best(params) { return loadCatalog(Object.assign({}, params, 
 async function load_uncensored(params) { return loadCatalog(Object.assign({}, params, { path: "/menu/uncensored" })); }
 async function load_censored(params) { return loadCatalog(Object.assign({}, params, { path: "/menu/censored" })); }
 async function load_demosaic(params) { return loadCatalog(Object.assign({}, params, { path: "/movie/demosaic" })); }
+async function load_chinese(params) { return loadCatalog(Object.assign({}, params, { path: "/menu/chinese" })); }
+async function load_subtitle(params) { return loadCatalog(Object.assign({}, params, { path: "/movie/subtitle" })); }
+
+
+// Index pages (actors/issuers/keywords/moviesets): entries link to a list
+// page; loadDetail turns that list page into childItems (Rex second level).
+function parseIndex(html, b, re) {
+  const $ = Widget.html.load(html);
+  const items = []; const seen = {};
+  $("a[href]").each(function () {
+    const a = $(this); const href = a.attr("href") || "";
+    const path = href.replace(/^https?:\/\/[^/]+/, "").replace(/^\/[a-z0-9]{6}(?=\/(actor|issuer|keywords|moviesets)\/)/, "");
+    const m = path.match(re);
+    if (!m || seen[path]) return;
+    seen[path] = 1;
+    let name = a.text().trim().replace(/\s+/g, " ");
+    let sub = "";
+    const sm = name.match(/^(.*?)\s*(?:收錄出品A片|收錄)[:：]\s*(\d+.*)$/);
+    if (sm) { name = sm[1]; sub = sm[2]; }
+    if (!name || name.length > 30) {
+      try { name = decodeURIComponent(path.split("/").pop().replace(/\.html$/, "")); } catch (e) { name = path; }
+    }
+    const img = a.find("img").first();
+    const cover = absUrl(img.attr("data-src") || img.attr("src") || "", b);
+    items.push({ id: "idx:" + path, type: "url", link: b + path, title: name,
+      subtitle: sub || undefined,
+      posterPath: cover || undefined, coverUrl: cover || undefined, mediaType: "movie",
+      customHeaders: { Referer: b + "/", "User-Agent": UA } });
+  });
+  return items;
+}
+async function load_actors(params) {
+  const b = base(params); const page = Number(params.page) || 1;
+  const url = b + (page > 1 ? "/actor/list/1-0-" + page + ".html" : "/actor/list");
+  return parseIndex(await fetchHtml(url, b + "/"), b, /^\/actor\/detail\/[0-9a-f-]{36}\.html$/i);
+}
+async function load_issuers(params) {
+  const b = base(params); const page = Number(params.page) || 1;
+  const url = b + "/issuer" + (page > 1 ? "?page=" + page : "");
+  return parseIndex(await fetchHtml(url, b + "/"), b, /^\/issuer\/[^/?#]+$/);
+}
+async function load_keywords(params) {
+  const b = base(params);
+  return parseIndex(await fetchHtml(b + "/keywords/movie", b + "/"), b, /^\/keywords\/movie\/[^/?#]+$/);
+}
+async function load_moviesets(params) {
+  const b = base(params); const page = Number(params.page) || 1;
+  const url = b + "/moviesets" + (page > 1 ? "?page=" + page : "");
+  return parseIndex(await fetchHtml(url, b + "/"), b, /^\/moviesets\/[^/?#]+$/);
+}
 
 async function search(params) {
   const kw = (params.keyword || "").trim().toLowerCase();
@@ -339,6 +395,7 @@ async function expandStreams(streams, referer) {
 async function loadResource(params) {
   const link = (params && params.link) || "";
   if (!/^https?:\/\/(www\.)?javrate\.com\//i.test(link)) return [];
+  if (!DETAIL_RE.test(link)) return [];
   const info = await getStreams(link);
   const list = await expandStreams(info.streams, info.referer);
   return list.map(function (v) {
@@ -350,6 +407,17 @@ async function loadResource(params) {
 }
 
 async function loadDetail(link) {
+  const b0 = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
+  if (/\/(actor\/detail\/|issuer\/|keywords\/movie\/|moviesets\/)/.test(link) && !DETAIL_RE.test(link)) {
+    const listHtml = await fetchHtml(link, b0 + "/");
+    let name = link.split("/").pop().replace(/\.html$/, "");
+    try { name = decodeURIComponent(name); } catch (e) {}
+    const $t = Widget.html.load(listHtml);
+    const t = ($t("h1").first().text() || "").trim();
+    return { id: "idx:" + link, type: "url", link: link, title: t || name,
+      mediaType: "movie", description: (t || name) + " 的影片列表",
+      childItems: parseList(listHtml, b0) };
+  }
   const b = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
   const html = await fetchHtml(link, b + "/");
   const $ = Widget.html.load(html);

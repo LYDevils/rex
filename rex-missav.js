@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.2.1",
+  version: "1.4.0",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -18,6 +18,31 @@ var WidgetMetadata = {
     { id: "uncensored-leak", title: "无码流出", functionName: "load_uncensored_leak", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "fc2", title: "FC2", functionName: "load_fc2", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "madou", title: "麻豆传媒", functionName: "load_madou", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "vr", title: "VR", functionName: "load_vr", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "siro", title: "SIRO", functionName: "load_siro", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "luxu", title: "LUXU", functionName: "load_luxu", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "gana", title: "GANA", functionName: "load_gana", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "maan", title: "PRESTIGE PREMIUM", functionName: "load_maan", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "scute", title: "S-CUTE", functionName: "load_scute", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ara", title: "ARA", functionName: "load_ara", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "heyzo", title: "HEYZO", functionName: "load_heyzo", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tokyohot", title: "东京热", functionName: "load_tokyohot", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "1pondo", title: "一本道", functionName: "load_1pondo", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "caribbeancom", title: "Caribbeancom", functionName: "load_caribbeancom", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "caribbeancompr", title: "Caribbeancompr", functionName: "load_caribbeancompr", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "10musume", title: "10musume", functionName: "load_10musume", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pacopacomama", title: "pacopacomama", functionName: "load_pacopacomama", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "gachinco", title: "Gachinco", functionName: "load_gachinco", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xxxav", title: "XXX-AV", functionName: "load_xxxav", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "marriedslash", title: "人妻斩", functionName: "load_marriedslash", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "naughty4610", title: "顽皮4610", functionName: "load_naughty4610", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "naughty0930", title: "顽皮0930", functionName: "load_naughty0930", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "twav", title: "TWAV", functionName: "load_twav", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "furuke", title: "Furuke", functionName: "load_furuke", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "actresses", title: "女优一览", functionName: "load_actresses", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "actresses-ranking", title: "女优排行", functionName: "load_actresses_ranking", type: "video", params: [] },
+    { id: "genres", title: "类型", functionName: "load_genres", type: "video", params: [] },
+    { id: "makers", title: "发行商", functionName: "load_makers", type: "video", params: [] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search",
@@ -43,10 +68,10 @@ function parseList(html) {
     const card = $(this);
     const a = card.find("a[href*='/cn/']").first();
     const href = a.attr("href") || "";
-    const m = href.match(/\/cn\/([a-z0-9][a-z0-9-]*)\/?$/i);
+    const m = href.match(/\/cn\/([a-z0-9][a-z0-9_-]*)\/?$/i);
     if (!m || seen[m[1]]) return;
     const slug = m[1];
-    if (["new","today-hot","weekly-hot","monthly-hot","chinese-subtitle","release","vip","genres","actresses","makers","uncensored-leak","fc2","madou"].indexOf(slug) >= 0) return;
+    if (["new","today-hot","weekly-hot","monthly-hot","chinese-subtitle","release","vip","genres","actresses","makers","uncensored-leak","fc2","madou","vr","siro","luxu","gana","maan","scute","ara","heyzo","tokyohot","1pondo","caribbeancom","caribbeancompr","10musume","pacopacomama","gachinco","xxxav","marriedslash","naughty4610","naughty0930","twav","furuke","klive","clive","saved","playlists","history","contact","ads","terms","upload","articles"].indexOf(slug) >= 0) return;
     seen[slug] = 1;
     const img = card.find("img[data-src]").first();
     const cover = img.attr("data-src") || "";
@@ -80,6 +105,60 @@ async function load_release(params) { return loadCatalog(Object.assign({}, param
 async function load_uncensored_leak(params) { return loadCatalog(Object.assign({}, params, { category: "uncensored-leak" })); }
 async function load_fc2(params) { return loadCatalog(Object.assign({}, params, { category: "fc2" })); }
 async function load_madou(params) { return loadCatalog(Object.assign({}, params, { category: "madou" })); }
+
+async function load_vr(params) { return loadCatalog(Object.assign({}, params, { category: "genres/VR" })); }
+async function load_siro(params) { return loadCatalog(Object.assign({}, params, { category: "siro" })); }
+async function load_luxu(params) { return loadCatalog(Object.assign({}, params, { category: "luxu" })); }
+async function load_gana(params) { return loadCatalog(Object.assign({}, params, { category: "gana" })); }
+async function load_maan(params) { return loadCatalog(Object.assign({}, params, { category: "maan" })); }
+async function load_scute(params) { return loadCatalog(Object.assign({}, params, { category: "scute" })); }
+async function load_ara(params) { return loadCatalog(Object.assign({}, params, { category: "ara" })); }
+async function load_heyzo(params) { return loadCatalog(Object.assign({}, params, { category: "heyzo" })); }
+async function load_tokyohot(params) { return loadCatalog(Object.assign({}, params, { category: "tokyohot" })); }
+async function load_1pondo(params) { return loadCatalog(Object.assign({}, params, { category: "1pondo" })); }
+async function load_caribbeancom(params) { return loadCatalog(Object.assign({}, params, { category: "caribbeancom" })); }
+async function load_caribbeancompr(params) { return loadCatalog(Object.assign({}, params, { category: "caribbeancompr" })); }
+async function load_10musume(params) { return loadCatalog(Object.assign({}, params, { category: "10musume" })); }
+async function load_pacopacomama(params) { return loadCatalog(Object.assign({}, params, { category: "pacopacomama" })); }
+async function load_gachinco(params) { return loadCatalog(Object.assign({}, params, { category: "gachinco" })); }
+async function load_xxxav(params) { return loadCatalog(Object.assign({}, params, { category: "xxxav" })); }
+async function load_marriedslash(params) { return loadCatalog(Object.assign({}, params, { category: "marriedslash" })); }
+async function load_naughty4610(params) { return loadCatalog(Object.assign({}, params, { category: "naughty4610" })); }
+async function load_naughty0930(params) { return loadCatalog(Object.assign({}, params, { category: "naughty0930" })); }
+async function load_twav(params) { return loadCatalog(Object.assign({}, params, { category: "twav" })); }
+async function load_furuke(params) { return loadCatalog(Object.assign({}, params, { category: "furuke" })); }
+
+
+// Index pages (actresses/genres/makers): entries link to a list page;
+// loadDetail turns that list page into childItems (Rex second level).
+function parseIndex(html, kind) {
+  const $ = Widget.html.load(html);
+  const items = []; const seen = {};
+  $("a[href*='/cn/" + kind + "/']").each(function () {
+    const a = $(this); const href = a.attr("href") || "";
+    const m = href.match(new RegExp("/cn/" + kind + "/([^/?#]+)"));
+    if (!m || seen[m[1]]) return;
+    if (kind === "actresses" && m[1] === "ranking") return;
+    seen[m[1]] = 1;
+    let name = a.text().trim().replace(/\s+/g, " ");
+    if (!name || name.length > 30) { try { name = decodeURIComponent(m[1]); } catch (e) { name = m[1]; } }
+    const img = a.find("img").first();
+    const cover = img.attr("data-src") || img.attr("src") || "";
+    items.push({ id: kind + ":" + m[1], type: "url",
+      link: BASE + "/" + kind + "/" + m[1], title: name,
+      posterPath: cover || undefined, coverUrl: cover || undefined, mediaType: "movie" });
+  });
+  return items;
+}
+async function loadIndex(params, path, kind) {
+  const page = Number(params.page) || 1;
+  const url = BASE + "/" + path + (page > 1 ? "?page=" + page : "");
+  return parseIndex(await fetchHtml(url), kind);
+}
+async function load_actresses(params) { return loadIndex(params, "actresses", "actresses"); }
+async function load_actresses_ranking(params) { return loadIndex(params, "actresses/ranking", "actresses"); }
+async function load_genres(params) { return loadIndex(params, "genres", "genres"); }
+async function load_makers(params) { return loadIndex(params, "makers", "makers"); }
 
 async function search(params) {
   const kw = (params.keyword || "").trim();
@@ -165,6 +244,14 @@ async function loadResource(params) {
 }
 
 async function loadDetail(link) {
+  const idx = link.match(/\/cn\/(actresses|genres|makers)\/([^/?#]+)/);
+  if (idx && idx[2] !== "ranking") {
+    const listHtml = await fetchHtml(link);
+    let name = idx[2]; try { name = decodeURIComponent(idx[2]); } catch (e) {}
+    return { id: idx[1] + ":" + idx[2], type: "url", link: link, title: name,
+      mediaType: "movie", description: name + " 的影片列表",
+      childItems: parseList(listHtml) };
+  }
   const html = await fetchHtml(link);
   const $ = Widget.html.load(html);
   const slug = (link.match(/\/cn\/([a-z0-9-]+)/i) || [])[1] || link;
