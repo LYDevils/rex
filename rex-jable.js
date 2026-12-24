@@ -1,0 +1,177 @@
+// Rex module: Jable (jable.tv) - public pages only
+var WidgetMetadata = {
+  id: "com.mia.jable",
+  title: "Jable",
+  version: "1.0.0",
+  requiredVersion: "0.0.7",
+  contentType: "video",
+  description: "Jable 公开页面列表、搜索与播放",
+  author: "Mia",
+  site: "https://jable.tv",
+  modules: [
+    { id: "latest-updates", title: "最近更新", functionName: "load_latest", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hot", title: "热门", functionName: "load_hot", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "roleplay", title: "角色剧情", functionName: "load_roleplay", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uniform", title: "制服诱惑", functionName: "load_uniform", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pantyhose", title: "丝袜美腿", functionName: "load_pantyhose", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "bdsm", title: "主奴调教", functionName: "load_bdsm", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "sex-only", title: "直接开啪", functionName: "load_sex_only", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "insult", title: "凌辱快感", functionName: "load_insult", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "private-cam", title: "盗摄偷拍", functionName: "load_private_cam", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored", title: "无码解放", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pov", title: "男友视角", functionName: "load_pov", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "groupsex", title: "多P群交", functionName: "load_groupsex", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lesbian", title: "女同欢愉", functionName: "load_lesbian", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
+  ],
+  search: { id: "search", title: "搜索", functionName: "search",
+    params: [{ name: "page", title: "页码", type: "page" }] }
+};
+
+var BASE = "https://jable.tv";
+var HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36",
+  "Accept-Language": "zh-CN,zh;q=0.9"
+};
+
+async function fetchHtml(url, referer) {
+  const headers = Object.assign({}, HEADERS);
+  if (referer) headers.Referer = referer;
+  const r = await Widget.http.get(url, { headers: headers });
+  return typeof r.data === "string" ? r.data : String(r.data || "");
+}
+
+function parseList(html) {
+  const $ = Widget.html.load(html);
+  const items = [];
+  const seen = {};
+  $("div.video-img-box").each(function () {
+    const card = $(this);
+    const a = card.find("h6.title a[href*='/videos/']").first();
+    const href = a.attr("href") || card.find("a[href*='/videos/']").first().attr("href") || "";
+    const m = href.match(/\/videos\/([^\/]+)\/?/);
+    if (!m || seen[m[1]]) return;
+    seen[m[1]] = 1;
+    const img = card.find("img").first();
+    const cover = img.attr("data-src") || img.attr("src") || "";
+    const title = (a.text() || img.attr("alt") || m[1]).trim();
+    const durText = card.find("span.label").first().text().trim();
+    items.push({
+      id: m[1], type: "url", link: BASE + "/videos/" + m[1] + "/",
+      title: title, posterPath: cover, coverUrl: cover,
+      durationText: durText || undefined, mediaType: "movie"
+    });
+  });
+  return items;
+}
+
+// Pagination is path-based: /latest-updates/2/, /hot/2/, /categories/<slug>/2/
+async function loadCatalog(params) {
+  const path = params.path || "/latest-updates/";
+  const page = Number(params.page) || 1;
+  const url = BASE + path + (page > 1 ? page + "/" : "");
+  return parseList(await fetchHtml(url));
+}
+
+async function load_latest(params) { return loadCatalog(Object.assign({}, params, { path: "/latest-updates/" })); }
+async function load_hot(params) { return loadCatalog(Object.assign({}, params, { path: "/hot/" })); }
+async function load_chinese_subtitle(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/chinese-subtitle/" })); }
+async function load_roleplay(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/roleplay/" })); }
+async function load_uniform(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/uniform/" })); }
+async function load_pantyhose(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/pantyhose/" })); }
+async function load_bdsm(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/bdsm/" })); }
+async function load_sex_only(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/sex-only/" })); }
+async function load_insult(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/insult/" })); }
+async function load_private_cam(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/private-cam/" })); }
+async function load_uncensored(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/uncensored/" })); }
+async function load_pov(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/pov/" })); }
+async function load_groupsex(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/groupsex/" })); }
+async function load_lesbian(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/lesbian/" })); }
+
+async function search(params) {
+  const kw = (params.keyword || "").trim();
+  if (!kw) return [];
+  const page = Number(params.page) || 1;
+  const url = BASE + "/search/" + encodeURIComponent(kw) + "/" + (page > 1 ? page + "/" : "");
+  return parseList(await fetchHtml(url));
+}
+
+// Detail page sets `var hlsUrl = '...m3u8'`; related videos add many
+// *_preview.mp4 URLs that must not be treated as the playback source.
+function extractStreams(html) {
+  const urls = [];
+  const hls = html.match(/hlsUrl\s*=\s*['"]([^'"]+\.m3u8[^'"]*)['"]/i);
+  if (hls) urls.push(hls[1].replace(/&amp;/g, "&"));
+  const re = /https?:\/\/[^\s'"<>\\]+\.m3u8(?:\?[^\s'"<>\\]*)?/g;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    const u = m[0].replace(/&amp;/g, "&");
+    if (urls.indexOf(u) < 0) urls.push(u);
+  }
+  return urls;
+}
+
+function qualityNum(u) {
+  const m = u.match(/(2160|1440|1080|720|480|360|240)p/i) || u.match(/\/(2160|1440|1080|720|480|360|240)\//);
+  return m ? Number(m[1]) : 0;
+}
+
+function cacheStreams(link, streams) {
+  try { Widget.storage.set("jable:streams:" + link, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {}
+}
+function cachedStreams(link) {
+  try {
+    const raw = Widget.storage.get("jable:streams:" + link);
+    if (!raw) return null;
+    const o = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o.streams;
+  } catch (e) {}
+  return null;
+}
+
+async function loadResource(params) {
+  const link = (params && params.link) || "";
+  if (!/^https?:\/\/jable\.tv\//i.test(link)) return [];
+  let streams = cachedStreams(link);
+  if (!streams) {
+    streams = extractStreams(await fetchHtml(link));
+    if (streams.length) cacheStreams(link, streams);
+  }
+  const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
+    .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
+  const list = qualities.length ? qualities : streams;
+  return list.map(function (u) {
+    const q = qualityNum(u);
+    return { name: "Jable", url: u,
+      description: q ? q + "P" : "自动画质",
+      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
+  });
+}
+
+async function loadDetail(link) {
+  const html = await fetchHtml(link);
+  const $ = Widget.html.load(html);
+  const slug = (link.match(/\/videos\/([^\/]+)/) || [])[1] || link;
+  const title = ($("meta[property='og:title']").attr("content") ||
+    $("h1").first().text() || slug).trim();
+  const cover = $("meta[property='og:image']").attr("content") ||
+    $("video").first().attr("poster") || "";
+  const desc = $("meta[property='og:description']").attr("content") || "";
+  const streams = extractStreams(html);
+  if (!streams.length) throw new Error("未找到播放源（可能被 Cloudflare 拦截或站点结构已变化）");
+  cacheStreams(link, streams);
+  return {
+    id: slug, type: "url", link: link, title: title,
+    posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
+    description: desc, mediaType: "movie",
+    videoUrl: streams[0],
+    customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
+    episodeItems: [{
+      id: slug + "-1", type: "url", link: link, title: "正片",
+      season: 1, episode: 1, videoUrl: streams[0],
+      posterPath: cover, coverUrl: cover,
+      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
+    }]
+  };
+}
