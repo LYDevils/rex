@@ -6,10 +6,10 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.2.6",
+  version: "1.2.7",
   requiredVersion: "0.0.7",
   contentType: "video",
-  detailCacheDuration: 5,
+  detailCacheDuration: 0,
   description: "JavRate 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://www.javrate.com",
@@ -20,7 +20,7 @@ var WidgetMetadata = {
   modules: [
     { id: "home", title: "首页", functionName: "loadCatalog", type: "video",
       params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 5, params: [] }
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 0, params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search",
     params: [{ name: "page", title: "页码", type: "page" }] }
