@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.2.3",
+  version: "1.2.4",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -223,7 +223,7 @@ function cachedStreams(link) {
     const raw = Widget.storage.get("javrate:streams:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 20000) return o;
   } catch (e) {}
   return null;
 }
@@ -235,17 +235,22 @@ async function getStreams(link, html) {
   if (cached) return cached;
   const b = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
   if (!html) html = await fetchHtml(link, b + "/");
-  let streams = extractStreams(html);
+  // Detail page carries an unsigned mediasource playlist (403); the signed
+  // stream (token/expires, ~30s TTL) lives in the player iframe. Embeds first.
+  let streams = [];
   let referer = link;
+  const embeds = collectEmbedUrls(html, b);
+  for (const u of embeds) {
+    try {
+      const found = extractStreams(await fetchHtml(u, link));
+      for (const s of found) if (streams.indexOf(s) < 0) streams.push(s);
+      if (streams.length) { referer = u; break; }
+    } catch (e) { /* try next embed */ }
+  }
   if (!streams.length) {
-    const embeds = collectEmbedUrls(html, b);
-    for (const u of embeds) {
-      try {
-        const found = extractStreams(await fetchHtml(u, link));
-        for (const s of found) if (streams.indexOf(s) < 0) streams.push(s);
-        if (streams.length) { referer = u; break; }
-      } catch (e) { /* try next embed */ }
-    }
+    streams = extractStreams(html).filter(function (u) {
+      return !/mediasource\.avking\.xyz/i.test(u) || /[?&]token=/i.test(u);
+    });
   }
   if (streams.length) cacheStreams(link, streams, referer);
   return { streams: streams, referer: referer };
@@ -282,6 +287,8 @@ function parseMasterPlaylist(text, playlistUrl) {
     else if (uri.indexOf("//") === 0) url = "https:" + uri;
     else if (uri.charAt(0) === "/") url = origin + uri;
     else url = dir + uri;
+    const mq = playlistUrl.split("?")[1];
+    if (mq && url.indexOf("?") < 0) url += "?" + mq;
     const height = res ? Number(res[2]) : qualityNum(url);
     variants.push({ url: url, height: height, bandwidth: bw ? Number(bw[1]) : 0 });
   }
