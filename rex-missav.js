@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.1.0",
+  version: "1.1.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -123,11 +123,11 @@ function qualityNum(u) {
 
 // Cache parsed quality streams so loadResource need not refetch the detail page.
 function cacheStreams(link, streams) {
-  try { Widget.storage.set("streams:" + link, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {}
+  try { Widget.storage.set("missav:streams:" + link, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {}
 }
 function cachedStreams(link) {
   try {
-    const raw = Widget.storage.get("streams:" + link);
+    const raw = Widget.storage.get("missav:streams:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o.streams;
@@ -138,7 +138,7 @@ function cachedStreams(link) {
 // Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
 async function loadResource(params) {
   const link = (params && params.link) || "";
-  if (!/^https?:\/\//i.test(link)) return [];
+  if (!/^https?:\/\/missav\.mrst\.one\//i.test(link)) return [];
   let streams = cachedStreams(link);
   if (!streams) {
     streams = extractStreams(await fetchHtml(link));
