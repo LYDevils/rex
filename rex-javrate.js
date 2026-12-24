@@ -6,10 +6,10 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.4",
+  version: "1.4.5",
   requiredVersion: "0.0.7",
   contentType: "video",
-  detailCacheDuration: 0,
+  detailCacheDuration: 1,
   description: "JavRate 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://www.javrate.com",
@@ -26,10 +26,10 @@ var WidgetMetadata = {
     { id: "demosaic", title: "无码破解", functionName: "load_demosaic", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "chinese", title: "国产AV", functionName: "load_chinese", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "subtitle", title: "中文字幕", functionName: "load_subtitle", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "actors", title: "AV女优", functionName: "load_actors", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "issuers", title: "A片厂商", functionName: "load_issuers", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "keywords", title: "全部标签", functionName: "load_keywords", type: "video", params: [] },
-    { id: "moviesets", title: "全部专辑", functionName: "load_moviesets", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "actors", title: "AV女优", functionName: "load_actors", type: "video", params: [{ name: "page", title: "页码", type: "page" }], cacheDuration: 0 },
+    { id: "issuers", title: "A片厂商", functionName: "load_issuers", type: "video", params: [{ name: "page", title: "页码", type: "page" }], cacheDuration: 0 },
+    { id: "keywords", title: "全部标签", functionName: "load_keywords", type: "video", params: [], cacheDuration: 0 },
+    { id: "moviesets", title: "全部专辑", functionName: "load_moviesets", type: "video", params: [{ name: "page", title: "页码", type: "page" }], cacheDuration: 0 },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 0, params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search",
@@ -153,7 +153,8 @@ function parseIndex(html, b, re) {
     const m = path.match(re);
     if (!m || seen[path]) return;
     seen[path] = 1;
-    let name = a.text().trim().replace(/\s+/g, " ");
+    let name = (a.attr("data-actress-name") || a.attr("title") || a.text()).trim().replace(/\s+/g, " ");
+    name = decodeEntities(name);
     let sub = "";
     const sm = name.match(/^(.*?)\s*(?:收錄出品A片|收錄)[:：]\s*(\d+.*)$/);
     if (sm) { name = sm[1]; sub = sm[2]; }
@@ -162,7 +163,7 @@ function parseIndex(html, b, re) {
     }
     const img = a.find("img").first();
     const cover = absUrl(img.attr("data-src") || img.attr("src") || "", b);
-    items.push({ id: "idx:" + path, type: "url", link: b + path, title: name,
+    items.push({ id: "idx:" + path, type: "url", link: b + encodeURI(path), title: name,
       subtitle: sub || undefined,
       posterPath: cover || undefined, coverUrl: cover || undefined, mediaType: "movie",
       customHeaders: { Referer: b + "/", "User-Agent": UA } });
@@ -321,6 +322,10 @@ async function getStreams(link, html) {
       return !/mediasource\.avking\.xyz/i.test(u) || /[?&]token=/i.test(u);
     });
   }
+  // Player page also embeds unsigned copies of the same playlist (403);
+  // keeping them made expandStreams emit a bogus 自动画质/其他 resource.
+  const signed = streams.filter(function (u) { return /[?&]token=/i.test(u); });
+  if (signed.length) streams = signed;
   if (streams.length) cacheStreams(link, streams, referer);
   return { streams: streams, referer: referer };
 }
@@ -388,7 +393,13 @@ async function expandStreams(streams, referer) {
     }
   }
   out.sort(function (x, y) { return y.height - x.height; });
-  return out;
+  const seenH = {};
+  const deduped = out.filter(function (v) {
+    if (!v.height) return false;
+    if (seenH[v.height]) return false;
+    seenH[v.height] = 1; return true;
+  });
+  return deduped.length ? deduped : out.slice(0, 1);
 }
 
 // Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
@@ -396,8 +407,14 @@ async function loadResource(params) {
   const link = (params && params.link) || "";
   if (!/^https?:\/\/(www\.)?javrate\.com\//i.test(link)) return [];
   if (!DETAIL_RE.test(link)) return [];
-  const info = await getStreams(link);
-  const list = await expandStreams(info.streams, info.referer);
+  let info = await getStreams(link);
+  let list = await expandStreams(info.streams, info.referer);
+  if (!list.some(function (v) { return v.height > 0; })) {
+    // Signature (~30s TTL) may have expired in cache: refetch fresh once.
+    try { Widget.storage.remove("javrate:streams:" + link); } catch (e) {}
+    info = await getStreams(link);
+    list = await expandStreams(info.streams, info.referer);
+  }
   return list.map(function (v) {
     return { name: "JavRate", url: v.url,
       description: v.height ? v.height + "P" : "自动画质",
@@ -439,16 +456,25 @@ function fmtDuration(sec) {
 async function loadDetail(link) {
   const b0 = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
   if (/\/(actor\/detail\/|issuer\/|keywords\/movie\/|moviesets\/)/.test(link) && !DETAIL_RE.test(link)) {
-    const listHtml = await fetchHtml(link, b0 + "/");
+    const fetchUrl = encodeURI(decodeURI(link));
+    const listHtml = await fetchHtml(fetchUrl, b0 + "/");
     let name = link.split("/").pop().replace(/\.html$/, "");
     try { name = decodeURIComponent(name); } catch (e) {}
     const $t = Widget.html.load(listHtml);
-    const t = ($t("h1").first().text() || "").trim();
+    const t = decodeEntities(($t("h1").first().text() || "").trim());
     const children = parseList(listHtml, b0);
-    // Rex video detail renders relatedItems; childItems alone is only
-    // documented for music albumList, so provide both.
-    return { id: "idx:" + link, type: "url", link: link, title: t || name,
-      mediaType: "movie", description: (t || name) + " 的影片列表",
+    const path = link.replace(/^https?:\/\/[^/]+/, "");
+    // Rex video detail renders episodeItems/relatedItems; childItems alone
+    // is only documented for music albumList, so provide all three. Keep the
+    // returned id identical to the list item id ("idx:" + path) so Rex does
+    // not merge/cache different index entries under one detail.
+    return { id: "idx:" + path, type: "url", link: link, title: t || name,
+      mediaType: "movie", description: (t || name) + " 的影片列表（" + children.length + " 部）",
+      posterPath: children.length ? children[0].posterPath : undefined,
+      coverUrl: children.length ? children[0].coverUrl : undefined,
+      episodeItems: children.map(function (c, i) {
+        return Object.assign({}, c, { season: 1, episode: i + 1 });
+      }),
       childItems: children, relatedItems: children };
   }
   const b = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
