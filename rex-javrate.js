@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.7",
+  version: "1.4.8",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 1,
@@ -497,37 +497,43 @@ async function expandStreams(streams, referer) {
   return deduped.length ? deduped : out.slice(0, 1);
 }
 
-// Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
+// Playback resources: one entry per quality. Rex guide example:
+// [{ name: "线路 1", url, description: "1080P", customHeaders, playerType }]
+// Mia device 2026-12-25 still showed only 其他: loadResource likely failed or
+// was keyed by a non-canonical link, so Rex fell back to detail videoUrl.
+// Canonicalize every link form to the same detail URL loadDetail caches under,
+// never throw (retry once), and put quality in name too as belt-and-braces.
 async function loadResource(params) {
-  // Rex passes link/id/type/season/episode; accept any form, but never answer
-  // for another site's URL (Rex aggregates resources across all modules).
   let link = (params && params.link) || "";
   if (link && typeof link === "object") link = link.link || link.id || "";
   link = String(link || "").trim();
   if (/^https?:\/\//i.test(link) && !/^https?:\/\/(www\.)?javrate\.com\//i.test(link)) return [];
-  if (!DETAIL_RE.test(link)) {
-    const id = String((params && params.id) || "");
-    if (UUID_RE.test(id)) link = "https://www.javrate.com/movie/detail/" + id + ".html";
-    else if (UUID_RE.test(link)) link = "https://www.javrate.com/movie/detail/" + link + ".html";
-    else if (link.charAt(0) === "/" && DETAIL_RE.test(link)) link = "https://www.javrate.com" + stripPrefix(link);
+  let m = link.match(DETAIL_RE);
+  if (!m) {
+    const id = String((params && params.id) || "").replace(/-1$/, "");
+    if (UUID_RE.test(id)) m = [null, id];
+    else if (UUID_RE.test(link)) m = [null, link];
     else return [];
   }
-  let info = await getStreams(link);
-  let list = await expandStreams(info.streams, info.referer);
-  if (!list.some(function (v) { return v.height > 0; })) {
-    // Signature (~30s TTL) may have expired in cache: refetch fresh once.
-    try { Widget.storage.remove("javrate:streams:" + link); } catch (e) {}
-    info = await getStreams(link);
-    list = await expandStreams(info.streams, info.referer);
+  link = "https://www.javrate.com/movie/detail/" + m[1] + ".html";
+  let info = null, list = [];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      if (attempt) { try { Widget.storage.remove("javrate:streams:" + link); } catch (e) {} }
+      info = await getStreams(link);
+      list = await expandStreams(info.streams, info.referer);
+    } catch (e) { list = []; }
+    if (list.some(function (v) { return v.height > 0; })) break;
   }
+  if (!list.length) return [];
   return list.map(function (v) {
-    return { name: "JavRate", url: v.url,
-      description: v.height ? v.height + "P" : "自动画质",
+    const q = v.height ? v.height + "P" : "自动画质";
+    return { name: "JavRate " + q, url: v.url,
+      description: q, quality: q,
       playerType: "app",
-      customHeaders: streamHeaders(info.referer) };
+      customHeaders: streamHeaders(info ? info.referer : link) };
   });
 }
-
 
 function decodeEntities(s) {
   return String(s || "")
@@ -625,8 +631,9 @@ async function loadDetail(link) {
       }
     }
   }
-  link = link.replace(/^(https?:\/\/[^/]+)\/[a-z0-9]{6}(?=\/movie\/)/, "$1");
-  if (!DETAIL_RE.test(link)) throw new Error("无法识别的详情链接：" + link);
+  const dm = link.match(DETAIL_RE);
+  if (!dm) throw new Error("无法识别的详情链接：" + link);
+  link = "https://www.javrate.com/movie/detail/" + dm[1] + ".html";
   const b = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
   const html = await fetchHtml(link, b + "/");
   const $ = Widget.html.load(html);
