@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.3",
+  version: "1.4.4",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 0,
@@ -401,7 +401,7 @@ async function loadResource(params) {
   return list.map(function (v) {
     return { name: "JavRate", url: v.url,
       description: v.height ? v.height + "P" : "自动画质",
-      playerType: "system",
+      playerType: "app",
       customHeaders: streamHeaders(info.referer) };
   });
 }
@@ -562,12 +562,12 @@ async function loadDetail(link) {
     genreItems: genreItems.length ? genreItems : undefined,
     genreTitle: genreItems.length ? genreItems.map(function (g) { return g.title; }).join(" · ") : undefined,
     relatedItems: relatedItems.length ? relatedItems : undefined,
-    videoUrl: streams[0], playerType: "system",
+    videoUrl: streams[0], playerType: "app",
     customHeaders: streamHeaders(info.referer),
     // Single episode only; quality variants are playback resources via loadResource.
     episodeItems: [{
       id: (selfId || link) + "-1", type: "url", link: link, title: "正片",
-      season: 1, episode: 1, videoUrl: streams[0], playerType: "system",
+      season: 1, episode: 1, videoUrl: streams[0], playerType: "app",
       posterPath: cover, coverUrl: cover,
       customHeaders: streamHeaders(info.referer)
     }]
