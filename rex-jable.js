@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.2",
+  version: "1.0.3",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Jable 公开页面列表、搜索与播放",
@@ -139,12 +139,19 @@ async function load_groupsex(params) { return loadCatalog(Object.assign({}, para
 async function load_lesbian(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/lesbian/" })); }
 
 async function search(params) {
-  if (hasFilterParams(params)) return loadFilterList(params);
-  const kw = (params.keyword || "").trim();
-  if (!kw) return [];
-  const page = Number(params.page) || 1;
-  const url = BASE + "/search/" + encodeURIComponent(kw) + "/" + (page > 1 ? page + "/" : "");
-  return parseList(await fetchHtml(url));
+  // Verified 2026-12-25 via Loon: /search/<kw>/ and /search/<kw>/<page>/;
+  // page beyond the last is HTTP 404, which must read as end-of-list [].
+  try {
+    if (hasFilterParams(params)) return await loadFilterList(params);
+    const kw = String((params && (params.keyword || params.query)) || "").trim();
+    if (!kw) return [];
+    const page = Number(params.page) || 1;
+    const url = BASE + "/search/" + encodeURIComponent(kw) + "/" + (page > 1 ? page + "/" : "");
+    return parseList(await fetchHtml(url));
+  } catch (e) {
+    if (/404/.test(String(e && e.message))) return [];
+    throw e;
+  }
 }
 
 // Detail page sets `var hlsUrl = '...m3u8'`; related videos add many

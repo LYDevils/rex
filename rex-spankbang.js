@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.spankbang",
   title: "SpankBang",
-  version: "1.0.2",
+  version: "1.0.3",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "SpankBang 公开页面列表、搜索与播放",
@@ -43,12 +43,23 @@ var HEADERS = {
 };
 
 async function fetchHtml(url) {
-  const r = await Widget.http.get(url, { headers: HEADERS });
-  const html = typeof r.data === "string" ? r.data : String(r.data || "");
-  if (/<title[^>]*>\s*Just a moment/i.test(html)) {
-    throw new Error("SpankBang 被 Cloudflare 拦截，请确认当前网络/代理可访问 spankbang.com");
+  // Verified 2026-12-25 via Loon: Cloudflare 403 "Just a moment" is
+  // intermittent per request (same URL may pass on retry); Widget.http
+  // throws on 403 before the body check, so retry both shapes.
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await Widget.http.get(url, { headers: HEADERS });
+      const html = typeof r.data === "string" ? r.data : String(r.data || "");
+      if (!/<title[^>]*>\s*Just a moment/i.test(html)) return html;
+      lastErr = new Error("SpankBang 被 Cloudflare 拦截，请确认当前网络/代理可访问 spankbang.com");
+    } catch (e) {
+      if (!/403|429/.test(String(e && e.message))) throw e;
+      lastErr = new Error("SpankBang 被 Cloudflare 拦截，请确认当前网络/代理可访问 spankbang.com");
+    }
+    if (attempt < 2) await new Promise(function (resolve) { setTimeout(resolve, 600); });
   }
-  return html;
+  throw lastErr;
 }
 
 function absUrl(u) {
@@ -173,7 +184,7 @@ async function load_creampie(params) { return loadCatalog(Object.assign({}, para
 
 async function search(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
-  const kw = (params.keyword || "").trim();
+  const kw = String((params && (params.keyword || params.query)) || "").trim();
   if (!kw) return [];
   const page = Number(params.page) || 1;
   const q = encodeURIComponent(kw).replace(/%20/g, "+");

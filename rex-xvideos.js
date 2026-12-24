@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xvideos",
   title: "XVideos",
-  version: "1.0.2",
+  version: "1.0.3",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "XVideos 公开页面列表、搜索与播放",
@@ -203,9 +203,9 @@ async function load_bi(params) { return loadCatalog(Object.assign({}, params, { 
 
 async function search(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
-  const kw = (params.keyword || "").trim();
+  const kw = String((params && (params.keyword || params.query)) || "").trim();
   if (!kw) return [];
-  const page = Number(params.page) || 1;
+  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
   const url = BASE + "/?k=" + encodeURIComponent(kw) + "&p=" + (page - 1);
   return parseList(await fetchHtml(url));
 }

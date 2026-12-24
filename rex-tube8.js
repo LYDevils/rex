@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.tube8",
   title: "Tube8",
-  version: "1.0.2",
+  version: "1.0.3",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Tube8 公开页面列表、搜索与播放",
@@ -185,9 +185,24 @@ async function load_cosplay(params) { return loadCatalog(Object.assign({}, param
 async function load_creampie(params) { return loadCatalog(Object.assign({}, params, { path: "cat:creampie" })); }
 async function load_hd(params) { return loadCatalog(Object.assign({}, params, { path: "cat:hd" })); }
 
+// Rex passes the search term as params.keyword, but other clients may use
+// query/q/search/etc.; accept all of them (and a bare string) so search
+// never silently returns empty for a valid term.
+function searchKeyword(params) {
+  if (!params) return "";
+  if (typeof params === "string") return params.trim();
+  const fields = ["keyword", "keywords", "query", "q", "search", "key", "term", "text", "name", "title"];
+  for (let i = 0; i < fields.length; i++) {
+    let v = params[fields[i]];
+    if (v && typeof v === "object") v = v.keyword || v.query || v.title || v.name || v.id || "";
+    if (v !== undefined && v !== null && String(v).trim()) return String(v).trim();
+  }
+  return "";
+}
+
 async function search(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
-  const kw = (params.keyword || "").trim();
+  const kw = searchKeyword(params);
   if (!kw) return [];
   const page = Number(params.page) || 1;
   return parseList(await fetchHtml(searchUrl(kw, page)));

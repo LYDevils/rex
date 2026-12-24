@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.4",
+  version: "1.4.5",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -117,10 +117,14 @@ function resolveIndexPath(value, kind) {
 }
 function filterPath(params) {
   if (!params) return "";
-  const g = params.genreId || params.genre_id || params.genre;
+  const pick = function (v) {
+    if (v && typeof v === "object") return v.id || v.title || "";
+    return v || "";
+  };
+  const g = pick(params.genreId || params.genre_id || params.genre);
   if (g) return resolveIndexPath(g, "genre");
-  const p = params.peopleId || params.people_id || params.people ||
-    params.personId || params.actorId;
+  const p = pick(params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
   if (p) return resolveIndexPath(p, "people");
   return "";
 }
@@ -210,7 +214,7 @@ async function load_makers(params) { return loadIndex(params, "makers", "makers"
 
 async function search(params) {
   if (filterPath(params)) return loadFilterList(params);
-  const kw = (params.keyword || "").trim();
+  const kw = String((params && (params.keyword || params.query)) || "").trim();
   if (!kw) return [];
   const page = Number(params.page) || 1;
   const url = BASE + "/search/" + encodeURIComponent(kw) + (page > 1 ? "?page=" + page : "");

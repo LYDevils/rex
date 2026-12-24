@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.6",
+  version: "1.4.7",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 1,
@@ -119,10 +119,14 @@ function resolveIndexPath(value, kind) {
 }
 function filterPath(params) {
   if (!params) return "";
-  const g = params.genreId || params.genre_id || params.genre;
+  const pick = function (v) {
+    if (v && typeof v === "object") return v.id || v.title || "";
+    return v || "";
+  };
+  const g = pick(params.genreId || params.genre_id || params.genre);
   if (g) return resolveIndexPath(g, "genre");
-  const p = params.peopleId || params.people_id || params.people ||
-    params.personId || params.actorId;
+  const p = pick(params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
   if (p) return resolveIndexPath(p, "people");
   return "";
 }
@@ -130,7 +134,7 @@ async function loadFilterList(params, path) {
   const b = base(params);
   const page = Number(params.page) || 1;
   const enc = encodeURI(decodeURI(path));
-  const candidates = page > 1 ? [b + enc + "?page=" + page, b + enc] : [b + enc];
+  const candidates = page > 1 ? [b + enc + "?page=" + page] : [b + enc];
   let lastErr = null;
   for (const url of candidates) {
     try {
@@ -266,23 +270,20 @@ async function load_moviesets(params) {
 async function search(params) {
   const fp = filterPath(params);
   if (fp) return loadFilterList(params, fp);
-  const kw = (params.keyword || "").trim().toLowerCase();
+  const kw = String((params && (params.keyword || params.query)) || "").trim().toLowerCase();
   if (!kw) return [];
   const b = base(params);
   const page = Number(params.page) || 1;
-  const q = encodeURIComponent(kw);
-  const candidates = page > 1
-    ? [b + "/search/" + q + "?page=" + page, b + "/search/" + q + "/page/" + page]
-    : [b + "/search/" + q];
-  let lastErr = null;
-  for (const url of candidates) {
-    try {
-      const items = parseList(await fetchHtml(url, b + "/"), b);
-      if (items.length) return items;
-    } catch (e) { lastErr = e; }
+  // Verified 2026-12-25 via Loon: pagination is ?page=N (20/page); /page/N
+  // is 404, and page beyond the last clamps to the last page, so use the
+  // total in the title ("<kw>找到 - 46部A片") to signal end-of-list.
+  const url = b + "/search/" + encodeURIComponent(kw) + (page > 1 ? "?page=" + page : "");
+  const html = await fetchHtml(url, b + "/");
+  if (page > 1) {
+    const tm = html.match(/找到\s*-\s*(\d+)\s*部/);
+    if (tm && page > Math.ceil(Number(tm[1]) / 20)) return [];
   }
-  if (lastErr) throw lastErr;
-  return [];
+  return parseList(html, b);
 }
 
 function unpackPacked(html) {

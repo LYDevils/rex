@@ -3,7 +3,7 @@
 var WidgetMetadata = {
   id: "com.mia.91porn",
   title: "91Porn",
-  version: "1.0.2",
+  version: "1.0.3",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "91Porn 公开页面列表、搜索与播放（新片游客限看）",
@@ -54,6 +54,25 @@ function parseList(html) {
     const cover = card.find("img").first().attr("src") || "";
     let title = card.find("bdi").first().text().trim();
     if (!title) title = (a.attr("title") || m[1]).trim();
+    const durText = card.find("span.duration").first().text().trim();
+    items.push({
+      id: m[1], type: "url", link: link,
+      title: title, posterPath: cover, coverUrl: cover,
+      durationText: durText || undefined, mediaType: "movie"
+    });
+  });
+  if (items.length) return items;
+  // Search results (search_result.php) use div.well cards, not article.vitem.
+  $("div.well.well-sm").each(function () {
+    const card = $(this);
+    const a = card.find("a[href*='view_video.php']").first();
+    const href = (a.attr("href") || "").replace(/&amp;/g, "&");
+    const m = href.match(/viewkey=([A-Za-z0-9]+)/);
+    if (!m || seen[m[1]]) return;
+    seen[m[1]] = 1;
+    const link = /^https?:\/\//i.test(href) ? href : BASE + "/" + href.replace(/^\//, "");
+    const cover = card.find("img").first().attr("src") || "";
+    const title = card.find(".video-title").first().text().replace(/\s+/g, " ").trim() || m[1];
     const durText = card.find("span.duration").first().text().trim();
     items.push({
       id: m[1], type: "url", link: link,
@@ -129,10 +148,12 @@ async function load_longer(params) { return loadCatalog(Object.assign({}, params
 
 async function search(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
-  const kw = (params.keyword || "").trim();
+  const kw = String((params && (params.keyword || params.query)) || "").trim();
   if (!kw) return [];
-  const page = Number(params.page) || 1;
-  const url = BASE + "/v.php?search_type=search_videos&search_query=" +
+  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  // Real search endpoint (site form action); /v.php?search_query= is ignored
+  // and returns a generic list. Keyword param is search_id, not search_query.
+  const url = BASE + "/search_result.php?search_type=search_videos&search_id=" +
     encodeURIComponent(kw) + "&page=" + page;
   return parseList(await fetchHtml(url));
 }
