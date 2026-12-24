@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.2.7",
+  version: "1.3.7",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 0,
@@ -18,8 +18,11 @@ var WidgetMetadata = {
       placeholders: [{ title: "默认", value: "https://www.javrate.com" }] }
   ],
   modules: [
-    { id: "home", title: "首页", functionName: "loadCatalog", type: "video",
-      params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "home", title: "首页", functionName: "load_home", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new", title: "最新A片", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "best", title: "热门A片", functionName: "load_best", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored", title: "无码A片", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored", title: "日本A片", functionName: "load_censored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 0, params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search",
@@ -107,9 +110,10 @@ function parseList(html, b) {
 async function loadCatalog(params) {
   const b = base(params);
   const page = Number(params.page) || 1;
+  const path = params.path || "/";
   const candidates = page > 1
-    ? [b + "/?page=" + page, b + "/page/" + page, b + "/movie?page=" + page]
-    : [b + "/"];
+    ? [b + path + "?page=" + page, b + path + "/page/" + page]
+    : [b + path];
   let lastErr = null;
   for (const url of candidates) {
     try {
@@ -120,6 +124,12 @@ async function loadCatalog(params) {
   if (lastErr) throw lastErr;
   return [];
 }
+
+async function load_home(params) { return loadCatalog(Object.assign({}, params, { path: "/" })); }
+async function load_new(params) { return loadCatalog(Object.assign({}, params, { path: "/movie/new" })); }
+async function load_best(params) { return loadCatalog(Object.assign({}, params, { path: "/best" })); }
+async function load_uncensored(params) { return loadCatalog(Object.assign({}, params, { path: "/menu/uncensored" })); }
+async function load_censored(params) { return loadCatalog(Object.assign({}, params, { path: "/menu/censored" })); }
 
 async function search(params) {
   const kw = (params.keyword || "").trim().toLowerCase();

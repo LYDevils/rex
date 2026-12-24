@@ -2,23 +2,22 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.1.1",
+  version: "1.2.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://missav.mrst.one/cn",
   modules: [
-    { id: "new", title: "最新", functionName: "loadCatalog", type: "video",
-      params: [
-        { name: "category", title: "分类", type: "enumeration", enumOptions: [
-          { title: "最新", value: "new" }, { title: "今日热门", value: "today-hot" },
-          { title: "本周热门", value: "weekly-hot" }, { title: "本月热门", value: "monthly-hot" },
-          { title: "中文字幕", value: "chinese-subtitle" }, { title: "发行日期", value: "release" }
-        ] },
-        { name: "page", title: "页码", type: "page" }
-      ] }
-    ,
+    { id: "new", title: "最近更新", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "today-hot", title: "今日热门", functionName: "load_today_hot", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "weekly-hot", title: "本周热门", functionName: "load_weekly_hot", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "monthly-hot", title: "本月热门", functionName: "load_monthly_hot", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "release", title: "新作上市", functionName: "load_release", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-leak", title: "无码流出", functionName: "load_uncensored_leak", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "fc2", title: "FC2", functionName: "load_fc2", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "madou", title: "麻豆传媒", functionName: "load_madou", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search",
@@ -47,7 +46,7 @@ function parseList(html) {
     const m = href.match(/\/cn\/([a-z0-9][a-z0-9-]*)\/?$/i);
     if (!m || seen[m[1]]) return;
     const slug = m[1];
-    if (["new","today-hot","weekly-hot","monthly-hot","chinese-subtitle","release","vip","genres","actresses","makers"].indexOf(slug) >= 0) return;
+    if (["new","today-hot","weekly-hot","monthly-hot","chinese-subtitle","release","vip","genres","actresses","makers","uncensored-leak","fc2","madou"].indexOf(slug) >= 0) return;
     seen[slug] = 1;
     const img = card.find("img[data-src]").first();
     const cover = img.attr("data-src") || "";
@@ -71,6 +70,16 @@ async function loadCatalog(params) {
   const url = BASE + "/" + category + (page > 1 ? "?page=" + page : "");
   return parseList(await fetchHtml(url));
 }
+
+async function load_new(params) { return loadCatalog(Object.assign({}, params, { category: "new" })); }
+async function load_today_hot(params) { return loadCatalog(Object.assign({}, params, { category: "today-hot" })); }
+async function load_weekly_hot(params) { return loadCatalog(Object.assign({}, params, { category: "weekly-hot" })); }
+async function load_monthly_hot(params) { return loadCatalog(Object.assign({}, params, { category: "monthly-hot" })); }
+async function load_chinese_subtitle(params) { return loadCatalog(Object.assign({}, params, { category: "chinese-subtitle" })); }
+async function load_release(params) { return loadCatalog(Object.assign({}, params, { category: "release" })); }
+async function load_uncensored_leak(params) { return loadCatalog(Object.assign({}, params, { category: "uncensored-leak" })); }
+async function load_fc2(params) { return loadCatalog(Object.assign({}, params, { category: "fc2" })); }
+async function load_madou(params) { return loadCatalog(Object.assign({}, params, { category: "madou" })); }
 
 async function search(params) {
   const kw = (params.keyword || "").trim();
