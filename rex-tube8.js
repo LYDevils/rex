@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.tube8",
   title: "Tube8",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Tube8 公开页面列表、搜索与播放",
@@ -260,6 +260,105 @@ async function loadResource(params) {
   });
 }
 
+
+// --- detail enrichment helpers (best-effort; failures degrade to empty) ---
+function cleanText(v) { return String(v || "").replace(/\s+/g, " ").trim(); }
+function fmtDuration(sec) {
+  sec = Number(sec) || 0;
+  if (!sec) return undefined;
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), ss = sec % 60;
+  const mm = h ? String(m).padStart(2, "0") : String(m);
+  return (h ? h + ":" : "") + mm + ":" + String(ss).padStart(2, "0");
+}
+function isoDate(v) {
+  if (!v) return undefined;
+  const m = String(v).match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return m[1] + "-" + m[2] + "-" + m[3];
+  const months = { january: "01", february: "02", march: "03", april: "04", may: "05", june: "06",
+    july: "07", august: "08", september: "09", october: "10", november: "11", december: "12" };
+  const m2 = String(v).match(/([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/);
+  if (m2 && months[m2[1].toLowerCase()])
+    return m2[3] + "-" + months[m2[1].toLowerCase()] + "-" + String(m2[2]).padStart(2, "0");
+  return undefined;
+}
+function ldVideo($) {
+  let out = null;
+  $("script[type='application/ld+json']").each(function () {
+    try {
+      const d = JSON.parse($(this).text());
+      (d && d["@graph"] ? d["@graph"] : [d]).forEach(function (g) {
+        if (g && g["@type"] === "VideoObject") out = g;
+      });
+    } catch (e) {}
+  });
+  return out;
+}
+function ptSeconds(v) {
+  const m = String(v || "").match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?/);
+  return m ? (Number(m[1]) || 0) * 3600 + (Number(m[2]) || 0) * 60 + Math.round(Number(m[3]) || 0) : 0;
+}
+function descWithMeta(lines, desc) {
+  const head = lines.filter(Boolean).join("\n");
+  if (!head) return desc || "";
+  return desc ? head + "\n\n" + desc : head;
+}
+function roleOf(href) {
+  if (/\/channel\//.test(href)) return "频道";
+  if (/\/pornstar\//.test(href)) return "演员";
+  return "上传者";
+}
+
+// Extra detail fields: uploader (.submitByLink + avatar), pornstars
+// (#metaDataPornstarInfo), category/tag pills (.videoTags), published date,
+// view count / like-% (data-testid), related cards via parseList. The player
+// poster is a single signed still, so backdropPaths stays [cover].
+function detailExtra($, html, id, cover) {
+  const extra = { peoples: [], genreItems: [], backdropPaths: cover ? [cover] : [], relatedItems: [] };
+  try {
+    const seenP = {};
+    function addPerson(href, name, avatar) {
+      href = href || ""; name = cleanText(name).replace(/,\s*$/, "");
+      const key = href || name;
+      if (!name || seenP[key]) return;
+      seenP[key] = 1;
+      extra.peoples.push({ id: href.replace(/^\//, "").replace(/\/$/, "") || name,
+        title: name, avatar: avatar || undefined, role: roleOf(href) });
+    }
+    const up = $(".submitByLink a").first();
+    let avatar = $(".user-avatar-wrapper img.userAvatar").first().attr("src") || "";
+    if (avatar && avatar.charAt(0) === "/") avatar = BASE + avatar;
+    if (up.length) addPerson(up.attr("href"), up.text(), avatar);
+    $("#metaDataPornstarInfo a.metaDataPornstarLink").each(function () {
+      addPerson($(this).attr("href"), $(this).text(), "");
+    });
+    const seenG = {};
+    $(".videoTags a.categories-tags, .videoTags a[href*='/porntags/']").each(function () {
+      const a = $(this), href = a.attr("href") || "", name = cleanText(a.text());
+      const key = href || name.toLowerCase();
+      if (!name || seenG[key]) return;
+      seenG[key] = 1;
+      extra.genreItems.push({ id: href.replace(/^\//, "").replace(/\/$/, "") || name, title: name });
+    });
+    extra.genreItems = extra.genreItems.slice(0, 24);
+    const ld = ldVideo($);
+    if (ld) {
+      extra.releaseDate = isoDate(ld.uploadDate);
+      extra.duration = ptSeconds(ld.duration) || undefined;
+    }
+    if (!extra.releaseDate)
+      extra.releaseDate = isoDate(cleanText($("[data-testid='watch-published-on']").first().text()));
+    if (!extra.duration)
+      extra.duration = Number($("meta[property='video:duration']").attr("content")) || undefined;
+    extra.views = cleanText($("[data-testid='video-view-count']").first().text()) || undefined;
+    const pct = parseFloat(cleanText($("[data-testid='video-rating-percent']").first().text()));
+    if (pct > 0) extra.rating = Math.round(pct) / 10;
+    extra.relatedItems = parseList(html)
+      .filter(function (it) { return it.id !== id; })
+      .slice(0, 24);
+  } catch (e) {}
+  return extra;
+}
+
 async function loadDetail(link) {
   const html = await fetchHtml(link);
   const $ = Widget.html.load(html);
@@ -271,11 +370,27 @@ async function loadDetail(link) {
   if (!streams.length) throw new Error("未找到播放源（可能需要登录、地区限制或站点结构已变化）");
   cacheStreams(link, streams);
   const main = pickDefault(streams);
+  const extra = detailExtra($, html, id, cover);
+  const author = extra.peoples.length ? extra.peoples[0].title : "";
   // Single episode only; quality variants are playback resources via loadResource.
   return {
     id: id, type: "url", link: link, title: title,
-    posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
-    description: desc, mediaType: "movie",
+    posterPath: cover, coverUrl: cover,
+    backdropPaths: extra.backdropPaths.length ? extra.backdropPaths : (cover ? [cover] : []),
+    description: descWithMeta([
+      author ? "作者：" + author : "",
+      extra.releaseDate ? "发布日期：" + extra.releaseDate : "",
+      extra.views ? "观看：" + extra.views : ""
+    ], desc),
+    mediaType: "movie",
+    peoples: extra.peoples.length ? extra.peoples : undefined,
+    genreItems: extra.genreItems.length ? extra.genreItems : undefined,
+    genreTitle: extra.genreItems.length ? extra.genreItems.map(function (g) { return g.title; }).join(" · ") : undefined,
+    relatedItems: extra.relatedItems.length ? extra.relatedItems : undefined,
+    releaseDate: extra.releaseDate,
+    rating: extra.rating,
+    duration: extra.duration,
+    durationText: fmtDuration(extra.duration),
     videoUrl: main.url,
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: [{

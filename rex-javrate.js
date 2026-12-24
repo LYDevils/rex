@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.2",
+  version: "1.4.3",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 0,
@@ -406,6 +406,36 @@ async function loadResource(params) {
   });
 }
 
+
+function decodeEntities(s) {
+  return String(s || "")
+    .replace(/&#x([0-9a-f]+);/gi, function (_, h) { return String.fromCharCode(parseInt(h, 16)); })
+    .replace(/&#(\d+);/g, function (_, d) { return String.fromCharCode(parseInt(d, 10)); })
+    .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
+}
+
+// JSON-LD VideoObject: code (identifier), duration (ISO8601), uploadDate,
+// description, actor[{name,url}]. Verified via Loon probe 2026-12-25.
+function parseJsonLd(html) {
+  const m = html.match(/application\/ld\+json[^>]*>([\s\S]*?)<\/script>/);
+  if (!m) return {};
+  try { return JSON.parse(m[1]); } catch (e) { return {}; }
+}
+
+function isoDurationSec(v) {
+  const m = String(v || "").match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  if (!m) return 0;
+  return Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0);
+}
+
+function fmtDuration(sec) {
+  sec = Number(sec) || 0;
+  if (!sec) return "";
+  const h = Math.floor(sec / 3600), mi = Math.floor((sec % 3600) / 60), ss = sec % 60;
+  const mm = h ? String(mi).padStart(2, "0") : String(mi);
+  return (h ? h + ":" : "") + mm + ":" + String(ss).padStart(2, "0");
+}
+
 async function loadDetail(link) {
   const b0 = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
   if (/\/(actor\/detail\/|issuer\/|keywords\/movie\/|moviesets\/)/.test(link) && !DETAIL_RE.test(link)) {
@@ -424,58 +454,119 @@ async function loadDetail(link) {
   const b = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
   const html = await fetchHtml(link, b + "/");
   const $ = Widget.html.load(html);
-  const title = ($("h1").first().text() || $("meta[property='og:title']").attr("content") || link).trim();
-  const cover = absUrl($("meta[property='og:image']").attr("content") || "", b);
-  const desc = $("meta[property='og:description']").attr("content") || "";
+  const ld = parseJsonLd(html);
+  const title = ($("h1").first().text() || ld.name ||
+    $("meta[property='og:title']").attr("content") || link).trim().replace(/\s+/g, " ");
+  const cover = absUrl($("meta[property='og:image']").attr("content") || ld.thumbnailUrl || "", b);
+  const desc = (ld.description || $("meta[property='og:description']").attr("content") || "").trim();
   const info = await getStreams(link, html);
   const streams = info.streams;
   if (!streams.length) {
     throw new Error("未找到播放源：播放器 iframe 未返回直链，可能需先在 Rex 内置浏览器打开该站过验证，或站点结构已变化");
   }
   const idm = link.match(DETAIL_RE);
-  // Cast from JSON-LD "actor": Rex detail field is peoples [{id,title,avatar,role}].
-  const peoples = []; const seenPeople = {};
-  const actorRe = /"actor"\s*:\s*\[([\s\S]*?)\]/;
-  const am = html.match(actorRe);
-  if (am) {
-    const personRe = /"name"\s*:\s*"([^"]+)"(?:\s*,\s*"url"\s*:\s*"([^"]+)")?/g;
-    let pm;
-    while ((pm = personRe.exec(am[1])) !== null) {
-      const name = pm[1].trim();
+  const selfId = idm ? idm[1] : "";
+  // 番号 from JSON-LD identifier, fallback title prefix like CLUB-949.
+  let code = (ld.identifier && ld.identifier.value) || "";
+  if (!code) { const cm = title.match(/^([A-Za-z]{2,}-?\d{2,})/); if (cm) code = cm[1].toUpperCase(); }
+  // No release date / issuer / director on the detail page (verified);
+  // uploadDate is the only date, labelled 上架日期.
+  const uploadDate = String(ld.uploadDate || "").slice(0, 10);
+  const durationSec = isoDurationSec(ld.duration);
+  // Rating badge: <span class="badge movie-score-badge" aria-label="評分 3.6">
+  let rating;
+  const rm = html.match(/movie-score-badge[^>]*aria-label="[^"]*?([0-9]+(?:\.[0-9]+)?)"/) ||
+             html.match(/aria-label="[^"]*?([0-9]+(?:\.[0-9]+)?)"[^>]*movie-score-badge/);
+  if (rm) rating = Number(rm[1]);
+  const typeName = decodeEntities(($("a.movie-type-link").first().text() || "").trim());
+  // Cast with avatars from 出演女優 swiper cards; JSON-LD actor as fallback.
+  const peoples = []; const seenPeople = {}; const actorHrefs = [];
+  $("a.actress-swiper-link[href*='/actor/detail/']").each(function () {
+    const a = $(this); const href = a.attr("href") || "";
+    const m = href.match(/actor\/detail\/([0-9a-f-]{36})/i);
+    if (!m || seenPeople[m[1]]) return;
+    const img = a.find("img").first();
+    const name = decodeEntities((a.attr("data-actress-name") || a.attr("title") ||
+      (img.attr("alt") || "") || a.text()).trim());
+    if (!name || name.length > 30) return;
+    seenPeople[m[1]] = 1;
+    actorHrefs.push(absUrl(href, b));
+    const avatar = absUrl(img.attr("data-src") || img.attr("src") || "", b);
+    peoples.push({ id: m[1], title: name, role: "女优",
+      avatar: avatar && !/nopicture/i.test(avatar) ? avatar : undefined });
+  });
+  if (!peoples.length && Array.isArray(ld.actor)) {
+    for (const person of ld.actor) {
+      const name = String((person && person.name) || "").trim();
       if (!name || seenPeople[name]) continue;
       seenPeople[name] = 1;
-      const uid = (pm[2] || "").match(/actor\/detail\/([0-9a-f-]{36})/i);
+      const uid = String((person && person.url) || "").match(/actor\/detail\/([0-9a-f-]{36})/i);
+      if (uid) actorHrefs.push(absUrl(person.url, b));
       peoples.push({ id: uid ? uid[1] : name, title: name, role: "女优" });
     }
   }
   // Tags: Rex detail fields genreItems [{id,title}] + genreTitle.
-  // Detail tag links are /keywords/movie/<name> (name may be HTML-entity
-  // encoded in href and link text may be nested/empty, so take name from href).
   const genreItems = []; const seenGenre = {};
-  $("a[href*='/keywords/movie/']").each(function () {
+  const tagLinks = $("a.keyword-tag-link[href*='/keywords/movie/']");
+  (tagLinks.length ? tagLinks : $("a[href*='/keywords/movie/']")).each(function () {
     const href = $(this).attr("href") || "";
     const m = href.match(/\/keywords\/movie\/([^/?#]+)/);
     if (!m) return;
-    let name = m[1]
-      .replace(/&#x([0-9a-f]+);/gi, function (_, h) { return String.fromCharCode(parseInt(h, 16)); })
-      .replace(/&#(\d+);/g, function (_, d) { return String.fromCharCode(parseInt(d, 10)); });
+    let name = decodeEntities(m[1]);
     try { name = decodeURIComponent(name); } catch (e) {}
     name = name.trim();
     if (!name || name.length > 30 || seenGenre[name]) return;
     seenGenre[name] = 1;
     genreItems.push({ id: "keywords:" + name, title: name });
   });
+  if (genreItems.length > 24) genreItems.length = 24;
+  // Stills: 本片劇照 swiper data-photo-url (_l.webp); fallback cover.
+  const stills = []; const seenStill = {};
+  $("[data-photo-url]").each(function () {
+    const u = absUrl($(this).attr("data-photo-url") || "", b);
+    if (u && !seenStill[u]) { seenStill[u] = 1; stills.push(u); }
+  });
+  const backdropPaths = stills.length ? stills.slice(0, 12) : (cover ? [cover] : []);
+  // Related: first actress's other films; fallback 推荐影片 cards on this page.
+  // Extra request failure must not break the detail.
+  let relatedItems = [];
+  if (actorHrefs.length) {
+    try {
+      relatedItems = parseList(await fetchHtml(actorHrefs[0], link), b)
+        .filter(function (it) { return it.id !== selfId; }).slice(0, 12);
+    } catch (e) { relatedItems = []; }
+  }
+  if (!relatedItems.length) {
+    try {
+      relatedItems = parseList(html, b)
+        .filter(function (it) { return it.id !== selfId; }).slice(0, 12);
+    } catch (e) { relatedItems = []; }
+  }
+  const head = [];
+  if (code) head.push("番号：" + code);
+  if (typeName) head.push("类型：" + typeName);
+  if (uploadDate) head.push("上架日期：" + uploadDate);
+  if (durationSec) head.push("时长：" + fmtDuration(durationSec));
+  if (ld.subtitleLanguage) head.push("字幕：" + ld.subtitleLanguage);
+  const cleanDesc = desc.replace(/^【在[綫线]觀看】/, "").trim();
+  const description = head.join("\n") + (cleanDesc ? "\n\n" + cleanDesc : "");
   return {
-    id: idm ? idm[1] : link, type: "url", link: link, title: title,
-    posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
-    description: desc, mediaType: "movie", peoples: peoples.length ? peoples : undefined,
+    id: selfId || link, type: "url", link: link, title: title,
+    posterPath: cover, coverUrl: cover, backdropPaths: backdropPaths,
+    description: description, mediaType: "movie",
+    releaseDate: uploadDate || undefined,
+    rating: rating,
+    duration: durationSec || undefined,
+    durationText: durationSec ? fmtDuration(durationSec) : undefined,
+    peoples: peoples.length ? peoples : undefined,
     genreItems: genreItems.length ? genreItems : undefined,
     genreTitle: genreItems.length ? genreItems.map(function (g) { return g.title; }).join(" · ") : undefined,
+    relatedItems: relatedItems.length ? relatedItems : undefined,
     videoUrl: streams[0], playerType: "system",
     customHeaders: streamHeaders(info.referer),
     // Single episode only; quality variants are playback resources via loadResource.
     episodeItems: [{
-      id: (idm ? idm[1] : link) + "-1", type: "url", link: link, title: "正片",
+      id: (selfId || link) + "-1", type: "url", link: link, title: "正片",
       season: 1, episode: 1, videoUrl: streams[0], playerType: "system",
       posterPath: cover, coverUrl: cover,
       customHeaders: streamHeaders(info.referer)

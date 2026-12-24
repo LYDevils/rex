@@ -3,7 +3,7 @@
 var WidgetMetadata = {
   id: "com.mia.91porn",
   title: "91Porn",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "91Porn 公开页面列表、搜索与播放（新片游客限看）",
@@ -143,6 +143,104 @@ async function loadResource(params) {
   });
 }
 
+// --- detail enrichment helpers (extra parsing is best-effort: failures degrade
+// to the plain detail instead of breaking playback) ---
+function cleanText(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
+function durTextToSec(t) {
+  const m = String(t || "").match(/(?:(\d+):)?(\d{1,2}):(\d{2})/);
+  return m ? (Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3])) : 0;
+}
+function secToDurText(sec) {
+  sec = Math.round(Number(sec) || 0);
+  if (!sec) return "";
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  const p = function (n) { return (n < 10 ? "0" : "") + n; };
+  return h ? h + ":" + p(m) + ":" + p(s) : m + ":" + p(s);
+}
+function isoDurToSec(s) {
+  const m = String(s || "").match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?/);
+  return m ? Math.round(Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0)) : 0;
+}
+function ldVideo($) {
+  let out = null;
+  $("script[type='application/ld+json']").each(function () {
+    if (out) return;
+    try {
+      const o = JSON.parse($(this).text());
+      const arr = Array.isArray(o) ? o : [o];
+      for (let i = 0; i < arr.length; i++) {
+        const x = arr[i];
+        if (x && (x.uploadDate || x.datePublished || x.duration ||
+            x.interactionStatistic || x.interactionCount)) { out = x; break; }
+      }
+    } catch (e) {}
+  });
+  return out;
+}
+function fmtCount(n) {
+  n = Number(n);
+  return isFinite(n) && n > 0 ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "";
+}
+
+// Related ("hot videos") cards on the detail page use div.well markup, unlike
+// list pages (article.vitem), so parseList finds nothing there; mirror its
+// item shape here, keeping the full href with its c token.
+function parseRelated(html, selfId) {
+  let items = [];
+  try { items = parseList(html); } catch (e) {}
+  if (!items.length) {
+    const $ = Widget.html.load(html);
+    const seen = {};
+    $("div.well.well-sm").each(function () {
+      const card = $(this);
+      const a = card.find("a[href*='view_video.php']").first();
+      const href = (a.attr("href") || "").replace(/&amp;/g, "&");
+      const m = href.match(/viewkey=([A-Za-z0-9]+)/);
+      if (!m || seen[m[1]]) return;
+      seen[m[1]] = 1;
+      const link = /^https?:\/\//i.test(href) ? href : BASE + "/" + href.replace(/^\//, "");
+      const cover = card.find("img").first().attr("src") || "";
+      const title = cleanText(card.find(".video-title").first().text()) || m[1];
+      const durText = card.find("span.duration").first().text().trim();
+      items.push({
+        id: m[1], type: "url", link: link,
+        title: title, posterPath: cover, coverUrl: cover,
+        durationText: durText || undefined, mediaType: "movie"
+      });
+    });
+  }
+  return items.filter(function (x) { return x.id !== selfId; }).slice(0, 24);
+}
+
+function detailExtra(html, $, viewkey) {
+  const extra = { relatedItems: [], lines: [] };
+  try {
+    // 添加时间/Added date; the author name next to it is obfuscated with decoy
+    // spans (anti-scraping), so peoples is intentionally left unset.
+    const dateM = html.match(/(?:添加时间|Added)\s*:\s*<\/span>\s*<span[^>]*>(\d{4}-\d{2}-\d{2})/) ||
+      cleanText($("#videodetails-content").text()).match(/(\d{4}-\d{2}-\d{2})/);
+    if (dateM) extra.releaseDate = dateM[1];
+    // 时长/Runtime, 热度/Views, 留言/Comments, 收藏/Favorites, 积分/Point spans.
+    const spans = [];
+    $("#useraction .video-info-span").each(function () { spans.push(cleanText($(this).text())); });
+    if (spans[0]) { extra.durationText = spans[0]; extra.duration = durTextToSec(spans[0]); }
+    const like = Number(cleanText($("#useraction .like .counter").first().text())) || 0;
+    const dislike = Number(cleanText($("#useraction .dislike .counter").first().text())) || 0;
+    if (like + dislike > 0) {
+      extra.ratingPercent = Math.round(like / (like + dislike) * 100);
+      extra.rating = Math.round(extra.ratingPercent) / 10;
+    }
+    if (extra.releaseDate) extra.lines.push("发布日期：" + extra.releaseDate);
+    if (spans[1]) extra.lines.push("观看：" + spans[1]);
+    if (spans[3]) extra.lines.push("收藏：" + spans[3]);
+    if (spans[2]) extra.lines.push("留言：" + spans[2]);
+    if (extra.ratingPercent) extra.lines.push("好评率：" + extra.ratingPercent + "%");
+    extra.desc = cleanText($("#v_desc").first().text());
+    extra.relatedItems = parseRelated(html, viewkey);
+  } catch (e) {}
+  return extra;
+}
+
 async function loadDetail(link) {
   const html = await fetchHtml(link, BASE + "/v.php");
   const $ = Widget.html.load(html);
@@ -157,10 +255,12 @@ async function loadDetail(link) {
   const streams = extractStreams(html);
   if (!streams.length) throw new Error("未找到播放源（可能需要登录或站点结构已变化）");
   cacheStreams(link, streams);
-  return {
+  const extra = detailExtra(html, $, viewkey);
+  const description = [extra.lines.join("\n"), extra.desc].filter(Boolean).join("\n\n");
+  const detail = {
     id: viewkey, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
-    description: "", mediaType: "movie",
+    description: description, mediaType: "movie",
     videoUrl: streams[0],
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: [{
@@ -170,4 +270,10 @@ async function loadDetail(link) {
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
     }]
   };
+  if (extra.relatedItems.length) detail.relatedItems = extra.relatedItems;
+  if (extra.releaseDate) detail.releaseDate = extra.releaseDate;
+  if (extra.rating) detail.rating = extra.rating;
+  if (extra.duration) detail.duration = extra.duration;
+  if (extra.durationText) detail.durationText = extra.durationText;
+  return detail;
 }

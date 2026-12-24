@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xvideos",
   title: "XVideos",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "XVideos 公开页面列表、搜索与播放",
@@ -248,6 +248,134 @@ async function loadResource(params) {
   });
 }
 
+
+// --- detail enrichment helpers (all best-effort; failures degrade to empty) ---
+function cleanText(v) { return String(v || "").replace(/\s+/g, " ").trim(); }
+function fmtDuration(sec) {
+  sec = Number(sec) || 0;
+  if (!sec) return undefined;
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), ss = sec % 60;
+  const mm = h ? String(m).padStart(2, "0") : String(m);
+  return (h ? h + ":" : "") + mm + ":" + String(ss).padStart(2, "0");
+}
+function isoDate(v) {
+  if (!v) return undefined;
+  if (typeof v === "number" || /^\d{10,13}$/.test(String(v))) {
+    const n = Number(v), d = new Date(n < 1e12 ? n * 1000 : n);
+    return isNaN(d) ? undefined : d.toISOString().slice(0, 10);
+  }
+  const m = String(v).match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return m[1] + "-" + m[2] + "-" + m[3];
+  const months = { january: "01", february: "02", march: "03", april: "04", may: "05", june: "06",
+    july: "07", august: "08", september: "09", october: "10", november: "11", december: "12" };
+  const m2 = String(v).match(/([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/);
+  if (m2 && months[m2[1].toLowerCase()])
+    return m2[3] + "-" + months[m2[1].toLowerCase()] + "-" + String(m2[2]).padStart(2, "0");
+  return undefined;
+}
+function ldVideo($) {
+  let out = null;
+  $("script[type='application/ld+json']").each(function () {
+    try {
+      const d = JSON.parse($(this).text());
+      (d && d["@graph"] ? d["@graph"] : [d]).forEach(function (g) {
+        if (g && g["@type"] === "VideoObject") out = g;
+      });
+    } catch (e) {}
+  });
+  return out;
+}
+function ptSeconds(v) {
+  const m = String(v || "").match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?/);
+  return m ? (Number(m[1]) || 0) * 3600 + (Number(m[2]) || 0) * 60 + Math.round(Number(m[3]) || 0) : 0;
+}
+function descWithMeta(lines, desc) {
+  const head = lines.filter(Boolean).join("\n");
+  if (!head) return desc || "";
+  return desc ? head + "\n\n" + desc : head;
+}
+
+// Extra detail fields: uploader/actors/tags from .video-metadata, date/duration/
+// views from JSON-LD, like-% rating, preview stills, video_related recommendations.
+function detailExtra($, html, id, cover) {
+  const extra = { peoples: [], genreItems: [], backdropPaths: cover ? [cover] : [], relatedItems: [] };
+  try {
+    const seenP = {};
+    $(".video-metadata li.main-uploader a, .video-metadata li.model a").each(function () {
+      const a = $(this), href = a.attr("href") || "";
+      const name = cleanText(a.find(".name").first().text()) ||
+        cleanText(a.text()).replace(/\s+[\d.]+[km]$/i, "");
+      if (!name || seenP[href || name]) return;
+      seenP[href || name] = 1;
+      const isModel = /\/pornstars\//.test(href) || (a.attr("class") || "").indexOf("is-pornstar") >= 0;
+      extra.peoples.push({ id: href.replace(/^\//, "") || name, title: name,
+        role: isModel ? "演员" : "上传者" });
+    });
+    const seenG = {};
+    $(".video-metadata a.is-keyword[href*='/tags/']").each(function () {
+      const a = $(this), href = a.attr("href") || "";
+      const slug = (href.match(/\/tags\/([^/?#]+)/) || [])[1];
+      const name = cleanText(a.text());
+      if (!slug || !name || seenG[slug]) return;
+      seenG[slug] = 1;
+      extra.genreItems.push({ id: "tags:" + slug, title: name });
+    });
+    const ld = ldVideo($);
+    if (ld) {
+      extra.releaseDate = isoDate(ld.uploadDate);
+      extra.duration = ptSeconds(ld.duration) || undefined;
+      const cnt = ld.interactionStatistic && ld.interactionStatistic.userInteractionCount;
+      if (cnt) extra.views = Number(cnt).toLocaleString("en-US");
+    }
+    if (!extra.duration)
+      extra.duration = Number($("meta[property='og:duration']").attr("content")) || undefined;
+    if (!extra.views) extra.views = cleanText($("#v-views strong.mobile-hide").first().text()) || undefined;
+    const votes = cleanText($(".rating-total-txt").first().text());
+    const pct = parseFloat(cleanText($(".rating-good-perc").first().text()));
+    if (pct > 0 && !/^0\s*votes/i.test(votes)) extra.rating = Math.round(pct) / 10;
+    // Preview stills: player thumb + mozaique contact sheets (real urls in page).
+    ["setThumbUrl", "setThumbSlide", "setThumbSlideBig"].forEach(function (fn) {
+      const m = html.match(new RegExp("html5player\\." + fn + "\\('([^']+)'\\)"));
+      if (m) {
+        const u = m[1].replace(/\\\//g, "/");
+        if (extra.backdropPaths.indexOf(u) < 0) extra.backdropPaths.push(u);
+      }
+    });
+    // Related: reuse list parser if cards exist, else the video_related JSON.
+    extra.relatedItems = parseList(html).filter(function (it) { return it.id !== id; });
+    if (!extra.relatedItems.length) {
+      const start = html.indexOf("var video_related=");
+      if (start >= 0) {
+        const j = html.indexOf("[", start);
+        let depth = 0, inStr = false, esc = false, end = -1;
+        for (let k = j; k < html.length; k++) {
+          const c = html.charAt(k);
+          if (inStr) {
+            if (esc) esc = false;
+            else if (c === "\\") esc = true;
+            else if (c === '"') inStr = false;
+          } else if (c === '"') inStr = true;
+          else if (c === "[") depth++;
+          else if (c === "]" && --depth === 0) { end = k; break; }
+        }
+        if (end > j) {
+          const seenR = {};
+          JSON.parse(html.slice(j, end + 1)).forEach(function (r) {
+            if (!r || !r.u || !r.eid || r.eid === id || seenR[r.eid]) return;
+            seenR[r.eid] = 1;
+            const c = r.i || "";
+            extra.relatedItems.push({ id: r.eid, type: "url", link: BASE + r.u,
+              title: cleanText(r.tf || r.t || r.eid).replace(/&#0?39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"'), posterPath: c, coverUrl: c,
+              durationText: r.d || undefined, mediaType: "movie" });
+          });
+        }
+      }
+    }
+    extra.relatedItems = extra.relatedItems.slice(0, 24);
+  } catch (e) {}
+  return extra;
+}
+
 async function loadDetail(link) {
   const html = await fetchHtml(link);
   const $ = Widget.html.load(html);
@@ -261,11 +389,27 @@ async function loadDetail(link) {
   const master = streams.filter(function (s) { return !s.q; })[0];
   const best = streams.slice().sort(function (x, y) { return y.q - x.q; })[0];
   const videoUrl = (master || best).url;
+  const extra = detailExtra($, html, id, cover);
+  const author = extra.peoples.length ? extra.peoples[0].title : "";
   // Single episode only; quality variants are playback resources via loadResource.
   return {
     id: id, type: "url", link: link, title: title,
-    posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
-    description: desc, mediaType: "movie",
+    posterPath: cover, coverUrl: cover,
+    backdropPaths: extra.backdropPaths.length ? extra.backdropPaths : (cover ? [cover] : []),
+    description: descWithMeta([
+      author ? "作者：" + author : "",
+      extra.releaseDate ? "发布日期：" + extra.releaseDate : "",
+      extra.views ? "观看：" + extra.views : ""
+    ], desc),
+    mediaType: "movie",
+    peoples: extra.peoples.length ? extra.peoples : undefined,
+    genreItems: extra.genreItems.length ? extra.genreItems : undefined,
+    genreTitle: extra.genreItems.length ? extra.genreItems.map(function (g) { return g.title; }).join(" · ") : undefined,
+    relatedItems: extra.relatedItems.length ? extra.relatedItems : undefined,
+    releaseDate: extra.releaseDate,
+    rating: extra.rating,
+    duration: extra.duration,
+    durationText: fmtDuration(extra.duration),
     videoUrl: videoUrl,
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: [{

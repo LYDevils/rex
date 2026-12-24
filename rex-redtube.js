@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.redtube",
   title: "RedTube",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "RedTube 公开页面列表、搜索与播放",
@@ -255,6 +255,105 @@ async function loadResource(params) {
   });
 }
 
+// --- detail enrichment helpers (extra parsing is best-effort: failures degrade
+// to the plain detail instead of breaking playback) ---
+function cleanText(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
+function durTextToSec(t) {
+  const m = String(t || "").match(/(?:(\d+):)?(\d{1,2}):(\d{2})/);
+  return m ? (Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3])) : 0;
+}
+function secToDurText(sec) {
+  sec = Math.round(Number(sec) || 0);
+  if (!sec) return "";
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  const p = function (n) { return (n < 10 ? "0" : "") + n; };
+  return h ? h + ":" + p(m) + ":" + p(s) : m + ":" + p(s);
+}
+function isoDurToSec(s) {
+  const m = String(s || "").match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?/);
+  return m ? Math.round(Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0)) : 0;
+}
+function ldVideo($) {
+  let out = null;
+  $("script[type='application/ld+json']").each(function () {
+    if (out) return;
+    try {
+      const o = JSON.parse($(this).text());
+      const arr = Array.isArray(o) ? o : [o];
+      for (let i = 0; i < arr.length; i++) {
+        const x = arr[i];
+        if (x && (x.uploadDate || x.datePublished || x.duration ||
+            x.interactionStatistic || x.interactionCount)) { out = x; break; }
+      }
+    } catch (e) {}
+  });
+  return out;
+}
+function fmtCount(n) {
+  n = Number(n);
+  return isFinite(n) && n > 0 ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "";
+}
+
+function detailExtra(html, $, id) {
+  const extra = { peoples: [], genreItems: [], relatedItems: [], lines: [] };
+  try {
+    const ld = ldVideo($) || {};
+    const seenPeople = {};
+    const addPerson = function (href, name, avatar, role) {
+      const slug = (String(href || "").match(/\/(?:amateur|pornstar|channels|users|model)\/([^/?#]+)/) || [])[1];
+      name = cleanText(name);
+      if (!slug || !name || seenPeople[slug]) return;
+      seenPeople[slug] = 1;
+      const p = { id: slug, title: name, role: role };
+      if (avatar) p.avatar = absUrl(avatar);
+      extra.peoples.push(p);
+    };
+    const upA = $(".video-infobox-uploader-name a").first();
+    addPerson(upA.attr("href"), upA.text(),
+      $(".video-infobox-uploader-avatar").first().attr("src"), "上传者");
+    $(".video-infobox-ps a[href*='/pornstar/']").each(function () {
+      const a = $(this);
+      addPerson(a.attr("href"), a.text(), a.find("img").first().attr("src"), "演员");
+    });
+    // Category + tag pills under the player.
+    const seenGenre = {};
+    $("#video_tags_carousel a").each(function () {
+      const a = $(this);
+      const href = a.attr("href") || "";
+      const name = cleanText(a.text());
+      const cat = href.match(/\/redtube\/([^/?#]+)/);
+      const gid = cat ? "c:" + cat[1] : "tag:" + name;
+      if (!name || seenGenre[gid]) return;
+      seenGenre[gid] = 1;
+      extra.genreItems.push({ id: gid, title: name });
+    });
+    extra.genreItems = extra.genreItems.slice(0, 24);
+    if (ld.uploadDate) extra.releaseDate = String(ld.uploadDate).slice(0, 10);
+    if (!extra.releaseDate) {
+      const dm = cleanText($(".video-infobox-date-added").first().text())
+        .match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),\s*(\d{4})/);
+      if (dm) {
+        const months = { Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06",
+          Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12" };
+        extra.releaseDate = dm[3] + "-" + months[dm[1]] + "-" + (dm[2].length < 2 ? "0" : "") + dm[2];
+      }
+    }
+    extra.duration = Number($("meta[property='og:video:duration']").attr("content")) ||
+      isoDurToSec(ld.duration);
+    const views = Number(ld.interactionCount) || 0;
+    const percent = Number($(".rating_percent").first().attr("data-percent")) || 0;
+    if (percent > 0) { extra.ratingPercent = percent; extra.rating = Math.round(percent) / 10; }
+    if (extra.peoples.length) extra.lines.push("作者：" + extra.peoples[0].title);
+    if (extra.releaseDate) extra.lines.push("发布日期：" + extra.releaseDate);
+    const viewText = cleanText($("[data-testid='video-view-count']").first().text());
+    if (views) extra.lines.push("观看：" + fmtCount(views));
+    else if (viewText) extra.lines.push("观看：" + viewText.replace(/\s*views?$/i, ""));
+    if (extra.ratingPercent) extra.lines.push("好评率：" + extra.ratingPercent + "%");
+    extra.relatedItems = parseList(html).filter(function (x) { return x.id !== id; }).slice(0, 24);
+  } catch (e) {}
+  return extra;
+}
+
 async function loadDetail(link) {
   const html = await fetchHtml(link);
   const $ = Widget.html.load(html);
@@ -266,11 +365,13 @@ async function loadDetail(link) {
   if (!streams.length) throw new Error("未找到播放源（可能需要登录、地区限制或站点结构已变化）");
   cacheStreams(link, streams);
   const main = pickDefault(streams);
+  const extra = detailExtra(html, $, id);
+  const description = [extra.lines.join("\n"), desc].filter(Boolean).join("\n\n");
   // Single episode only; quality variants are playback resources via loadResource.
-  return {
+  const detail = {
     id: id, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
-    description: desc, mediaType: "movie",
+    description: description, mediaType: "movie",
     videoUrl: main.url,
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: [{
@@ -280,4 +381,14 @@ async function loadDetail(link) {
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
     }]
   };
+  if (extra.peoples.length) detail.peoples = extra.peoples;
+  if (extra.genreItems.length) {
+    detail.genreItems = extra.genreItems;
+    detail.genreTitle = extra.genreItems.map(function (g) { return g.title; }).join(" · ");
+  }
+  if (extra.relatedItems.length) detail.relatedItems = extra.relatedItems;
+  if (extra.releaseDate) detail.releaseDate = extra.releaseDate;
+  if (extra.rating) detail.rating = extra.rating;
+  if (extra.duration) { detail.duration = extra.duration; detail.durationText = secToDurText(extra.duration); }
+  return detail;
 }

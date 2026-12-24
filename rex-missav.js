@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.2",
+  version: "1.4.3",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -243,6 +243,61 @@ async function loadResource(params) {
   });
 }
 
+
+// Detail info rows: <div class="...text-secondary"><span>发行日期:</span> value/links</div>
+function parseInfoRows($) {
+  const info = {};
+  $("div[class*='text-secondary']").each(function () {
+    const row = $(this);
+    const label = row.children("span").first().text().trim().replace(/[:：]$/, "");
+    if (!label || label.length > 8 || info[label]) return;
+    const links = [];
+    row.find("a").each(function () {
+      const a = $(this);
+      links.push({ href: a.attr("href") || "", title: a.text().trim().replace(/\s+/g, " ") });
+    });
+    const time = row.find("time").first();
+    let value = (time.attr("datetime") || "").slice(0, 10);
+    if (!value) {
+      value = row.text().trim().replace(/\s+/g, " ");
+      if (value.indexOf(label) === 0) value = value.slice(label.length).replace(/^[:：]\s*/, "");
+    }
+    info[label] = { value: value, links: links };
+  });
+  return info;
+}
+
+function fmtDuration(sec) {
+  sec = Number(sec) || 0;
+  if (!sec) return "";
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), ss = sec % 60;
+  const mm = h ? String(m).padStart(2, "0") : String(m);
+  return (h ? h + ":" : "") + mm + ":" + String(ss).padStart(2, "0");
+}
+
+// Stills: player seek thumbnails (.../seek/_N.jpg, single frames) sampled evenly.
+function extractStills(html, cover) {
+  const text = html.replace(/\\\//g, "/");
+  const urls = []; const seen = {};
+  const re = /https?:\/\/[^\s'"<>\\]+\/seek\/_\d+\.jpg/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    if (!seen[m[0]]) { seen[m[0]] = 1; urls.push(m[0]); }
+  }
+  urls.sort(function (a, b) {
+    return Number((a.match(/_(\d+)\.jpg/) || [])[1] || 0) - Number((b.match(/_(\d+)\.jpg/) || [])[1] || 0);
+  });
+  const picked = [];
+  const want = Math.min(8, urls.length);
+  for (let i = 0; i < want; i++) {
+    const u = urls[Math.floor((i + 0.5) * urls.length / want)];
+    if (u && picked.indexOf(u) < 0) picked.push(u);
+  }
+  const out = cover ? [cover] : [];
+  for (const u of picked) if (out.indexOf(u) < 0) out.push(u);
+  return out;
+}
+
 async function loadDetail(link) {
   const idx = link.match(/\/cn\/(actresses|genres|makers)\/([^/?#]+)/);
   if (idx && idx[2] !== "ranking") {
@@ -260,24 +315,41 @@ async function loadDetail(link) {
   const slug = (link.match(/\/cn\/([a-z0-9-]+)/i) || [])[1] || link;
   const title = ($("h1").first().text() || $("meta[property='og:title']").attr("content") || slug).trim();
   const cover = $("meta[property='og:image']").attr("content") || "";
-  const desc = $("meta[property='og:description']").attr("content") || "";
+  const desc = ($("meta[property='og:description']").attr("content") || "").trim();
   const streams = extractStreams(html);
   if (!streams.length) throw new Error("未找到播放源（可能需要登录或站点结构已变化）");
   cacheStreams(link, streams);
+  const info = parseInfoRows($);
+  const pick = function () {
+    for (let i = 0; i < arguments.length; i++) {
+      const r = info[arguments[i]];
+      if (r && (r.value || (r.links[0] && r.links[0].title))) return r.links[0] && r.links[0].title ? r.links[0].title : r.value;
+    }
+    return "";
+  };
+  const code = pick("番号") || slug.toUpperCase();
+  const releaseDate = (pick("发行日期", "發行日期") ||
+    $("meta[property='og:video:release_date']").attr("content") || "").slice(0, 10);
+  const maker = pick("发行商", "發行商", "厂商", "廠商");
+  const director = pick("导演", "導演") || $("meta[property='og:video:director']").attr("content") || "";
+  const series = pick("系列");
+  const label = pick("标籤", "标签", "標籤");
+  const origTitle = pick("标题", "標題");
+  const durationSec = Number($("meta[property='og:video:duration']").attr("content")) || 0;
   // Cast: Rex detail field is peoples [{id,title,avatar,role}].
-  const peoples = []; const seenPeople = {};
-  $("a[href*='/cn/actresses/']").each(function () {
+  const peoples = []; const seenPeople = {}; const actressHrefs = [];
+  $("a[href*='/cn/actresses/'][class*='text-nord13']").each(function () {
     const a = $(this); const href = a.attr("href") || "";
     const m = href.match(/\/cn\/actresses\/([^/?#]+)/);
     if (!m || m[1] === "ranking" || seenPeople[m[1]]) return;
     const name = a.text().trim().replace(/\s+/g, " ");
     if (!name || name.length > 30) return;
     seenPeople[m[1]] = 1;
+    actressHrefs.push(href);
     peoples.push({ id: "actresses:" + m[1], title: name, role: "女优" });
   });
   // Genres/tags: Rex detail fields genreItems [{id,title}] + genreTitle.
   const genreItems = []; const seenGenre = {};
-  // Info-area links carry text-nord13; this excludes the nav VR genre link.
   $("a[href*='/cn/genres/'][class*='text-nord13']").each(function () {
     const a = $(this); const href = a.attr("href") || "";
     const m = href.match(/\/cn\/genres\/([^/?#]+)/);
@@ -287,14 +359,50 @@ async function loadDetail(link) {
     seenGenre[m[1]] = 1;
     genreItems.push({ id: "genres:" + m[1], title: name });
   });
+  // Related: first actress's other films (+ her avatar from the same page).
+  // Detail-page recommendations are JS-loaded (no server cards), so on failure
+  // fall back to the maker's list. Extra requests must not break the detail.
+  let relatedItems = [];
+  const relatedSources = [];
+  if (actressHrefs.length) relatedSources.push(actressHrefs[0]);
+  const makerHref = info["发行商"] && info["发行商"].links[0] && info["发行商"].links[0].href;
+  if (makerHref) relatedSources.push(makerHref);
+  for (const src of relatedSources) {
+    try {
+      const pageHtml = await fetchHtml(src);
+      if (peoples.length && !peoples[0].avatar && src === actressHrefs[0]) {
+        const $a = Widget.html.load(pageHtml);
+        let avatar = "";
+        $a("img[src*='/actress/']").each(function () { if (!avatar) avatar = $a(this).attr("src") || ""; });
+        if (!avatar) avatar = $a("meta[property='og:image']").attr("content") || "";
+        if (avatar) peoples[0].avatar = avatar;
+      }
+      relatedItems = parseList(pageHtml).filter(function (it) { return it.id !== slug; }).slice(0, 12);
+      if (relatedItems.length) break;
+    } catch (e) { /* degrade: no related */ }
+  }
+  const head = [];
+  if (code) head.push("番号：" + code);
+  if (maker) head.push("厂商：" + maker);
+  if (director) head.push("导演：" + director);
+  if (series) head.push("系列：" + series);
+  if (label) head.push("标签：" + label);
+  if (releaseDate) head.push("发片日期：" + releaseDate);
+  if (durationSec) head.push("时长：" + fmtDuration(durationSec));
+  if (origTitle && title.indexOf(origTitle) < 0) head.push("原标题：" + origTitle);
+  const description = head.join("\n") + (desc ? "\n\n" + desc : "");
   // Single episode only; quality variants are playback resources via loadResource.
   return {
     id: slug, type: "url", link: link, title: title,
-    posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
-    description: desc, mediaType: "movie",
+    posterPath: cover, coverUrl: cover, backdropPaths: extractStills(html, cover),
+    description: description, mediaType: "movie",
+    releaseDate: releaseDate || undefined,
+    duration: durationSec || undefined,
+    durationText: durationSec ? fmtDuration(durationSec) : undefined,
     genreItems: genreItems.length ? genreItems : undefined,
     genreTitle: genreItems.length ? genreItems.map(function (g) { return g.title; }).join(" · ") : undefined,
     peoples: peoples.length ? peoples : undefined,
+    relatedItems: relatedItems.length ? relatedItems : undefined,
     videoUrl: streams[0],
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: [{

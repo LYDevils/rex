@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javday",
   title: "JAVDay",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JAVDay 公开页面列表、搜索与播放（未验证，站点有 Cloudflare 拦截）",
@@ -176,6 +176,120 @@ async function loadResource(params) {
   });
 }
 
+// --- detail enrichment helpers (extra parsing is best-effort: failures degrade
+// to the plain detail instead of breaking playback) ---
+function cleanText(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
+function durTextToSec(t) {
+  const m = String(t || "").match(/(?:(\d+):)?(\d{1,2}):(\d{2})/);
+  return m ? (Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3])) : 0;
+}
+function secToDurText(sec) {
+  sec = Math.round(Number(sec) || 0);
+  if (!sec) return "";
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  const p = function (n) { return (n < 10 ? "0" : "") + n; };
+  return h ? h + ":" + p(m) + ":" + p(s) : m + ":" + p(s);
+}
+function isoDurToSec(s) {
+  const m = String(s || "").match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?/);
+  return m ? Math.round(Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0)) : 0;
+}
+function ldVideo($) {
+  let out = null;
+  $("script[type='application/ld+json']").each(function () {
+    if (out) return;
+    try {
+      const o = JSON.parse($(this).text());
+      const arr = Array.isArray(o) ? o : [o];
+      for (let i = 0; i < arr.length; i++) {
+        const x = arr[i];
+        if (x && (x.uploadDate || x.datePublished || x.duration ||
+            x.interactionStatistic || x.interactionCount)) { out = x; break; }
+      }
+    } catch (e) {}
+  });
+  return out;
+}
+function fmtCount(n) {
+  n = Number(n);
+  return isFinite(n) && n > 0 ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "";
+}
+
+// NOTE: javday.tv is Cloudflare-gated (unverified), so this is generic
+// WordPress-tube parsing: meta/JSON-LD first, scoped tag/category/actress
+// links second; everything degrades silently if the markup differs.
+function detailExtra(html, $, slug, cover) {
+  const extra = { peoples: [], genreItems: [], relatedItems: [], backdropPaths: [], lines: [] };
+  try {
+    const ld = ldVideo($) || {};
+    const seenPeople = {};
+    $("a[href*='/actress'], a[href*='/actresses/'], a[href*='/model/'], a[href*='/star/'], a[href*='/actor/']")
+      .each(function () {
+        const a = $(this);
+        if (a.closest("nav, header, footer").length) return;
+        const m = (a.attr("href") || "").match(/\/(?:actress(?:es)?|model|star|actor)\/([^/?#]+)/i);
+        const name = cleanText(a.text());
+        if (!m || !name || name.length > 40 || seenPeople[m[1]]) return;
+        seenPeople[m[1]] = 1;
+        const img = a.find("img").first();
+        const avatar = absUrl(img.attr("data-src") || img.attr("src") || "");
+        const p = { id: m[1], title: name, role: "女优" };
+        if (avatar) p.avatar = avatar;
+        extra.peoples.push(p);
+      });
+    extra.peoples = extra.peoples.slice(0, 12);
+    const seenGenre = {};
+    const addGenre = function (a) {
+      const href = a.attr("href") || "";
+      const m = href.match(/\/(tag|category)\/([^/?#]+)/i);
+      const name = cleanText(a.text());
+      if (!m || !name || name.length > 40) return;
+      const gid = m[1].toLowerCase() + ":" + m[2];
+      if (seenGenre[gid]) return;
+      seenGenre[gid] = 1;
+      extra.genreItems.push({ id: gid, title: name });
+    };
+    $("a[rel='tag'], a[href*='/tag/']").each(function () {
+      if (!$(this).closest("nav, header, footer").length) addGenre($(this));
+    });
+    // Categories only inside the article body, so nav categories stay out.
+    $("article a[href*='/category/'], main a[href*='/category/']").each(function () {
+      if (!$(this).closest("nav, header, footer").length) addGenre($(this));
+    });
+    extra.genreItems = extra.genreItems.slice(0, 24);
+    const published = $("meta[property='article:published_time']").attr("content") ||
+      ld.uploadDate || ld.datePublished ||
+      $("time[datetime]").first().attr("datetime") || "";
+    if (published) extra.releaseDate = String(published).slice(0, 10);
+    extra.duration = Number($("meta[property='og:video:duration']").attr("content")) ||
+      isoDurToSec(ld.duration);
+    if (ld.aggregateRating && Number(ld.aggregateRating.ratingValue)) {
+      extra.rating = Number(ld.aggregateRating.ratingValue);
+    }
+    const viewsM = cleanText($("article, main").first().text())
+      .match(/([\d,]{2,})\s*(?:views?|次观看|次觀看|观看|觀看)/i);
+    const seenImg = {};
+    if (cover) { extra.backdropPaths.push(cover); seenImg[cover] = 1; }
+    $("article img, main img").each(function () {
+      if (extra.backdropPaths.length >= 12) return;
+      const img = $(this);
+      const src = absUrl(img.attr("data-src") || img.attr("data-original") ||
+        img.attr("data-lazy-src") || img.attr("src") || "");
+      if (!src || seenImg[src] || /logo|avatar|icon|banner|ads?\b/i.test(src)) return;
+      if (img.closest("a[href*='/video'], a[href*='/watch']").length) return;
+      seenImg[src] = 1;
+      extra.backdropPaths.push(src);
+    });
+    if (extra.peoples.length) {
+      extra.lines.push("女优：" + extra.peoples.map(function (p) { return p.title; }).join("、"));
+    }
+    if (extra.releaseDate) extra.lines.push("发布日期：" + extra.releaseDate);
+    if (viewsM) extra.lines.push("观看：" + viewsM[1]);
+    extra.relatedItems = parseList(html).filter(function (x) { return x.id !== slug; }).slice(0, 24);
+  } catch (e) {}
+  return extra;
+}
+
 async function loadDetail(link) {
   const resolved = await resolveStreams(link);
   const $ = Widget.html.load(resolved.html);
@@ -188,10 +302,13 @@ async function loadDetail(link) {
   const streams = resolved.streams;
   if (!streams.length) throw new Error("未找到播放源（站点未验证，可能被 Cloudflare 拦截或结构已变化）");
   cacheStreams(link, streams);
-  return {
+  const extra = detailExtra(resolved.html, $, slug, cover);
+  const description = [extra.lines.join("\n"), desc].filter(Boolean).join("\n\n");
+  const detail = {
     id: slug, type: "url", link: link, title: title,
-    posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
-    description: desc, mediaType: "movie",
+    posterPath: cover, coverUrl: cover,
+    backdropPaths: extra.backdropPaths.length ? extra.backdropPaths : (cover ? [cover] : []),
+    description: description, mediaType: "movie",
     videoUrl: streams[0],
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: [{
@@ -201,4 +318,14 @@ async function loadDetail(link) {
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
     }]
   };
+  if (extra.peoples.length) detail.peoples = extra.peoples;
+  if (extra.genreItems.length) {
+    detail.genreItems = extra.genreItems;
+    detail.genreTitle = extra.genreItems.map(function (g) { return g.title; }).join(" · ");
+  }
+  if (extra.relatedItems.length) detail.relatedItems = extra.relatedItems;
+  if (extra.releaseDate) detail.releaseDate = extra.releaseDate;
+  if (extra.rating) detail.rating = extra.rating;
+  if (extra.duration) { detail.duration = extra.duration; detail.durationText = secToDurText(extra.duration); }
+  return detail;
 }

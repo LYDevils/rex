@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Jable 公开页面列表、搜索与播放",
@@ -149,6 +149,113 @@ async function loadResource(params) {
   });
 }
 
+// --- detail enrichment helpers (extra parsing is best-effort: failures degrade
+// to the plain detail instead of breaking playback) ---
+function cleanText(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
+function durTextToSec(t) {
+  const m = String(t || "").match(/(?:(\d+):)?(\d{1,2}):(\d{2})/);
+  return m ? (Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3])) : 0;
+}
+function secToDurText(sec) {
+  sec = Math.round(Number(sec) || 0);
+  if (!sec) return "";
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  const p = function (n) { return (n < 10 ? "0" : "") + n; };
+  return h ? h + ":" + p(m) + ":" + p(s) : m + ":" + p(s);
+}
+function isoDurToSec(s) {
+  const m = String(s || "").match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?/);
+  return m ? Math.round(Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0)) : 0;
+}
+function ldVideo($) {
+  let out = null;
+  $("script[type='application/ld+json']").each(function () {
+    if (out) return;
+    try {
+      const o = JSON.parse($(this).text());
+      const arr = Array.isArray(o) ? o : [o];
+      for (let i = 0; i < arr.length; i++) {
+        const x = arr[i];
+        if (x && (x.uploadDate || x.datePublished || x.duration ||
+            x.interactionStatistic || x.interactionCount)) { out = x; break; }
+      }
+    } catch (e) {}
+  });
+  return out;
+}
+function fmtCount(n) {
+  n = Number(n);
+  return isFinite(n) && n > 0 ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "";
+}
+
+// NOTE: jable.tv is Cloudflare-gated from this network (needs the user's Loon
+// route), so these selectors follow the site's known detail markup
+// (.models a.model, .tags a, .info-header, 上市於 date) and degrade silently.
+function detailExtra(html, $, slug, cover) {
+  const extra = { peoples: [], genreItems: [], relatedItems: [], backdropPaths: [], lines: [] };
+  try {
+    const ld = ldVideo($) || {};
+    const seenPeople = {};
+    $(".models a.model").each(function () {
+      const a = $(this);
+      const href = a.attr("href") || "";
+      const m = href.match(/\/models\/([^/?#]+)/);
+      const name = cleanText(a.find("span[title]").first().attr("title") || a.attr("title") || a.text());
+      if (!m || !name || seenPeople[m[1]]) return;
+      seenPeople[m[1]] = 1;
+      const img = a.find("img").first();
+      const avatar = img.attr("data-src") || img.attr("src") || "";
+      const p = { id: m[1], title: name, role: "女优" };
+      if (avatar) p.avatar = avatar;
+      extra.peoples.push(p);
+    });
+    const seenGenre = {};
+    $(".tags a").each(function () {
+      const a = $(this);
+      const href = a.attr("href") || "";
+      const m = href.match(/\/(categories|tags)\/([^/?#]+)/);
+      const name = cleanText(a.text());
+      if (!name) return;
+      const gid = m ? m[1] + ":" + m[2] : "tag:" + name;
+      if (seenGenre[gid]) return;
+      seenGenre[gid] = 1;
+      extra.genreItems.push({ id: gid, title: name });
+    });
+    extra.genreItems = extra.genreItems.slice(0, 24);
+    const dateM = html.match(/(?:上市於|上市于|发布于|發佈於)\s*(\d{4}-\d{2}-\d{2})/);
+    if (dateM) extra.releaseDate = dateM[1];
+    else if (ld.uploadDate || ld.datePublished) {
+      extra.releaseDate = String(ld.uploadDate || ld.datePublished).slice(0, 10);
+    }
+    extra.duration = Number($("meta[property='og:video:duration']").attr("content")) ||
+      isoDurToSec(ld.duration);
+    let views = "";
+    $(".info-header .mr-3").each(function () {
+      const t = cleanText($(this).text()).replace(/[,\s]/g, "");
+      if (!views && /^\d+$/.test(t)) views = t;
+    });
+    // Preview stills outside the related cards, if the page carries any.
+    const seenImg = {};
+    if (cover) { extra.backdropPaths.push(cover); seenImg[cover] = 1; }
+    $("img").each(function () {
+      if (extra.backdropPaths.length >= 12) return;
+      const img = $(this);
+      if (img.closest(".video-img-box").length) return;
+      const src = img.attr("data-src") || img.attr("src") || "";
+      if (!/preview|screenshot/i.test(src) || seenImg[src]) return;
+      seenImg[src] = 1;
+      extra.backdropPaths.push(src);
+    });
+    if (extra.peoples.length) {
+      extra.lines.push("女优：" + extra.peoples.map(function (p) { return p.title; }).join("、"));
+    }
+    if (extra.releaseDate) extra.lines.push("发布日期：" + extra.releaseDate);
+    if (views) extra.lines.push("观看：" + fmtCount(views));
+    extra.relatedItems = parseList(html).filter(function (x) { return x.id !== slug; }).slice(0, 24);
+  } catch (e) {}
+  return extra;
+}
+
 async function loadDetail(link) {
   const html = await fetchHtml(link);
   const $ = Widget.html.load(html);
@@ -161,10 +268,13 @@ async function loadDetail(link) {
   const streams = extractStreams(html);
   if (!streams.length) throw new Error("未找到播放源（可能被 Cloudflare 拦截或站点结构已变化）");
   cacheStreams(link, streams);
-  return {
+  const extra = detailExtra(html, $, slug, cover);
+  const description = [extra.lines.join("\n"), desc].filter(Boolean).join("\n\n");
+  const detail = {
     id: slug, type: "url", link: link, title: title,
-    posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
-    description: desc, mediaType: "movie",
+    posterPath: cover, coverUrl: cover,
+    backdropPaths: extra.backdropPaths.length ? extra.backdropPaths : (cover ? [cover] : []),
+    description: description, mediaType: "movie",
     videoUrl: streams[0],
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: [{
@@ -174,4 +284,13 @@ async function loadDetail(link) {
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
     }]
   };
+  if (extra.peoples.length) detail.peoples = extra.peoples;
+  if (extra.genreItems.length) {
+    detail.genreItems = extra.genreItems;
+    detail.genreTitle = extra.genreItems.map(function (g) { return g.title; }).join(" · ");
+  }
+  if (extra.relatedItems.length) detail.relatedItems = extra.relatedItems;
+  if (extra.releaseDate) detail.releaseDate = extra.releaseDate;
+  if (extra.duration) { detail.duration = extra.duration; detail.durationText = secToDurText(extra.duration); }
+  return detail;
 }

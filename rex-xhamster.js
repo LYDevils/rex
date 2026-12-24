@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xhamster",
   title: "xHamster",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "xHamster 公开页面列表、搜索与播放",
@@ -266,6 +266,79 @@ async function loadResource(params) {
   });
 }
 
+
+// --- detail enrichment helpers (best-effort; failures degrade to empty) ---
+function cleanText(v) { return String(v || "").replace(/\s+/g, " ").trim(); }
+function isoDate(v) {
+  if (!v) return undefined;
+  if (typeof v === "number" || /^\d{10,13}$/.test(String(v))) {
+    const n = Number(v), d = new Date(n < 1e12 ? n * 1000 : n);
+    return isNaN(d) ? undefined : d.toISOString().slice(0, 10);
+  }
+  const m = String(v).match(/(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[1] + "-" + m[2] + "-" + m[3] : undefined;
+}
+function descWithMeta(lines, desc) {
+  const head = lines.filter(Boolean).join("\n");
+  if (!head) return desc || "";
+  return desc ? head + "\n\n" + desc : head;
+}
+
+// Extra detail fields from window.initials: videoModel (author/channel/date/
+// views/duration), videoEntity (rating/thumbs), videoTagsComponent (people/tags),
+// relatedVideosComponent via parseList.
+function detailExtra(html, link, id, cover) {
+  const extra = { peoples: [], genreItems: [], backdropPaths: cover ? [cover] : [], relatedItems: [] };
+  try {
+    const init = parseInitials(html) || {};
+    const vm = init.videoModel || {};
+    const ve = init.videoEntity || {};
+    const tags = (init.videoTagsComponent && init.videoTagsComponent.tags) || [];
+    const seenP = {}, seenG = {};
+    tags.forEach(function (t) {
+      if (!t || !t.name) return;
+      if (t.isPornstar || t.isChannel || t.isCreator || t.isUser) {
+        const key = t.url || t.slug || t.name;
+        if (seenP[key]) return;
+        seenP[key] = 1;
+        extra.peoples.push({ id: key, title: t.name,
+          avatar: t.thumbUrl || undefined,
+          role: t.isPornstar ? "演员" : (t.isChannel ? "频道" : "上传者") });
+      } else if (t.isCategory || t.isTag) {
+        const key = t.slug || t.name;
+        if (seenG[key]) return;
+        seenG[key] = 1;
+        extra.genreItems.push({ id: (t.isCategory ? "categories:" : "tags:") + key, title: t.name });
+      }
+    });
+    if (!extra.peoples.length && vm.author && vm.author.name) {
+      extra.peoples.push({ id: vm.author.pageURL || vm.author.name,
+        title: vm.author.name, role: "上传者" });
+    }
+    extra.genreItems = extra.genreItems.slice(0, 24);
+    extra.releaseDate = isoDate(vm.created);
+    extra.duration = Number(vm.duration || ve.duration) || undefined;
+    const views = vm.views !== undefined ? vm.views : ve.views;
+    if (views !== undefined && views !== null)
+      extra.views = Number(views).toLocaleString("en-US");
+    const rating = ve.rating || vm.rating || {};
+    const votes = (Number(rating.likes) || 0) + (Number(rating.dislikes) || 0);
+    if (votes > 0 && Number(rating.value) > 0) extra.rating = Math.round(Number(rating.value)) / 10;
+    if (vm.description) extra.description = cleanText(vm.description);
+    // Stills: cover + videoEntity.thumbs frames.
+    if (ve.thumbs) Object.keys(ve.thumbs).sort(function (a, b) { return Number(a) - Number(b); })
+      .forEach(function (k) {
+        const u = ve.thumbs[k];
+        if (u && extra.backdropPaths.indexOf(u) < 0) extra.backdropPaths.push(u);
+      });
+    extra.backdropPaths = extra.backdropPaths.slice(0, 10);
+    extra.relatedItems = parseList(html)
+      .filter(function (it) { return it.link !== link && it.id !== id; })
+      .slice(0, 24);
+  } catch (e) {}
+  return extra;
+}
+
 async function loadDetail(link) {
   const html = await fetchHtml(link);
   const $ = Widget.html.load(html);
@@ -279,11 +352,27 @@ async function loadDetail(link) {
   const master = streams.filter(function (s) { return !s.q; })[0];
   const best = streams.slice().sort(function (x, y) { return y.q - x.q; })[0];
   const videoUrl = (master || best).url;
+  const extra = detailExtra(html, link, id, cover);
+  const author = extra.peoples.length ? extra.peoples[0].title : "";
   // Single episode only; quality variants are playback resources via loadResource.
   return {
     id: id, type: "url", link: link, title: title,
-    posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
-    description: desc, mediaType: "movie",
+    posterPath: cover, coverUrl: cover,
+    backdropPaths: extra.backdropPaths.length ? extra.backdropPaths : (cover ? [cover] : []),
+    description: descWithMeta([
+      author ? "作者：" + author : "",
+      extra.releaseDate ? "发布日期：" + extra.releaseDate : "",
+      extra.views ? "观看：" + extra.views : ""
+    ], extra.description || desc),
+    mediaType: "movie",
+    peoples: extra.peoples.length ? extra.peoples : undefined,
+    genreItems: extra.genreItems.length ? extra.genreItems : undefined,
+    genreTitle: extra.genreItems.length ? extra.genreItems.map(function (g) { return g.title; }).join(" · ") : undefined,
+    relatedItems: extra.relatedItems.length ? extra.relatedItems : undefined,
+    releaseDate: extra.releaseDate,
+    rating: extra.rating,
+    duration: extra.duration,
+    durationText: fmtDuration(extra.duration),
     videoUrl: videoUrl,
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: [{
