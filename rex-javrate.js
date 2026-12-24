@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.9",
+  version: "1.4.10",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 1,
@@ -79,10 +79,12 @@ function absUrl(href, b) {
 
 var DETAIL_RE = /\/movie\/detail\/([0-9a-fA-F-]{36})\.html/;
 var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-var INDEX_PATH_RE = /^\/(actor\/detail\/[0-9a-f-]{36}\.html|issuer\/[^/?#]+|keywords\/movie\/[^/?#]+|moviesets\/[^/?#]+)$/i;
+// Also covers the front-tag category ids /menu/uncensored, /menu/censored,
+// /movie/subtitle (plus sibling list pages), so genreId clicks resolve.
+var INDEX_PATH_RE = /^\/(actor\/detail\/[0-9a-f-]{36}\.html|issuer\/[^/?#]+|keywords\/movie\/[^/?#]+|moviesets\/[^/?#]+|menu\/(uncensored|censored|chinese)|movie\/(subtitle|demosaic|new)|search\/[^/?#]+)$/i;
 
 function stripPrefix(path) {
-  return path.replace(/^\/[a-z0-9]{6}(?=\/(actor|issuer|keywords|moviesets|movie)\/)/, "");
+  return path.replace(/^\/[a-z0-9]{6}(?=\/(actor|issuer|keywords|moviesets|movie|menu|search)\/)/, "");
 }
 function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
 
@@ -564,6 +566,36 @@ function fmtDuration(sec) {
   return (h ? h + ":" : "") + mm + ":" + String(ss).padStart(2, "0");
 }
 
+// Front genre tags: detect 无码/有码/中文字幕 from title/description/tags
+// text only (never whole-page text: nav carries those category names on
+// every page). 无码 (incl. 無碼/無碼破解/无码破解/uncensored) wins over
+// 有码 (incl. 有碼/censored): mutually exclusive, and "uncensored" contains
+// "censored" so it must be judged first. Order: 无码/有码, then 中文字幕
+// (incl. 中文/字幕/zh-hant/zh-hans/chinese subtitle/subtitle chinese).
+// Existing same-name/synonym tags are dropped so the front tag is not duped.
+function isFrontTagTitle(name) {
+  const t = String(name || "").trim();
+  return /^(無碼|无码)(破解|流出|解放)?$/.test(t) || /^有[码碼]$/.test(t) ||
+    /^(中文字幕|中文|字幕)$/.test(t) || /^(un)?censored$/i.test(t) ||
+    /^(chinese\s+subtitle|subtitle\s+chinese)$/i.test(t);
+}
+function prependFrontGenres(genreItems, text, ids) {
+  const t = String(text || "");
+  const front = [];
+  if (/無碼|无码|uncensored/i.test(t)) front.push({ id: ids.uncensored, title: "无码" });
+  else if (/有碼|有码|censored/i.test(t)) front.push({ id: ids.censored, title: "有码" });
+  if (/中文字幕|中文|字幕|zh[-_]hant|zh[-_]hans|subtitle\s+chinese|chinese\s+subtitle/i.test(t)) {
+    front.push({ id: ids.subtitle, title: "中文字幕" });
+  }
+  if (!front.length) return genreItems;
+  const frontIds = {};
+  front.forEach(function (g) { frontIds[g.id] = 1; });
+  const rest = (genreItems || []).filter(function (g) {
+    return g && !frontIds[g.id] && !isFrontTagTitle(g.title);
+  });
+  return front.concat(rest);
+}
+
 async function loadDetail(link) {
   // Accept every form Rex may pass: full URL, site path, "idx:<path>",
   // legacy genre id "keywords:名称", peoples id (actress UUID or path),
@@ -578,7 +610,7 @@ async function loadDetail(link) {
   } else if (link.charAt(0) === "/" && INDEX_PATH_RE.test(stripPrefix(link.split(/[?#]/)[0]))) {
     idxPath = resolveIndexPath(link);
   } else if (/^https?:\/\//i.test(link) &&
-      /\/(actor\/detail\/|issuer\/|keywords\/movie\/|moviesets\/)/.test(link) &&
+      /\/(actor\/detail\/|issuer\/|keywords\/movie\/|moviesets\/|menu\/(uncensored|censored|chinese)|movie\/(subtitle|demosaic|new)|search\/)/.test(link) &&
       !DETAIL_RE.test(link)) {
     idxPath = resolveIndexPath(link);
   }
@@ -587,6 +619,9 @@ async function loadDetail(link) {
     const listHtml = await fetchHtml(fetchUrl, b0 + "/");
     let name = idxPath.split("/").pop().replace(/\.html$/, "");
     name = safeDecode(name);
+    const catNames = { uncensored: "无码", censored: "有码", subtitle: "中文字幕",
+      demosaic: "无码破解", chinese: "国产AV", "new": "最新A片" };
+    if (catNames[name]) name = catNames[name];
     const $t = Widget.html.load(listHtml);
     const t = decodeEntities(($t("h1").first().text() || "").trim());
     const children = parseList(listHtml, b0);
@@ -689,7 +724,7 @@ async function loadDetail(link) {
     }
   }
   // Tags: Rex detail fields genreItems [{id,title}] + genreTitle.
-  const genreItems = []; const seenGenre = {};
+  let genreItems = []; const seenGenre = {};
   const tagLinks = $("a.keyword-tag-link[href*='/keywords/movie/']");
   (tagLinks.length ? tagLinks : $("a[href*='/keywords/movie/']")).each(function () {
     const href = $(this).attr("href") || "";
@@ -701,6 +736,19 @@ async function loadDetail(link) {
     if (!name || name.length > 30 || seenGenre[name]) return;
     seenGenre[name] = 1;
     genreItems.push({ id: "/keywords/movie/" + name, title: name });
+  });
+  // Front tags 无码/有码/中文字幕 from title/description/type/tags text
+  // (ld.subtitleLanguage like zh-Hant counts as 中文字幕). Ids are the
+  // site's category paths; INDEX_PATH_RE/resolver accept all three.
+  genreItems = prependFrontGenres(genreItems, [
+    title, desc, typeName, ld.subtitleLanguage || "",
+    Array.isArray(ld.keywords) ? ld.keywords.join(" ") : (ld.keywords || ""),
+    $("meta[name='keywords']").attr("content") || "",
+    genreItems.map(function (g) { return g.title; }).join(" ")
+  ].join(" "), {
+    uncensored: "/menu/uncensored",
+    censored: "/menu/censored",
+    subtitle: "/movie/subtitle"
   });
   if (genreItems.length > 24) genreItems.length = 24;
   // Stills: 本片劇照 swiper data-photo-url (_l.webp); fallback cover.

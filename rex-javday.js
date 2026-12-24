@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javday",
   title: "JAVDay",
-  version: "1.0.4",
+  version: "1.0.6",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JAVDay 公开页面列表、搜索与播放（未验证，站点有 Cloudflare 拦截）",
@@ -119,12 +119,24 @@ function resolveFilterUrl(params) {
   const f = filterValue(params);
   if (!f) throw new Error("无法识别的分类/女优标识");
   const page = Number(params.page) || 1;
+  // Front-tag ids: /category/uncensored/, /category/censored/; 中文字幕 has
+  // no category page, so it uses the search form "search:中文字幕"
+  // ("/search/中文字幕/" and the site's own "/?s=中文字幕" also accepted),
+  // translated to WordPress search /?s=<kw> (/page/<n>/?s=<kw>).
+  const sm = f.value.match(/^search[:\/](.+)$/i) ||
+    f.value.match(/^\/?search\/([^/?#]+)\/?$/i) ||
+    f.value.match(/[?&]s=([^&#]+)/);
+  if (sm) {
+    return BASE + (page > 1 ? "/page/" + page + "/" : "/") +
+      "?s=" + encodeURIComponent(safeDecode(sm[1].replace(/\/$/, "")));
+  }
   let v = f.value.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
   let path = "";
-  let m = v.match(/^\/?(actress(?:es)?|model|star|actor|tag|category)\/([^/]+)\/?$/i);
+  let m = v.match(/^\/?(actress(?:es)?|model|star|actor|tag|category|directors?)\/([^/]+)\/?$/i);
   if (m) path = "/" + m[1].toLowerCase() + "/" + m[2] + "/";
   else if ((m = v.match(/^(tag|category)[:\/](.+)$/i))) path = "/" + m[1].toLowerCase() + "/" + m[2] + "/";
   else if ((m = v.match(/^(?:genre)[:\/](.+)$/i))) path = "/tag/" + m[1] + "/";
+  else if ((m = v.match(/^directors?[:\/](.+)$/i))) path = "/director/" + m[1] + "/";
   else if ((m = v.match(/^(?:people|person|actress)[:\/](.+)$/i))) path = "/actress/" + m[1] + "/";
   else if (v.charAt(0) !== "/") path = (f.kind === "people" ? "/actress/" : "/tag/") + v + "/";
   if (!path) throw new Error("无法识别的分类/女优标识：" + f.value);
@@ -288,6 +300,36 @@ function detailExtra(html, $, slug, cover) {
         extra.peoples.push(p);
       });
     extra.peoples = extra.peoples.slice(0, 12);
+    // Director after actresses, role 导演. UNVERIFIED (Cloudflare-gated):
+    // only unambiguous fields -- /director(s)/ links, og:video:director,
+    // JSON-LD director; absent field adds nothing. Id is the site
+    // director path, else search form "search:<name>"; resolveFilterUrl
+    // accepts both for the peopleId click list.
+    const addDirector = function (name, href) {
+      name = cleanText(name);
+      if (!name || name.length > 40) return;
+      const h = String(href || "");
+      const dm = (!/^https?:\/\//i.test(h) || /javday\.tv/i.test(h)) &&
+        h.match(/\/(directors?)\/([^/?#]+)/i);
+      const did = dm ? "/" + dm[1].toLowerCase() + "/" + dm[2] + "/"
+                     : "search:" + name;
+      if (seenPeople[did] || extra.peoples.some(function (x) { return x.title === name; })) return;
+      seenPeople[did] = 1;
+      extra.peoples.push({ id: did, title: name, role: "导演" });
+    };
+    $("a[href*='/director']").each(function () {
+      const a = $(this); const href = a.attr("href") || "";
+      if (a.closest("nav, header, footer").length) return;
+      if (!/\/(directors?)\/[^/?#]+/i.test(href)) return;
+      addDirector(a.attr("title") || a.text(), href);
+    });
+    if (!extra.peoples.some(function (x) { return x.role === "导演"; })) {
+      addDirector($("meta[property='og:video:director']").attr("content") || "", "");
+      const dirs = ld && ld.director ? [].concat(ld.director) : [];
+      dirs.forEach(function (d) {
+        addDirector(typeof d === "string" ? d : d && d.name, d && d.url);
+      });
+    }
     const seenGenre = {};
     const addGenre = function (a) {
       const href = a.attr("href") || "";
@@ -330,8 +372,13 @@ function detailExtra(html, $, slug, cover) {
       seenImg[src] = 1;
       extra.backdropPaths.push(src);
     });
-    if (extra.peoples.length) {
-      extra.lines.push("女优：" + extra.peoples.map(function (p) { return p.title; }).join("、"));
+    const actresses = extra.peoples.filter(function (p) { return p.role === "女优"; });
+    const directors = extra.peoples.filter(function (p) { return p.role === "导演"; });
+    if (actresses.length) {
+      extra.lines.push("女优：" + actresses.map(function (p) { return p.title; }).join("、"));
+    }
+    if (directors.length) {
+      extra.lines.push("导演：" + directors.map(function (p) { return p.title; }).join("、"));
     }
     if (extra.releaseDate) extra.lines.push("发布日期：" + extra.releaseDate);
     if (viewsM) extra.lines.push("观看：" + viewsM[1]);
@@ -340,7 +387,58 @@ function detailExtra(html, $, slug, cover) {
   return extra;
 }
 
+// Front genre tags: detect 无码/有码/中文字幕 from title/description/tags
+// text only (never whole-page text: nav carries those category names on
+// every page). 无码 (incl. 無碼/無碼破解/无码破解/uncensored) wins over
+// 有码 (incl. 有碼/censored): mutually exclusive, and "uncensored" contains
+// "censored" so it must be judged first. Order: 无码/有码, then 中文字幕
+// (incl. 中文/字幕/zh-hant/zh-hans/chinese subtitle/subtitle chinese).
+// Existing same-name/synonym tags are dropped so the front tag is not duped.
+function isFrontTagTitle(name) {
+  const t = String(name || "").trim();
+  return /^(無碼|无码)(破解|流出|解放)?$/.test(t) || /^有[码碼]$/.test(t) ||
+    /^(中文字幕|中文|字幕)$/.test(t) || /^(un)?censored$/i.test(t) ||
+    /^(chinese\s+subtitle|subtitle\s+chinese)$/i.test(t);
+}
+function prependFrontGenres(genreItems, text, ids) {
+  const t = String(text || "");
+  const front = [];
+  if (/無碼|无码|uncensored/i.test(t)) front.push({ id: ids.uncensored, title: "无码" });
+  else if (/有碼|有码|censored/i.test(t)) front.push({ id: ids.censored, title: "有码" });
+  if (/中文字幕|中文|字幕|zh[-_]hant|zh[-_]hans|subtitle\s+chinese|chinese\s+subtitle/i.test(t)) {
+    front.push({ id: ids.subtitle, title: "中文字幕" });
+  }
+  if (!front.length) return genreItems;
+  const frontIds = {};
+  front.forEach(function (g) { frontIds[g.id] = 1; });
+  const rest = (genreItems || []).filter(function (g) {
+    return g && !frontIds[g.id] && !isFrontTagTitle(g.title);
+  });
+  return front.concat(rest);
+}
+
 async function loadDetail(link) {
+  // Category/tag/actress/search ids (incl. front-tag ids) land here if Rex
+  // passes the genre id as link instead of genreId params: list detail.
+  const rawLink = String(link || "");
+  const pathOnly = rawLink.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
+  if (/^\/(category|tag|actress(?:es)?|model|star|actor|directors?)\/[^/]+\/?$/i.test(pathOnly) ||
+      /^search[:\/]/i.test(rawLink) ||
+      (/^\/(page\/\d+\/)?$/.test(pathOnly) && /[?&]s=/.test(rawLink))) {
+    const children = await loadFilterList({ genreId: link, page: 1 });
+    const seg = safeDecode(rawLink.replace(/^search[:\/]/i, "")
+      .replace(/^.*[?&]s=/, "").split(/[&#]/)[0]
+      .replace(/\/$/, "").split("/").pop() || "");
+    const name = { uncensored: "无码", censored: "有码" }[seg] || seg;
+    return { id: /^search[:\/]/i.test(rawLink) ? rawLink : pathOnly, type: "url",
+      link: /^https?:\/\//i.test(rawLink) ? rawLink : BASE + pathOnly,
+      title: name, mediaType: "movie", description: name + " 的影片列表",
+      posterPath: children[0].posterPath, coverUrl: children[0].coverUrl,
+      episodeItems: children.map(function (c, i) {
+        return Object.assign({}, c, { season: 1, episode: i + 1 });
+      }),
+      childItems: children, relatedItems: children };
+  }
   const resolved = await resolveStreams(link);
   const $ = Widget.html.load(resolved.html);
   const slug = (link.match(/\/(?:video|videos|watch|detail)\/([^\/\?]+)/i) || [])[1] || link;
@@ -354,6 +452,18 @@ async function loadDetail(link) {
   cacheStreams(link, streams);
   const extra = detailExtra(resolved.html, $, slug, cover);
   const description = [extra.lines.join("\n"), desc].filter(Boolean).join("\n\n");
+  // Front tags 无码/有码/中文字幕 from title/description/tags text. Ids:
+  // 无码/有码 category paths; 中文字幕 has no category page, so search
+  // form "search:中文字幕". Resolver accepts all three.
+  extra.genreItems = prependFrontGenres(extra.genreItems, [
+    title, desc, description,
+    $("meta[name='keywords']").attr("content") || "",
+    extra.genreItems.map(function (g) { return g.title; }).join(" ")
+  ].join(" "), {
+    uncensored: "/category/uncensored/",
+    censored: "/category/censored/",
+    subtitle: "search:中文字幕"
+  }).slice(0, 24);
   const detail = {
     id: slug, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover,

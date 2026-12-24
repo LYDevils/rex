@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.6",
+  version: "1.4.9",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -71,7 +71,7 @@ function parseList(html) {
     const m = href.match(/\/cn\/([a-z0-9][a-z0-9_-]*)\/?$/i);
     if (!m || seen[m[1]]) return;
     const slug = m[1];
-    if (["new","today-hot","weekly-hot","monthly-hot","chinese-subtitle","release","vip","genres","actresses","makers","uncensored-leak","fc2","madou","vr","siro","luxu","gana","maan","scute","ara","heyzo","tokyohot","1pondo","caribbeancom","caribbeancompr","10musume","pacopacomama","gachinco","xxxav","marriedslash","naughty4610","naughty0930","twav","furuke","klive","clive","saved","playlists","history","contact","ads","terms","upload","articles"].indexOf(slug) >= 0) return;
+    if (["new","today-hot","weekly-hot","monthly-hot","chinese-subtitle","release","vip","genres","actresses","makers","uncensored-leak","fc2","madou","vr","siro","luxu","gana","maan","scute","ara","heyzo","tokyohot","1pondo","caribbeancom","caribbeancompr","10musume","pacopacomama","gachinco","xxxav","marriedslash","naughty4610","naughty0930","twav","furuke","klive","clive","directors","saved","playlists","history","contact","ads","terms","upload","articles"].indexOf(slug) >= 0) return;
     seen[slug] = 1;
     const img = card.find("img[data-src]").first();
     const cover = img.attr("data-src") || "";
@@ -80,11 +80,25 @@ function parseList(html) {
     const durText = card.find("span").filter(function () {
       return /^\d{1,2}:\d{2}(:\d{2})?$/.test($(this).text().trim());
     }).first().text().trim();
-    items.push({
+    // Uncensored card: bottom-left badge span (absolute bottom-1 left-1
+    // bg-blue-800, text 无码影片) scoped to this card, or slug suffix
+    // -uncensored-leak. Nav also carries 无码影片 text, so never page-wide.
+    let uncensored = /-uncensored(-leak)?$/i.test(slug);
+    if (!uncensored) {
+      card.find("span[class*='bottom-1'][class*='left-1']").each(function () {
+        if (/^(无码影片|無碼影片)$/.test($(this).text().trim())) uncensored = true;
+      });
+    }
+    const item = {
       id: slug, type: "url", link: BASE + "/" + slug,
       title: title, posterPath: cover, coverUrl: cover,
       durationText: durText || undefined, mediaType: "movie"
-    });
+    };
+    if (uncensored) {
+      item.genreItems = [{ id: "/cn/uncensored-leak", title: "无码" }];
+      item.genreTitle = "无码";
+    }
+    items.push(item);
   });
   return items;
 }
@@ -92,7 +106,8 @@ function parseList(html) {
 
 // Rex genre/peoples click: detail page uses genreItems/peoples id to open a
 // list; the list entry receives genreId/peopleId params, NOT loadDetail(link).
-// Ids are site paths (/cn/genres/<slug>, /cn/actresses/<name>); legacy forms
+// Ids are site paths (/cn/genres/<slug>, /cn/actresses/<name>,
+// /cn/directors/<name>); legacy forms
 // ("genres:<slug>", bare name, full URL) are also accepted. No fallback to
 // the entry's own list: unresolvable/empty throws instead of showing wrong
 // or empty content.
@@ -102,12 +117,23 @@ function resolveIndexPath(value, kind) {
   let v = String(value).trim();
   if (!v) return "";
   v = v.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
-  let m = v.match(/^\/?cn\/(actresses|genres|makers)\/([^/]+)\/?$/i);
+  let m = v.match(/^\/?cn\/(actresses|genres|makers|directors)\/([^/]+)\/?$/i);
   if (m) return "/cn/" + m[1].toLowerCase() + "/" + m[2];
-  m = v.match(/^(actresses|genres|makers)[:\/](.+)$/i);
+  // Front-tag ids: category pages /cn/uncensored-leak, /cn/chinese-subtitle;
+  // 有码 has no category page, so it uses the site search path /cn/search/有码
+  // ("search:有码" also accepted). Pagination is ?page=N for both forms.
+  m = v.match(/^\/?cn\/(uncensored-leak|chinese-subtitle)\/?$/i);
+  if (m) return "/cn/" + m[1].toLowerCase();
+  m = v.match(/^\/?cn\/search\/(.+?)\/?$/i);
+  if (m) return "/cn/search/" + m[1];
+  m = v.match(/^search[:\/](.+)$/i);
+  if (m) return "/cn/search/" + m[1];
+  m = v.match(/^(actresses|genres|makers|directors)[:\/](.+)$/i);
   if (m) return "/cn/" + m[1].toLowerCase() + "/" + m[2];
   m = v.match(/^(?:genre|tag)[:\/](.+)$/i);
   if (m) return "/cn/genres/" + m[1];
+  m = v.match(/^director[:\/](.+)$/i);
+  if (m) return "/cn/directors/" + m[1];
   m = v.match(/^(?:people|person|actor|actress)[:\/](.+)$/i);
   if (m) return "/cn/actresses/" + m[1];
   if (v.charAt(0) === "/") return "";
@@ -130,12 +156,12 @@ function filterPath(params) {
 }
 async function loadFilterList(params) {
   const path = filterPath(params);
-  if (!path) throw new Error("无法识别的分类/女优标识");
+  if (!path) throw new Error("无法识别的分类/人物标识");
   const page = Number(params.page) || 1;
   const url = "https://missav.mrst.one" + encodeURI(safeDecode(path)) +
     (page > 1 ? "?page=" + page : "");
   const items = parseList(await fetchHtml(url));
-  if (!items.length) throw new Error("该分类/女优页面没有解析到影片：" + safeDecode(path));
+  if (!items.length) throw new Error("该分类/人物页面没有解析到影片：" + safeDecode(path));
   return items;
 }
 
@@ -351,17 +377,88 @@ function extractStills(html, cover) {
   return out;
 }
 
+// Front genre tags: detect 无码/有码/中文字幕 from title/description/tags
+// text only (never whole-page text: nav carries those category names on
+// every page). 无码 (incl. 無碼/無碼破解/无码破解/uncensored) wins over
+// 有码 (incl. 有碼/censored): mutually exclusive, and "uncensored" contains
+// "censored" so it must be judged first. Order: 无码/有码, then 中文字幕
+// (incl. 中文/字幕/zh-hant/zh-hans/chinese subtitle/subtitle chinese).
+// Existing same-name/synonym tags are dropped so the front tag is not duped.
+function isFrontTagTitle(name) {
+  const t = String(name || "").trim();
+  return /^(無碼|无码)(破解|流出|解放|影片)?$/.test(t) || /^有[码碼]$/.test(t) ||
+    /^(中文字幕|中文|字幕)$/.test(t) || /^(un)?censored$/i.test(t) ||
+    /^(chinese\s+subtitle|subtitle\s+chinese)$/i.test(t);
+}
+// Structured 无码 signals beyond title/description/tags text (verified live
+// on cjod-551-uncensored-leak vs cjod-551: title/description carry no 无码
+// word). All scoped to this film:
+//  - slug suffix -uncensored-leak; 番号 suffix -UNCENSORED-LEAK
+//  - 类型 info row linking /cn/uncensored-leak (link text 无码流出)
+//  - badge span (absolute bottom-1 left-1 bg-blue-800, text 无码影片)
+//    inside an anchor pointing at this slug
+// Never scan the whole page: nav menus carry 无码影片 text and
+// /cn/uncensored-leak links, and the related-cards JS template carries the
+// badge span, on EVERY detail page including censored ones.
+function hasUncensoredSignal($, slug, code, info) {
+  if (/-uncensored(-leak)?$/i.test(slug || "")) return true;
+  if (/-uncensored(-leak)?$/i.test(String(code || "").trim())) return true;
+  const typeRow = info && (info["类型"] || info["類型"]);
+  if (typeRow) {
+    if (/无码流出|無碼流出/.test(typeRow.value || "")) return true;
+    for (const l of typeRow.links || []) {
+      if (/\/cn\/uncensored-leak\/?$/.test(l.href || "")) return true;
+      if (/^(无码|無碼)(流出|影片)?$/.test((l.title || "").trim())) return true;
+    }
+  }
+  let badge = false;
+  const selfHref = new RegExp("/cn/" + slug + "/?$");
+  $("a[href*='/cn/" + slug + "']").each(function () {
+    if (badge || !selfHref.test($(this).attr("href") || "")) return;
+    $(this).find("span[class*='bottom-1'][class*='left-1']").each(function () {
+      if (/^(无码影片|無碼影片)$/.test($(this).text().trim())) badge = true;
+    });
+  });
+  return badge;
+}
+function prependFrontGenres(genreItems, text, ids, opts) {
+  const t = String(text || "");
+  const front = [];
+  if ((opts && opts.uncensored) || /無碼|无码|uncensored/i.test(t)) front.push({ id: ids.uncensored, title: "无码" });
+  else if (/有碼|有码|censored/i.test(t)) front.push({ id: ids.censored, title: "有码" });
+  if (/中文字幕|中文|字幕|zh[-_]hant|zh[-_]hans|subtitle\s+chinese|chinese\s+subtitle/i.test(t)) {
+    front.push({ id: ids.subtitle, title: "中文字幕" });
+  }
+  if (!front.length) return genreItems;
+  const frontIds = {};
+  front.forEach(function (g) { frontIds[g.id] = 1; });
+  const rest = (genreItems || []).filter(function (g) {
+    return g && !frontIds[g.id] && !isFrontTagTitle(g.title);
+  });
+  return front.concat(rest);
+}
+
 async function loadDetail(link) {
   const legacy = resolveIndexPath(link, "");
   if (legacy) link = "https://missav.mrst.one" + encodeURI(safeDecode(legacy));
-  const idx = link.match(/\/cn\/(actresses|genres|makers)\/([^/?#]+)/);
-  if (idx && idx[2] !== "ranking") {
+  const idx = link.match(/\/cn\/(actresses|genres|makers|directors)\/([^/?#]+)/);
+  // Front-tag category/search ids also land here if Rex passes the id as link.
+  const cat = link.match(/\/cn\/(uncensored-leak|chinese-subtitle|search\/[^/?#]+)\/?(?:[?#]|$)/);
+  if ((idx && idx[2] !== "ranking") || cat) {
     const listHtml = await fetchHtml(link);
-    let name = idx[2]; try { name = decodeURIComponent(idx[2]); } catch (e) {}
+    let name, listId;
+    if (idx && idx[2] !== "ranking") {
+      name = idx[2]; try { name = decodeURIComponent(idx[2]); } catch (e) {}
+      listId = "/cn/" + idx[1] + "/" + idx[2];
+    } else {
+      listId = "/cn/" + cat[1];
+      name = { "uncensored-leak": "无码", "chinese-subtitle": "中文字幕" }[cat[1]] ||
+        safeDecode(cat[1].replace(/^search\//, ""));
+    }
     const children = parseList(listHtml);
     // Rex video detail renders relatedItems; childItems alone is only
     // documented for music albumList, so provide both.
-    return { id: "/cn/" + idx[1] + "/" + idx[2], type: "url", link: link, title: name,
+    return { id: listId, type: "url", link: link, title: name,
       mediaType: "movie", description: name + " 的影片列表",
       childItems: children, relatedItems: children };
   }
@@ -403,8 +500,27 @@ async function loadDetail(link) {
     actressHrefs.push(href);
     peoples.push({ id: "/cn/actresses/" + m[1], title: name, role: "女优" });
   });
+  // Director(s) after actresses, role 导演. Detail row links to
+  // /cn/directors/<name> (verified live); id is that path so peopleId
+  // click opens the director's film list. No link -> search-path id.
+  const dirRow = info["导演"] || info["導演"];
+  const dirLinks = (dirRow && dirRow.links) || [];
+  let dirAdded = false;
+  for (const dl of dirLinks) {
+    const dm = (dl.href || "").match(/\/cn\/directors\/([^/?#]+)/);
+    const dname = (dl.title || "").trim();
+    if (!dname || dname.length > 30) continue;
+    const did = dm ? "/cn/directors/" + dm[1] : "/cn/search/" + dname;
+    if (seenPeople[did]) continue;
+    seenPeople[did] = 1;
+    peoples.push({ id: did, title: dname, role: "导演" });
+    dirAdded = true;
+  }
+  if (!dirAdded && director && director.length <= 30 && !seenPeople["/cn/search/" + director]) {
+    peoples.push({ id: "/cn/search/" + director, title: director, role: "导演" });
+  }
   // Genres/tags: Rex detail fields genreItems [{id,title}] + genreTitle.
-  const genreItems = []; const seenGenre = {};
+  let genreItems = []; const seenGenre = {};
   $("a[href*='/cn/genres/'][class*='text-nord13']").each(function () {
     const a = $(this); const href = a.attr("href") || "";
     const m = href.match(/\/cn\/genres\/([^/?#]+)/);
@@ -414,6 +530,21 @@ async function loadDetail(link) {
     seenGenre[m[1]] = 1;
     genreItems.push({ id: "/cn/genres/" + m[1], title: name });
   });
+  // Front tags 无码/有码/中文字幕 from title/description/info/tags text,
+  // plus structured 无码 signals (slug/番号 suffix, 类型 row
+  // /cn/uncensored-leak link, self-anchor 无码影片 badge).
+  // Ids are clickable list paths: category pages for 无码/中文字幕, site
+  // search path for 有码 (no category page); resolver accepts all three.
+  genreItems = prependFrontGenres(genreItems, [
+    title, desc, origTitle, label, series,
+    $("meta[name='keywords']").attr("content") || "",
+    Object.keys(info).map(function (k) { return info[k].value; }).join(" "),
+    genreItems.map(function (g) { return g.title; }).join(" ")
+  ].join(" "), {
+    uncensored: "/cn/uncensored-leak",
+    censored: "/cn/search/有码",
+    subtitle: "/cn/chinese-subtitle"
+  }, { uncensored: hasUncensoredSignal($, slug, code, info) });
   // Related: first actress's other films (+ her avatar from the same page).
   // Detail-page recommendations are JS-loaded (no server cards), so on failure
   // fall back to the maker's list. Extra requests must not break the detail.

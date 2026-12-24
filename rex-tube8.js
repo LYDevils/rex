@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.tube8",
   title: "Tube8",
-  version: "1.0.3",
+  version: "1.0.4",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Tube8 公开页面列表、搜索与播放",
@@ -147,7 +147,9 @@ function resolveFilterUrl(params) {
   let v = f.value.replace(/^https?:\/\/[^/]+/i, "");
   let path = "";
   let m;
-  if (/^\/[a-z0-9_-]+\/[^/?#]+\/?(\?.*)?$/i.test(v) &&
+  if ((m = v.match(/^\/(?:search_result\.php|searches\.html|search|video\/search)?\?(?:[^#]*&)?(?:search_id|q|search|keyword)=([^&#]+)/i))) path = "/searches.html?q=" + m[1];
+  else if (/^(?:无码|無碼|有码|有碼|中文字幕|uncensored|censored|chinese subtitle)$/i.test(v)) path = "/searches.html?q=" + encodeURIComponent(v);
+  else if (/^\/[a-z0-9_-]+\/[^/?#]+\/?(\?.*)?$/i.test(v) &&
       !/^\/(porn-video|watch|video)\//i.test(v)) path = v;
   else if (/^\/(searches\.html|search\/)(\?.*)?$/i.test(v)) path = v;
   else if ((m = v.match(/^(?:tags?|genre|category)[:\/](.+)$/i))) path = "/cat/" + m[1] + "/";
@@ -383,6 +385,31 @@ function roleOf(href) {
 // (#metaDataPornstarInfo), category/tag pills (.videoTags), published date,
 // view count / like-% (data-testid), related cards via parseList. The player
 // poster is a single signed still, so backdropPaths stays [cover].
+// Front genre tags (无码/有码/中文字幕) derived from title/description/tag
+// text, prepended to genreItems in that order. 无码/有码 are mutually
+// exclusive with 无码 winning ("uncensored" is checked first since it
+// contains "censored"); existing items for the same concept are dropped to
+// avoid duplicates. Ids are site search paths, so clicking one opens a
+// search list through loadFilterList/resolveFilterUrl.
+function frontGenreItems(text, existing) {
+  const t = String(text || "");
+  const uncensored = /无码|無碼|uncensored/i.test(t);
+  const censored = !uncensored && /有码|有碼|censored/i.test(t);
+  const subtitle = /中文字幕|中文|字幕|chinese[\s_-]*subtitle|subtitle[\s_-]*chinese|zh[-_]hant/i.test(t);
+  const front = [];
+  if (uncensored) front.push({ id: "/searches.html?q=uncensored", title: "无码" });
+  else if (censored) front.push({ id: "/searches.html?q=censored", title: "有码" });
+  if (subtitle) front.push({ id: "/searches.html?q=" + encodeURIComponent("chinese subtitle"), title: "中文字幕" });
+  if (!front.length) return existing || [];
+  const rest = (existing || []).filter(function (g) {
+    const name = String((g && g.title) || "");
+    if ((uncensored || censored) && /无码|無碼|有码|有碼|uncensored|censored/i.test(name)) return false;
+    if (subtitle && /中文字幕|中文|字幕|chinese[\s_-]*subtitle|subtitle[\s_-]*chinese|zh[-_]hant/i.test(name)) return false;
+    return true;
+  });
+  return front.concat(rest).slice(0, 24);
+}
+
 function detailExtra($, html, id, cover) {
   const extra = { peoples: [], genreItems: [], backdropPaths: cover ? [cover] : [], relatedItems: [] };
   try {
@@ -445,6 +472,9 @@ async function loadDetail(link) {
   const main = pickDefault(streams);
   const extra = detailExtra($, html, id, cover);
   const author = extra.peoples.length ? extra.peoples[0].title : "";
+  const genreItems = frontGenreItems(
+    [title, desc].concat(extra.genreItems.map(function (g) { return g.title; })).join(" "),
+    extra.genreItems);
   // Single episode only; quality variants are playback resources via loadResource.
   return {
     id: id, type: "url", link: link, title: title,
@@ -457,8 +487,8 @@ async function loadDetail(link) {
     ], desc),
     mediaType: "movie",
     peoples: extra.peoples.length ? extra.peoples : undefined,
-    genreItems: extra.genreItems.length ? extra.genreItems : undefined,
-    genreTitle: extra.genreItems.length ? extra.genreItems.map(function (g) { return g.title; }).join(" · ") : undefined,
+    genreItems: genreItems.length ? genreItems : undefined,
+    genreTitle: genreItems.length ? genreItems.map(function (g) { return g.title; }).join(" · ") : undefined,
     relatedItems: extra.relatedItems.length ? extra.relatedItems : undefined,
     releaseDate: extra.releaseDate,
     rating: extra.rating,

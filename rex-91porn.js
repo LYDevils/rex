@@ -3,7 +3,7 @@
 var WidgetMetadata = {
   id: "com.mia.91porn",
   title: "91Porn",
-  version: "1.0.3",
+  version: "1.0.4",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "91Porn 公开页面列表、搜索与播放（新片游客限看）",
@@ -120,6 +120,15 @@ function resolveFilterUrl(params) {
   if (!f) throw new Error("无法识别的分类/作者标识");
   const page = Number(params.page) || 1;
   const v = f.value.replace(/^https?:\/\/[^/]+/i, "");
+  const sm = v.match(/^\/(?:search_result\.php|searches\.html|search|video\/search)?\?(?:[^#]*&)?(?:search_id|q|search|keyword)=([^&#]+)/i);
+  if (sm) {
+    return BASE + "/search_result.php?search_type=search_videos&search_id=" +
+      encodeURIComponent(safeDecode(sm[1].replace(/\+/g, " "))) + "&page=" + page;
+  }
+  if (f.kind === "genre" && /^(?:无码|無碼|有码|有碼|中文字幕|uncensored|censored|chinese subtitle)$/i.test(v)) {
+    return BASE + "/search_result.php?search_type=search_videos&search_id=" +
+      encodeURIComponent(v) + "&page=" + page;
+  }
   let m = v.match(/uvideos\.php\?UID=(\d+)/i) || v.match(/^(?:people|user|author)[:\/](\d+)$/i) ||
     (f.kind === "people" ? v.match(/^(\d+)$/) : null);
   if (f.kind === "people" && m) {
@@ -280,8 +289,33 @@ function parseRelated(html, selfId) {
   return items.filter(function (x) { return x.id !== selfId; }).slice(0, 24);
 }
 
+// Front genre tags (无码/有码/中文字幕) derived from title/description/tag
+// text, prepended to genreItems in that order. 无码/有码 are mutually
+// exclusive with 无码 winning ("uncensored" is checked first since it
+// contains "censored"); existing items for the same concept are dropped to
+// avoid duplicates. Ids are site search paths, so clicking one opens a
+// search list through loadFilterList/resolveFilterUrl.
+function frontGenreItems(text, existing) {
+  const t = String(text || "");
+  const uncensored = /无码|無碼|uncensored/i.test(t);
+  const censored = !uncensored && /有码|有碼|censored/i.test(t);
+  const subtitle = /中文字幕|中文|字幕|chinese[\s_-]*subtitle|subtitle[\s_-]*chinese|zh[-_]hant/i.test(t);
+  const front = [];
+  if (uncensored) front.push({ id: "/search_result.php?search_type=search_videos&search_id=" + encodeURIComponent("无码"), title: "无码" });
+  else if (censored) front.push({ id: "/search_result.php?search_type=search_videos&search_id=" + encodeURIComponent("有码"), title: "有码" });
+  if (subtitle) front.push({ id: "/search_result.php?search_type=search_videos&search_id=" + encodeURIComponent("中文字幕"), title: "中文字幕" });
+  if (!front.length) return existing || [];
+  const rest = (existing || []).filter(function (g) {
+    const name = String((g && g.title) || "");
+    if ((uncensored || censored) && /无码|無碼|有码|有碼|uncensored|censored/i.test(name)) return false;
+    if (subtitle && /中文字幕|中文|字幕|chinese[\s_-]*subtitle|subtitle[\s_-]*chinese|zh[-_]hant/i.test(name)) return false;
+    return true;
+  });
+  return front.concat(rest).slice(0, 24);
+}
+
 function detailExtra(html, $, viewkey) {
-  const extra = { peoples: [], relatedItems: [], lines: [] };
+  const extra = { peoples: [], genreItems: [], relatedItems: [], lines: [] };
   try {
     // 添加时间/Added date; the author name next to it is obfuscated with decoy
     // spans (anti-scraping), so peoples is intentionally left unset.
@@ -342,6 +376,11 @@ async function loadDetail(link) {
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
     }]
   };
+  const genreItems = frontGenreItems(title + " " + (extra.desc || ""), extra.genreItems);
+  if (genreItems.length) {
+    detail.genreItems = genreItems;
+    detail.genreTitle = genreItems.map(function (g) { return g.title; }).join(" · ");
+  }
   if (extra.peoples.length) detail.peoples = extra.peoples;
   if (extra.relatedItems.length) detail.relatedItems = extra.relatedItems;
   if (extra.releaseDate) detail.releaseDate = extra.releaseDate;

@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.spankbang",
   title: "SpankBang",
-  version: "1.0.3",
+  version: "1.0.5",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "SpankBang 公开页面列表、搜索与播放",
@@ -145,12 +145,12 @@ function resolveFilterUrl(params) {
   let v = f.value.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
   let path = "";
   let m;
-  if (/^\/(pornstar|profile|channel|user|s|tags?)\/[^/]+\/?$/i.test(v)) {
+  if (/^\/(pornstar|profile|channel|user|s|tags?|directors?)\/[^/]+\/?$/i.test(v)) {
     path = v.charAt(v.length - 1) === "/" ? v : v + "/";
   }
   else if ((m = v.match(/^(?:tags?|genre)[:\/](.+)$/i))) path = "/s/" + m[1] + "/";
   else if ((m = v.match(/^(pornstar|profile|channel|user)[:\/](.+)$/i))) path = "/" + m[1].toLowerCase() + "/" + m[2] + "/";
-  else if ((m = v.match(/^(?:people|person|actor)[:\/](.+)$/i))) path = "/s/" + encodeURIComponent(m[1]).replace(/%20/g, "+") + "/";
+  else if ((m = v.match(/^(?:people|person|actor|directors?)[:\/](.+)$/i))) path = "/s/" + encodeURIComponent(m[1]).replace(/%20/g, "+") + "/";
   else if (v.charAt(0) !== "/") {
     // Bare value: genre slug, or a person name from JSON-LD (search locates them).
     path = "/s/" + encodeURIComponent(v).replace(/%20/g, "+") + "/";
@@ -374,6 +374,37 @@ function detailExtra($, html, id, cover) {
       });
     });
     extra.peoples = extra.peoples.slice(0, 12);
+    // Director after actors, role 导演. UNVERIFIED (Cloudflare-gated from
+    // this network): only unambiguous fields -- /director(s)/ links,
+    // og:video:director, JSON-LD director; absent field adds nothing.
+    // Id is the site director path, else site search /s/<name>/;
+    // resolveFilterUrl accepts both for the peopleId click list.
+    const addDirector = function (name, href) {
+      name = cleanText(name);
+      if (!name || name.length > 40) return;
+      const h = String(href || "");
+      const dm = (!/^https?:\/\//i.test(h) || /spankbang\.com/i.test(h)) &&
+        h.match(/\/(directors?)\/([^/?#]+)/i);
+      const did = dm ? "/" + dm[1].toLowerCase() + "/" + dm[2] + "/"
+                     : "/s/" + encodeURIComponent(name).replace(/%20/g, "+") + "/";
+      if (extra.peoples.some(function (x) {
+        return x.id === did || x.title.toLowerCase() === name.toLowerCase();
+      })) return;
+      extra.peoples.push({ id: did, title: name, role: "导演" });
+    };
+    $("a[href*='/director']").each(function () {
+      const a = $(this); const href = a.attr("href") || "";
+      if (a.closest("nav, header, footer").length) return;
+      if (!/\/(directors?)\/[^/?#]+/i.test(href)) return;
+      addDirector(a.attr("title") || a.text(), href);
+    });
+    if (!extra.peoples.some(function (x) { return x.role === "导演"; })) {
+      addDirector($("meta[property='og:video:director']").attr("content") || "", "");
+      const dirs = ld && ld.director ? [].concat(ld.director) : [];
+      dirs.forEach(function (d) {
+        addDirector(typeof d === "string" ? d : d && d.name, d && d.url);
+      });
+    }
     // Tag anchors only when the anchor/parent is explicitly tag-scoped, so
     // site nav category links (/s/...) do not pollute genreItems.
     const seenG = {};
@@ -415,7 +446,63 @@ function detailExtra($, html, id, cover) {
   return extra;
 }
 
+// Detail prefix genres: detect 无码/有码/中文字幕 from title/description/tag
+// text and prepend them (无码 before 有码, mutually exclusive with 无码
+// winning; 中文字幕 last). Ids use this site's search form so a click opens
+// a list via loadFilterList. Concept-equivalent existing tags are dropped
+// (dedup), and genreTitle is rebuilt from genreItems in loadDetail.
+var PREFIX_GENRES = [
+  { key: "uncensored", title: "无码", id: "/s/uncensored/" },
+  { key: "censored", title: "有码", id: "/s/censored/" },
+  { key: "chineseSubtitle", title: "中文字幕", id: "/s/chinese+subtitle/" }
+];
+function prefixGenreItems(text, genreItems) {
+  const tagText = function (g) {
+    return (g.title || "") + " " +
+      safeDecode(String(g.id || "")).replace(/[-_+/]+/g, " ");
+  };
+  const src = String(text || "") + " | " + (genreItems || []).map(tagText).join(" | ");
+  const uncRe = /无码|無碼|\buncensored\b/i;
+  const cenRe = /有码|有碼|\bcensored\b/i;
+  const subRe = /中文|字幕|\bchinese\s+subtitles?\b|\bsubtitles?\s+chinese\b|\bzh[\s_-]?hant\b/i;
+  const hasUnc = uncRe.test(src);
+  const hasCen = !hasUnc && cenRe.test(src);
+  const hasSub = subRe.test(src);
+  const prefix = [];
+  if (hasUnc) prefix.push({ id: PREFIX_GENRES[0].id, title: PREFIX_GENRES[0].title });
+  else if (hasCen) prefix.push({ id: PREFIX_GENRES[1].id, title: PREFIX_GENRES[1].title });
+  if (hasSub) prefix.push({ id: PREFIX_GENRES[2].id, title: PREFIX_GENRES[2].title });
+  if (!prefix.length) return genreItems || [];
+  const seen = {}, rest = [];
+  (genreItems || []).forEach(function (g) {
+    if (!g || !g.title) return;
+    const t = tagText(g);
+    if ((hasUnc || hasCen) && (uncRe.test(t) || cenRe.test(t))) return;
+    if (hasSub && subRe.test(t)) return;
+    const idKey = String(g.id || "").toLowerCase();
+    const titleKey = "t:" + String(g.title).toLowerCase();
+    if ((idKey && seen[idKey]) || seen[titleKey]) return;
+    if (idKey) seen[idKey] = 1;
+    seen[titleKey] = 1;
+    rest.push(g);
+  });
+  return prefix.concat(rest).slice(0, 24);
+}
+
 async function loadDetail(link) {
+  // Director id passed as link instead of peopleId params: list detail.
+  const dirPath = String(link || "").replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
+  if (/^\/directors?\/[^/]+\/?$/i.test(dirPath)) {
+    const children = await loadFilterList({ peopleId: link, page: 1 });
+    const name = safeDecode(dirPath.replace(/\/$/, "").split("/").pop() || "");
+    return { id: dirPath, type: "url", link: BASE + dirPath, title: name,
+      mediaType: "movie", description: name + " 的影片列表",
+      posterPath: children[0].posterPath, coverUrl: children[0].coverUrl,
+      episodeItems: children.map(function (c, i) {
+        return Object.assign({}, c, { season: 1, episode: i + 1 });
+      }),
+      childItems: children, relatedItems: children };
+  }
   const html = await fetchHtml(link);
   const $ = Widget.html.load(html);
   const m = String(link).match(/spankbang\.com\/([a-z0-9]+)\/video\//i);
@@ -430,7 +517,12 @@ async function loadDetail(link) {
   cacheStreams(link, streams);
   const main = pickDefault(streams);
   const extra = detailExtra($, html, id, cover);
-  const author = extra.peoples.length ? extra.peoples[0].title : "";
+  extra.genreItems = prefixGenreItems(title + " | " + desc + " | " + (extra.description || ""), extra.genreItems);
+  const authorPeople = extra.peoples.filter(function (x) { return x.role !== "导演"; });
+  const author = authorPeople.length ? authorPeople[0].title : "";
+  const directorNames = extra.peoples
+    .filter(function (x) { return x.role === "导演"; })
+    .map(function (x) { return x.title; }).join("、");
   // Single episode only; quality variants are playback resources via loadResource.
   return {
     id: id, type: "url", link: link, title: title,
@@ -438,6 +530,7 @@ async function loadDetail(link) {
     backdropPaths: extra.backdropPaths.length ? extra.backdropPaths : (cover ? [cover] : []),
     description: descWithMeta([
       author ? "作者：" + author : "",
+      directorNames ? "导演：" + directorNames : "",
       extra.releaseDate ? "发布日期：" + extra.releaseDate : "",
       extra.views ? "观看：" + extra.views : ""
     ], desc),

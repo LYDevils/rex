@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.youporn",
   title: "YouPorn",
-  version: "1.0.3",
+  version: "1.0.4",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "YouPorn 公开页面列表、搜索与播放",
@@ -419,6 +419,49 @@ function detailExtra($, html, id, cover) {
   return extra;
 }
 
+// Detail prefix genres: detect 无码/有码/中文字幕 from title/description/tag
+// text and prepend them (无码 before 有码, mutually exclusive with 无码
+// winning; 中文字幕 last). Ids use this site's search form so a click opens
+// a list via loadFilterList. Concept-equivalent existing tags are dropped
+// (dedup), and genreTitle is rebuilt from genreItems in loadDetail.
+var PREFIX_GENRES = [
+  { key: "uncensored", title: "无码", id: "/search/?query=uncensored" },
+  { key: "censored", title: "有码", id: "/search/?query=censored" },
+  { key: "chineseSubtitle", title: "中文字幕", id: "/search/?query=chinese+subtitle" }
+];
+function prefixGenreItems(text, genreItems) {
+  const tagText = function (g) {
+    return (g.title || "") + " " +
+      safeDecode(String(g.id || "")).replace(/[-_+/]+/g, " ");
+  };
+  const src = String(text || "") + " | " + (genreItems || []).map(tagText).join(" | ");
+  const uncRe = /无码|無碼|\buncensored\b/i;
+  const cenRe = /有码|有碼|\bcensored\b/i;
+  const subRe = /中文|字幕|\bchinese\s+subtitles?\b|\bsubtitles?\s+chinese\b|\bzh[\s_-]?hant\b/i;
+  const hasUnc = uncRe.test(src);
+  const hasCen = !hasUnc && cenRe.test(src);
+  const hasSub = subRe.test(src);
+  const prefix = [];
+  if (hasUnc) prefix.push({ id: PREFIX_GENRES[0].id, title: PREFIX_GENRES[0].title });
+  else if (hasCen) prefix.push({ id: PREFIX_GENRES[1].id, title: PREFIX_GENRES[1].title });
+  if (hasSub) prefix.push({ id: PREFIX_GENRES[2].id, title: PREFIX_GENRES[2].title });
+  if (!prefix.length) return genreItems || [];
+  const seen = {}, rest = [];
+  (genreItems || []).forEach(function (g) {
+    if (!g || !g.title) return;
+    const t = tagText(g);
+    if ((hasUnc || hasCen) && (uncRe.test(t) || cenRe.test(t))) return;
+    if (hasSub && subRe.test(t)) return;
+    const idKey = String(g.id || "").toLowerCase();
+    const titleKey = "t:" + String(g.title).toLowerCase();
+    if ((idKey && seen[idKey]) || seen[titleKey]) return;
+    if (idKey) seen[idKey] = 1;
+    seen[titleKey] = 1;
+    rest.push(g);
+  });
+  return prefix.concat(rest).slice(0, 24);
+}
+
 async function loadDetail(link) {
   const html = await fetchHtml(link);
   const $ = Widget.html.load(html);
@@ -433,6 +476,7 @@ async function loadDetail(link) {
   const best = streams.slice().sort(function (x, y) { return y.q - x.q; })[0];
   const videoUrl = (master || best).url;
   const extra = detailExtra($, html, id, cover);
+  extra.genreItems = prefixGenreItems(title + " | " + desc + " | " + (extra.description || ""), extra.genreItems);
   const author = extra.peoples.length ? extra.peoples[0].title : "";
   // Single episode only; quality variants are playback resources via loadResource.
   return {

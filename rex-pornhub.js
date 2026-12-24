@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.pornhub",
   title: "Pornhub",
-  version: "1.0.3",
+  version: "1.0.4",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Pornhub 公开页面列表、搜索与播放",
@@ -141,7 +141,8 @@ function resolveFilterUrl(params) {
   let v = f.value.replace(/^https?:\/\/[^/]+/i, "");
   let path = "";
   let m;
-  if (/^\/(model|pornstar|channels|users)\/[^/?#]+\/?$/i.test(v)) path = v;
+  if ((m = v.match(/^\/(?:search_result\.php|searches\.html|search|video\/search)?\?(?:[^#]*&)?(?:search_id|q|search|keyword)=([^&#]+)/i))) path = "/video/search?search=" + m[1];
+  else if (/^\/(model|pornstar|channels|users)\/[^/?#]+\/?$/i.test(v)) path = v;
   else if (/^\/video(\?|$)/i.test(v) || /^\/tags\//i.test(v)) path = v;
   else if ((m = v.match(/^(?:c|category)[:\/](\d+)$/i))) path = "/video?c=" + m[1];
   else if ((m = v.match(/^(?:tag|genre)[:\/](.+)$/i))) path = "/video/search?search=" + encodeURIComponent(m[1]);
@@ -363,6 +364,31 @@ function fmtCount(n) {
   return isFinite(n) && n > 0 ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "";
 }
 
+// Front genre tags (无码/有码/中文字幕) derived from title/description/tag
+// text, prepended to genreItems in that order. 无码/有码 are mutually
+// exclusive with 无码 winning ("uncensored" is checked first since it
+// contains "censored"); existing items for the same concept are dropped to
+// avoid duplicates. Ids are site search paths, so clicking one opens a
+// search list through loadFilterList/resolveFilterUrl.
+function frontGenreItems(text, existing) {
+  const t = String(text || "");
+  const uncensored = /无码|無碼|uncensored/i.test(t);
+  const censored = !uncensored && /有码|有碼|censored/i.test(t);
+  const subtitle = /中文字幕|中文|字幕|chinese[\s_-]*subtitle|subtitle[\s_-]*chinese|zh[-_]hant/i.test(t);
+  const front = [];
+  if (uncensored) front.push({ id: "/video/search?search=uncensored", title: "无码" });
+  else if (censored) front.push({ id: "/video/search?search=censored", title: "有码" });
+  if (subtitle) front.push({ id: "/video/search?search=" + encodeURIComponent("chinese subtitle"), title: "中文字幕" });
+  if (!front.length) return existing || [];
+  const rest = (existing || []).filter(function (g) {
+    const name = String((g && g.title) || "");
+    if ((uncensored || censored) && /无码|無碼|有码|有碼|uncensored|censored/i.test(name)) return false;
+    if (subtitle && /中文字幕|中文|字幕|chinese[\s_-]*subtitle|subtitle[\s_-]*chinese|zh[-_]hant/i.test(name)) return false;
+    return true;
+  });
+  return front.concat(rest).slice(0, 24);
+}
+
 function detailExtra(html, $, id) {
   const extra = { peoples: [], genreItems: [], relatedItems: [], lines: [] };
   try {
@@ -456,9 +482,12 @@ async function loadDetail(link) {
     }]
   };
   if (extra.peoples.length) detail.peoples = extra.peoples;
-  if (extra.genreItems.length) {
-    detail.genreItems = extra.genreItems;
-    detail.genreTitle = extra.genreItems.map(function (g) { return g.title; }).join(" · ");
+  const genreItems = frontGenreItems(
+    [title, desc].concat(extra.genreItems.map(function (g) { return g.title; })).join(" "),
+    extra.genreItems);
+  if (genreItems.length) {
+    detail.genreItems = genreItems;
+    detail.genreTitle = genreItems.map(function (g) { return g.title; }).join(" · ");
   }
   if (extra.relatedItems.length) detail.relatedItems = extra.relatedItems;
   if (extra.releaseDate) detail.releaseDate = extra.releaseDate;
