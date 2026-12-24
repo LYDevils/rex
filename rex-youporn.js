@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.youporn",
   title: "YouPorn",
-  version: "1.0.1",
+  version: "1.0.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "YouPorn 公开页面列表、搜索与播放",
@@ -98,7 +98,62 @@ function parseList(html) {
   return items;
 }
 
+
+// Rex genre/peoples click: detail page uses genreItems/peoples id to open a
+// list; the list entry receives genreId/peopleId params, NOT loadDetail(link).
+// Ids are site paths; legacy forms (bare slug, "tags:<slug>", full URL) are
+// also accepted. No fallback to the entry's own list: unresolvable/empty
+// throws instead of showing wrong or empty content.
+function hasFilterParams(params) {
+  if (!params) return false;
+  return !!(params.genreId || params.genre_id || params.genre ||
+    params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
+}
+function filterValue(params) {
+  const pick = function (v) {
+    if (v && typeof v === "object") return v.id || v.title || "";
+    return v || "";
+  };
+  const g = pick(params.genreId || params.genre_id || params.genre);
+  if (g) return { kind: "genre", value: String(g).trim() };
+  const p = pick(params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
+  if (p) return { kind: "people", value: String(p).trim() };
+  return null;
+}
+function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+async function loadFilterList(params) {
+  const url = resolveFilterUrl(params);
+  const items = parseList(await fetchHtml(url));
+  if (!items.length) throw new Error("该分类/作者页面没有解析到影片：" + url);
+  return items;
+}
+
+function resolveFilterUrl(params) {
+  const f = filterValue(params);
+  if (!f) throw new Error("无法识别的分类/作者标识");
+  const page = Number(params.page) || 1;
+  let v = f.value.replace(/^https?:\/\/[^/]+/i, "");
+  let path = "";
+  let m;
+  if (/^\/[a-z0-9_-]+\/[^/?#]+\/?(\?.*)?$/i.test(v) &&
+      !/^\/(porn-video|watch|video)\//i.test(v)) path = v;
+  else if (/^\/(searches\.html|search\/)(\?.*)?$/i.test(v)) path = v;
+  else if ((m = v.match(/^(?:tags?|genre|category)[:\/](.+)$/i))) path = "/cat/" + m[1] + "/";
+  else if ((m = v.match(/^(?:people|person|actor|pornstar)[:\/](.+)$/i))) path = "/pornstar/" + m[1] + "/";
+  else if (v.charAt(0) !== "/" && v.indexOf("/") > 0) path = "/" + v + (v.charAt(v.length - 1) === "/" ? "" : "/");
+  else if (v.charAt(0) !== "/") {
+    path = f.kind === "people" ? "/pornstar/" + v + "/" : "/cat/" + v + "/";
+  }
+  if (!path) throw new Error("无法识别的分类/作者标识：" + f.value);
+  path = encodeURI(safeDecode(path));
+  if (page > 1) path += (path.indexOf("?") >= 0 ? "&page=" : "?page=") + page;
+  return BASE + path;
+}
+
 async function loadCatalog(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
   const url = BASE + params.path + (page > 1 ? "?page=" + page : "");
   return parseList(await fetchHtml(url));
@@ -152,6 +207,7 @@ async function load_step_fantasy(params) { return loadCatalog(Object.assign({}, 
 async function load_popular_with_women(params) { return loadCatalog(Object.assign({}, params, { path: "/category/popular-with-women/" })); }
 
 async function search(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
   const kw = (params.keyword || "").trim();
   if (!kw) return [];
   const page = Number(params.page) || 1;
@@ -308,7 +364,8 @@ function detailExtra($, html, id, cover) {
       const key = href || name;
       if (!name || seenP[key]) return;
       seenP[key] = 1;
-      extra.peoples.push({ id: href.replace(/^\//, "").replace(/\/$/, "") || name,
+      const hp = href.replace(/^https?:\/\/[^/]+/i, "");
+      extra.peoples.push({ id: hp || "/search/?query=" + encodeURIComponent(name),
         title: name, avatar: avatar || undefined, role: roleOf(href) });
     }
     const up = $(".submitByLink a").first();
@@ -324,7 +381,8 @@ function detailExtra($, html, id, cover) {
       const key = href || name.toLowerCase();
       if (!name || seenG[key]) return;
       seenG[key] = 1;
-      extra.genreItems.push({ id: href.replace(/^\//, "").replace(/\/$/, "") || name, title: name });
+      const hp = href.replace(/^https?:\/\/[^/]+/i, "");
+      extra.genreItems.push({ id: hp || "/search/?query=" + encodeURIComponent(name), title: name });
     });
     extra.genreItems = extra.genreItems.slice(0, 24);
     const ld = ldVideo($);

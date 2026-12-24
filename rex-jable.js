@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.1",
+  version: "1.0.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Jable 公开页面列表、搜索与播放",
@@ -67,7 +67,56 @@ function parseList(html) {
 }
 
 // Pagination is path-based: /latest-updates/2/, /hot/2/, /categories/<slug>/2/
+
+// Rex genre/peoples click: detail page uses genreItems/peoples id to open a
+// list; the list entry receives genreId/peopleId params, NOT loadDetail(link).
+// Ids are site paths; legacy forms (bare slug, "tags:<slug>", full URL) are
+// also accepted. No fallback to the entry's own list: unresolvable/empty
+// throws instead of showing wrong or empty content.
+function hasFilterParams(params) {
+  if (!params) return false;
+  return !!(params.genreId || params.genre_id || params.genre ||
+    params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
+}
+function filterValue(params) {
+  const pick = function (v) {
+    if (v && typeof v === "object") return v.id || v.title || "";
+    return v || "";
+  };
+  const g = pick(params.genreId || params.genre_id || params.genre);
+  if (g) return { kind: "genre", value: String(g).trim() };
+  const p = pick(params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
+  if (p) return { kind: "people", value: String(p).trim() };
+  return null;
+}
+function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+async function loadFilterList(params) {
+  const url = resolveFilterUrl(params);
+  const items = parseList(await fetchHtml(url));
+  if (!items.length) throw new Error("该分类/作者页面没有解析到影片：" + url);
+  return items;
+}
+
+function resolveFilterUrl(params) {
+  const f = filterValue(params);
+  if (!f) throw new Error("无法识别的分类/女优标识");
+  const page = Number(params.page) || 1;
+  let v = f.value.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
+  let path = "";
+  let m = v.match(/^\/?(models|categories|tags)\/([^/]+)\/?$/i);
+  if (m) path = "/" + m[1].toLowerCase() + "/" + m[2] + "/";
+  else if ((m = v.match(/^(categories|tags)[:\/](.+)$/i))) path = "/" + m[1].toLowerCase() + "/" + m[2] + "/";
+  else if ((m = v.match(/^(?:tag|genre)[:\/](.+)$/i))) path = "/tags/" + m[1] + "/";
+  else if ((m = v.match(/^(?:people|person|model|actress)[:\/](.+)$/i))) path = "/models/" + m[1] + "/";
+  else if (v.charAt(0) !== "/") path = (f.kind === "people" ? "/models/" : "/tags/") + v + "/";
+  if (!path) throw new Error("无法识别的分类/女优标识：" + f.value);
+  return BASE + encodeURI(safeDecode(path)) + (page > 1 ? page + "/" : "");
+}
+
 async function loadCatalog(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
   const path = params.path || "/latest-updates/";
   const page = Number(params.page) || 1;
   const url = BASE + path + (page > 1 ? page + "/" : "");
@@ -90,6 +139,7 @@ async function load_groupsex(params) { return loadCatalog(Object.assign({}, para
 async function load_lesbian(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/lesbian/" })); }
 
 async function search(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
   const kw = (params.keyword || "").trim();
   if (!kw) return [];
   const page = Number(params.page) || 1;
@@ -205,7 +255,7 @@ function detailExtra(html, $, slug, cover) {
       seenPeople[m[1]] = 1;
       const img = a.find("img").first();
       const avatar = img.attr("data-src") || img.attr("src") || "";
-      const p = { id: m[1], title: name, role: "女优" };
+      const p = { id: "/models/" + m[1] + "/", title: name, role: "女优" };
       if (avatar) p.avatar = avatar;
       extra.peoples.push(p);
     });
@@ -216,7 +266,7 @@ function detailExtra(html, $, slug, cover) {
       const m = href.match(/\/(categories|tags)\/([^/?#]+)/);
       const name = cleanText(a.text());
       if (!name) return;
-      const gid = m ? m[1] + ":" + m[2] : "tag:" + name;
+      const gid = m ? "/" + m[1] + "/" + m[2] + "/" : "/tags/" + name + "/";
       if (seenGenre[gid]) return;
       seenGenre[gid] = 1;
       extra.genreItems.push({ id: gid, title: name });

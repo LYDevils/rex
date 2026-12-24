@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.pornhub",
   title: "Pornhub",
-  version: "1.0.1",
+  version: "1.0.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Pornhub 公开页面列表、搜索与播放",
@@ -102,7 +102,61 @@ function pageUrl(path, page) {
   return BASE + path + (path.indexOf("?") >= 0 ? "&page=" : "?page=") + page;
 }
 
+
+// Rex genre/peoples click: detail page uses genreItems/peoples id to open a
+// list; the list entry receives genreId/peopleId params, NOT loadDetail(link).
+// Ids are site paths; legacy forms (bare slug, "tags:<slug>", full URL) are
+// also accepted. No fallback to the entry's own list: unresolvable/empty
+// throws instead of showing wrong or empty content.
+function hasFilterParams(params) {
+  if (!params) return false;
+  return !!(params.genreId || params.genre_id || params.genre ||
+    params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
+}
+function filterValue(params) {
+  const pick = function (v) {
+    if (v && typeof v === "object") return v.id || v.title || "";
+    return v || "";
+  };
+  const g = pick(params.genreId || params.genre_id || params.genre);
+  if (g) return { kind: "genre", value: String(g).trim() };
+  const p = pick(params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
+  if (p) return { kind: "people", value: String(p).trim() };
+  return null;
+}
+function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+async function loadFilterList(params) {
+  const url = resolveFilterUrl(params);
+  const items = parseList(await fetchHtml(url));
+  if (!items.length) throw new Error("该分类/作者页面没有解析到影片：" + url);
+  return items;
+}
+
+function resolveFilterUrl(params) {
+  const f = filterValue(params);
+  if (!f) throw new Error("无法识别的分类/作者标识");
+  const page = Number(params.page) || 1;
+  let v = f.value.replace(/^https?:\/\/[^/]+/i, "");
+  let path = "";
+  let m;
+  if (/^\/(model|pornstar|channels|users)\/[^/?#]+\/?$/i.test(v)) path = v;
+  else if (/^\/video(\?|$)/i.test(v) || /^\/tags\//i.test(v)) path = v;
+  else if ((m = v.match(/^(?:c|category)[:\/](\d+)$/i))) path = "/video?c=" + m[1];
+  else if ((m = v.match(/^(?:tag|genre)[:\/](.+)$/i))) path = "/video/search?search=" + encodeURIComponent(m[1]);
+  else if ((m = v.match(/^(model|pornstar|channels|users)[:\/](.+)$/i))) path = "/" + m[1].toLowerCase() + "/" + m[2];
+  else if ((m = v.match(/^(?:people|person|actor)[:\/](.+)$/i))) path = "/model/" + m[1];
+  else if (v.charAt(0) !== "/") {
+    path = f.kind === "people" ? "/model/" + v
+      : (/^\d+$/.test(v) ? "/video?c=" + v : "/video/search?search=" + encodeURIComponent(v));
+  }
+  if (!path) throw new Error("无法识别的分类/作者标识：" + f.value);
+  return pageUrl(encodeURI(safeDecode(path)), page);
+}
+
 async function loadCatalog(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
   return parseList(await fetchHtml(pageUrl(params.path, page)));
 }
@@ -125,6 +179,7 @@ async function load_creampie(params) { return loadCatalog(Object.assign({}, para
 async function load_cartoon(params) { return loadCatalog(Object.assign({}, params, { path: "/video?c=86" })); }
 
 async function search(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
   const kw = (params.keyword || "").trim();
   if (!kw) return [];
   const page = Number(params.page) || 1;
@@ -301,11 +356,11 @@ function detailExtra(html, $, id) {
     // so nav/related-card people are not picked up.
     const seenPeople = {};
     const addPerson = function (href, name, avatar, role) {
-      const slug = (String(href || "").match(/\/(?:model|pornstar|channels|users)\/([^/?#]+)/) || [])[1];
+      const pm = String(href || "").match(/\/(model|pornstar|channels|users)\/([^/?#]+)/);
       name = cleanText(name);
-      if (!slug || !name || seenPeople[slug]) return;
-      seenPeople[slug] = 1;
-      const p = { id: slug, title: name, role: role };
+      if (!pm || !name || seenPeople[pm[2]]) return;
+      seenPeople[pm[2]] = 1;
+      const p = { id: "/" + pm[1] + "/" + pm[2], title: name, role: role };
       if (avatar) p.avatar = absUrl(avatar);
       extra.peoples.push(p);
     };
@@ -328,14 +383,16 @@ function detailExtra(html, $, id) {
       const name = cleanText(a.text());
       if (!m || !name || seenGenre["c" + m[1]]) return;
       seenGenre["c" + m[1]] = 1;
-      extra.genreItems.push({ id: "c:" + m[1], title: name });
+      extra.genreItems.push({ id: "/video?c=" + m[1], title: name });
     });
     $(".video-detailed-info a.isTag").each(function () {
       const a = $(this);
       const name = cleanText(a.text());
       if (!name || seenGenre["t" + name]) return;
       seenGenre["t" + name] = 1;
-      extra.genreItems.push({ id: "tag:" + name, title: name });
+      const hp = (a.attr("href") || "").replace(/^https?:\/\/[^/]+/i, "");
+      extra.genreItems.push({ id: hp && hp !== "#" ? hp
+        : "/video/search?search=" + encodeURIComponent(name), title: name });
     });
     extra.genreItems = extra.genreItems.slice(0, 24);
     if (ld.uploadDate) extra.releaseDate = String(ld.uploadDate).slice(0, 10);

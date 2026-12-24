@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xvideos",
   title: "XVideos",
-  version: "1.0.1",
+  version: "1.0.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "XVideos 公开页面列表、搜索与播放",
@@ -93,7 +93,59 @@ function parseList(html) {
 }
 
 // Category/gay/trans pages are 0-based after page 1: /c/X, /c/X/1, /c/X/2 ...
+
+// Rex genre/peoples click: detail page uses genreItems/peoples id to open a
+// list; the list entry receives genreId/peopleId params, NOT loadDetail(link).
+// Ids are site paths; legacy forms (bare slug, "tags:<slug>", full URL) are
+// also accepted. No fallback to the entry's own list: unresolvable/empty
+// throws instead of showing wrong or empty content.
+function hasFilterParams(params) {
+  if (!params) return false;
+  return !!(params.genreId || params.genre_id || params.genre ||
+    params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
+}
+function filterValue(params) {
+  const pick = function (v) {
+    if (v && typeof v === "object") return v.id || v.title || "";
+    return v || "";
+  };
+  const g = pick(params.genreId || params.genre_id || params.genre);
+  if (g) return { kind: "genre", value: String(g).trim() };
+  const p = pick(params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
+  if (p) return { kind: "people", value: String(p).trim() };
+  return null;
+}
+function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+async function loadFilterList(params) {
+  const url = resolveFilterUrl(params);
+  const items = parseList(await fetchHtml(url));
+  if (!items.length) throw new Error("该分类/作者页面没有解析到影片：" + url);
+  return items;
+}
+
+function resolveFilterUrl(params) {
+  const f = filterValue(params);
+  if (!f) throw new Error("无法识别的分类/作者标识");
+  const page = Number(params.page) || 1;
+  let v = f.value.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
+  let path = "";
+  let m;
+  if (/^\/(tags|c|pornstars|channels|profiles|models)\/[^/]+\/?$/i.test(v)) {
+    path = v.replace(/\/$/, "");
+  }
+  else if ((m = v.match(/^(?:tags?|genre)[:\/](.+)$/i))) path = "/tags/" + m[1];
+  else if ((m = v.match(/^(pornstars|channels|profiles|models)[:\/](.+)$/i))) path = "/" + m[1].toLowerCase() + "/" + m[2];
+  else if ((m = v.match(/^(?:people|person|actor)[:\/](.+)$/i))) path = "/pornstars/" + m[1];
+  else if (v.charAt(0) !== "/") path = (f.kind === "people" ? "/pornstars/" : "/tags/") + v;
+  if (!path) throw new Error("无法识别的分类/作者标识：" + f.value);
+  // Category/tag/people pages are 0-based after page 1, like loadCatalog.
+  return BASE + encodeURI(safeDecode(path)) + (page > 1 ? "/" + (page - 1) : "");
+}
+
 async function loadCatalog(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
   if (params.path === "__newest__") {
     return parseList(await fetchHtml(page > 1 ? BASE + "/new/" + (page - 1) : BASE + "/"));
@@ -150,6 +202,7 @@ async function load_teen(params) { return loadCatalog(Object.assign({}, params, 
 async function load_bi(params) { return loadCatalog(Object.assign({}, params, { path: "/c/Bi_Sexual-62" })); }
 
 async function search(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
   const kw = (params.keyword || "").trim();
   if (!kw) return [];
   const page = Number(params.page) || 1;
@@ -308,7 +361,8 @@ function detailExtra($, html, id, cover) {
       if (!name || seenP[href || name]) return;
       seenP[href || name] = 1;
       const isModel = /\/pornstars\//.test(href) || (a.attr("class") || "").indexOf("is-pornstar") >= 0;
-      extra.peoples.push({ id: href.replace(/^\//, "") || name, title: name,
+      const hp = href.replace(/^https?:\/\/[^/]+/i, "");
+      extra.peoples.push({ id: hp || "/pornstars/" + name, title: name,
         role: isModel ? "演员" : "上传者" });
     });
     const seenG = {};
@@ -318,7 +372,7 @@ function detailExtra($, html, id, cover) {
       const name = cleanText(a.text());
       if (!slug || !name || seenG[slug]) return;
       seenG[slug] = 1;
-      extra.genreItems.push({ id: "tags:" + slug, title: name });
+      extra.genreItems.push({ id: "/tags/" + slug, title: name });
     });
     const ld = ldVideo($);
     if (ld) {

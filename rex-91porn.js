@@ -3,7 +3,7 @@
 var WidgetMetadata = {
   id: "com.mia.91porn",
   title: "91Porn",
-  version: "1.0.1",
+  version: "1.0.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "91Porn 公开页面列表、搜索与播放（新片游客限看）",
@@ -64,7 +64,53 @@ function parseList(html) {
   return items;
 }
 
+
+// Rex genre/peoples click: detail page uses genreItems/peoples id to open a
+// list; the list entry receives genreId/peopleId params, NOT loadDetail(link).
+// Ids are site paths; legacy forms (bare slug, "tags:<slug>", full URL) are
+// also accepted. No fallback to the entry's own list: unresolvable/empty
+// throws instead of showing wrong or empty content.
+function hasFilterParams(params) {
+  if (!params) return false;
+  return !!(params.genreId || params.genre_id || params.genre ||
+    params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
+}
+function filterValue(params) {
+  const pick = function (v) {
+    if (v && typeof v === "object") return v.id || v.title || "";
+    return v || "";
+  };
+  const g = pick(params.genreId || params.genre_id || params.genre);
+  if (g) return { kind: "genre", value: String(g).trim() };
+  const p = pick(params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
+  if (p) return { kind: "people", value: String(p).trim() };
+  return null;
+}
+function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+async function loadFilterList(params) {
+  const url = resolveFilterUrl(params);
+  const items = parseList(await fetchHtml(url));
+  if (!items.length) throw new Error("该分类/作者页面没有解析到影片：" + url);
+  return items;
+}
+
+function resolveFilterUrl(params) {
+  const f = filterValue(params);
+  if (!f) throw new Error("无法识别的分类/作者标识");
+  const page = Number(params.page) || 1;
+  const v = f.value.replace(/^https?:\/\/[^/]+/i, "");
+  let m = v.match(/uvideos\.php\?UID=(\d+)/i) || v.match(/^(?:people|user|author)[:\/](\d+)$/i) ||
+    (f.kind === "people" ? v.match(/^(\d+)$/) : null);
+  if (f.kind === "people" && m) {
+    return BASE + "/uvideos.php?UID=" + m[1] + (page > 1 ? "&page=" + page : "");
+  }
+  throw new Error("91Porn 不支持该分类/作者导航：" + f.value);
+}
+
 async function loadCatalog(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
   const category = params.category || "mr";
   const page = Number(params.page) || 1;
   const url = BASE + "/v.php?category=" + category + (page > 1 ? "&page=" + page : "");
@@ -82,6 +128,7 @@ async function load_long(params) { return loadCatalog(Object.assign({}, params, 
 async function load_longer(params) { return loadCatalog(Object.assign({}, params, { category: "longer" })); }
 
 async function search(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
   const kw = (params.keyword || "").trim();
   if (!kw) return [];
   const page = Number(params.page) || 1;
@@ -213,7 +260,7 @@ function parseRelated(html, selfId) {
 }
 
 function detailExtra(html, $, viewkey) {
-  const extra = { relatedItems: [], lines: [] };
+  const extra = { peoples: [], relatedItems: [], lines: [] };
   try {
     // 添加时间/Added date; the author name next to it is obfuscated with decoy
     // spans (anti-scraping), so peoples is intentionally left unset.
@@ -235,6 +282,10 @@ function detailExtra(html, $, viewkey) {
     if (spans[3]) extra.lines.push("收藏：" + spans[3]);
     if (spans[2]) extra.lines.push("留言：" + spans[2]);
     if (extra.ratingPercent) extra.lines.push("好评率：" + extra.ratingPercent + "%");
+    const ua = $("a[href*='uvideos.php']").first();
+    const um = (ua.attr("href") || "").match(/UID=(\d+)/i);
+    if (um) extra.peoples.push({ id: "/uvideos.php?UID=" + um[1],
+      title: cleanText(ua.text()) || "作者", role: "上传者" });
     extra.desc = cleanText($("#v_desc").first().text());
     extra.relatedItems = parseRelated(html, viewkey);
   } catch (e) {}
@@ -270,6 +321,7 @@ async function loadDetail(link) {
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
     }]
   };
+  if (extra.peoples.length) detail.peoples = extra.peoples;
   if (extra.relatedItems.length) detail.relatedItems = extra.relatedItems;
   if (extra.releaseDate) detail.releaseDate = extra.releaseDate;
   if (extra.rating) detail.rating = extra.rating;

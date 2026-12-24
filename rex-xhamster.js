@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xhamster",
   title: "xHamster",
-  version: "1.0.1",
+  version: "1.0.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "xHamster 公开页面列表、搜索与播放",
@@ -143,7 +143,66 @@ function parseList(html) {
   return items;
 }
 
+
+// Rex genre/peoples click: detail page uses genreItems/peoples id to open a
+// list; the list entry receives genreId/peopleId params, NOT loadDetail(link).
+// Ids are site paths; legacy forms (bare slug, "tags:<slug>", full URL) are
+// also accepted. No fallback to the entry's own list: unresolvable/empty
+// throws instead of showing wrong or empty content.
+function hasFilterParams(params) {
+  if (!params) return false;
+  return !!(params.genreId || params.genre_id || params.genre ||
+    params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
+}
+function filterValue(params) {
+  const pick = function (v) {
+    if (v && typeof v === "object") return v.id || v.title || "";
+    return v || "";
+  };
+  const g = pick(params.genreId || params.genre_id || params.genre);
+  if (g) return { kind: "genre", value: String(g).trim() };
+  const p = pick(params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
+  if (p) return { kind: "people", value: String(p).trim() };
+  return null;
+}
+function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+async function loadFilterList(params) {
+  const url = resolveFilterUrl(params);
+  const items = parseList(await fetchHtml(url));
+  if (!items.length) throw new Error("该分类/作者页面没有解析到影片：" + url);
+  return items;
+}
+
+function resolveFilterUrl(params) {
+  const f = filterValue(params);
+  if (!f) throw new Error("无法识别的分类/作者标识");
+  const page = Number(params.page) || 1;
+  let v = f.value.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
+  let path = "";
+  let m;
+  if (/^\/(categories|tags|pornstars|channels|users|creators)\/[^/]+\/?$/i.test(v)) {
+    path = v.replace(/\/$/, "");
+  }
+  else if (/^\/search\/[^/]+\/?$/i.test(v)) path = v.replace(/\/$/, "");
+  else if ((m = v.match(/^(categories|tags)[:\/](.+)$/i))) path = "/" + m[1].toLowerCase() + "/" + m[2];
+  else if ((m = v.match(/^(?:tag|genre)[:\/](.+)$/i))) path = "/tags/" + m[1];
+  else if ((m = v.match(/^(pornstars|channels|users|creators)[:\/](.+)$/i))) path = "/" + m[1].toLowerCase() + "/" + m[2];
+  else if ((m = v.match(/^(?:people|person|actor)[:\/](.+)$/i))) path = "/search/" + encodeURIComponent(m[1]).replace(/%20/g, "+");
+  else if (v.charAt(0) !== "/") {
+    path = f.kind === "people"
+      ? "/search/" + encodeURIComponent(v).replace(/%20/g, "+")
+      : "/categories/" + v;
+  }
+  if (!path) throw new Error("无法识别的分类/作者标识：" + f.value);
+  path = encodeURI(safeDecode(path));
+  if (page > 1) path += path.indexOf("/search/") === 0 ? "?page=" + page : "/" + page;
+  return BASE + path;
+}
+
 async function loadCatalog(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
   const url = BASE + params.path + (page > 1 ? "/" + page : "");
   return parseList(await fetchHtml(url));
@@ -191,6 +250,7 @@ async function load_russian(params) { return loadCatalog(Object.assign({}, param
 async function load_german(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/german" })); }
 
 async function search(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
   const kw = (params.keyword || "").trim();
   if (!kw) return [];
   const page = Number(params.page) || 1;
@@ -301,18 +361,24 @@ function detailExtra(html, link, id, cover) {
         const key = t.url || t.slug || t.name;
         if (seenP[key]) return;
         seenP[key] = 1;
-        extra.peoples.push({ id: key, title: t.name,
+        const ppath = String(t.url || "").replace(/^https?:\/\/[^/]+/i, "");
+        extra.peoples.push({ id: ppath && ppath.charAt(0) === "/" ? ppath
+            : "/search/" + encodeURIComponent(t.name).replace(/%20/g, "+"), title: t.name,
           avatar: t.thumbUrl || undefined,
           role: t.isPornstar ? "演员" : (t.isChannel ? "频道" : "上传者") });
       } else if (t.isCategory || t.isTag) {
         const key = t.slug || t.name;
         if (seenG[key]) return;
         seenG[key] = 1;
-        extra.genreItems.push({ id: (t.isCategory ? "categories:" : "tags:") + key, title: t.name });
+        const gpath = String(t.url || "").replace(/^https?:\/\/[^/]+/i, "");
+        extra.genreItems.push({ id: gpath && gpath.charAt(0) === "/" ? gpath
+          : (t.isCategory ? "/categories/" : "/tags/") + key, title: t.name });
       }
     });
     if (!extra.peoples.length && vm.author && vm.author.name) {
-      extra.peoples.push({ id: vm.author.pageURL || vm.author.name,
+      const apath = String(vm.author.pageURL || "").replace(/^https?:\/\/[^/]+/i, "");
+      extra.peoples.push({ id: apath && apath.charAt(0) === "/" ? apath
+          : "/search/" + encodeURIComponent(vm.author.name).replace(/%20/g, "+"),
         title: vm.author.name, role: "上传者" });
     }
     extra.genreItems = extra.genreItems.slice(0, 24);
