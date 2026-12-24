@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.1",
+  version: "1.4.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 0,
@@ -448,10 +448,29 @@ async function loadDetail(link) {
       peoples.push({ id: uid ? uid[1] : name, title: name, role: "女优" });
     }
   }
+  // Tags: Rex detail fields genreItems [{id,title}] + genreTitle.
+  // Detail tag links are /keywords/movie/<name> (name may be HTML-entity
+  // encoded in href and link text may be nested/empty, so take name from href).
+  const genreItems = []; const seenGenre = {};
+  $("a[href*='/keywords/movie/']").each(function () {
+    const href = $(this).attr("href") || "";
+    const m = href.match(/\/keywords\/movie\/([^/?#]+)/);
+    if (!m) return;
+    let name = m[1]
+      .replace(/&#x([0-9a-f]+);/gi, function (_, h) { return String.fromCharCode(parseInt(h, 16)); })
+      .replace(/&#(\d+);/g, function (_, d) { return String.fromCharCode(parseInt(d, 10)); });
+    try { name = decodeURIComponent(name); } catch (e) {}
+    name = name.trim();
+    if (!name || name.length > 30 || seenGenre[name]) return;
+    seenGenre[name] = 1;
+    genreItems.push({ id: "keywords:" + name, title: name });
+  });
   return {
     id: idm ? idm[1] : link, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
     description: desc, mediaType: "movie", peoples: peoples.length ? peoples : undefined,
+    genreItems: genreItems.length ? genreItems : undefined,
+    genreTitle: genreItems.length ? genreItems.map(function (g) { return g.title; }).join(" · ") : undefined,
     videoUrl: streams[0], playerType: "system",
     customHeaders: streamHeaders(info.referer),
     // Single episode only; quality variants are playback resources via loadResource.

@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.1",
+  version: "1.4.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -275,11 +275,25 @@ async function loadDetail(link) {
     seenPeople[m[1]] = 1;
     peoples.push({ id: "actresses:" + m[1], title: name, role: "女优" });
   });
+  // Genres/tags: Rex detail fields genreItems [{id,title}] + genreTitle.
+  const genreItems = []; const seenGenre = {};
+  // Info-area links carry text-nord13; this excludes the nav VR genre link.
+  $("a[href*='/cn/genres/'][class*='text-nord13']").each(function () {
+    const a = $(this); const href = a.attr("href") || "";
+    const m = href.match(/\/cn\/genres\/([^/?#]+)/);
+    if (!m || seenGenre[m[1]]) return;
+    const name = a.text().trim().replace(/\s+/g, " ");
+    if (!name || name.length > 30) return;
+    seenGenre[m[1]] = 1;
+    genreItems.push({ id: "genres:" + m[1], title: name });
+  });
   // Single episode only; quality variants are playback resources via loadResource.
   return {
     id: slug, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
     description: desc, mediaType: "movie",
+    genreItems: genreItems.length ? genreItems : undefined,
+    genreTitle: genreItems.length ? genreItems.map(function (g) { return g.title; }).join(" · ") : undefined,
     peoples: peoples.length ? peoples : undefined,
     videoUrl: streams[0],
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
