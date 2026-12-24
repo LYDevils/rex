@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.3",
+  version: "1.4.4",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -89,7 +89,54 @@ function parseList(html) {
   return items;
 }
 
+
+// Rex genre/peoples click: detail page uses genreItems/peoples id to open a
+// list; the list entry receives genreId/peopleId params, NOT loadDetail(link).
+// Ids are site paths (/cn/genres/<slug>, /cn/actresses/<name>); legacy forms
+// ("genres:<slug>", bare name, full URL) are also accepted. No fallback to
+// the entry's own list: unresolvable/empty throws instead of showing wrong
+// or empty content.
+function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+function resolveIndexPath(value, kind) {
+  if (value == null) return "";
+  let v = String(value).trim();
+  if (!v) return "";
+  v = v.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
+  let m = v.match(/^\/?cn\/(actresses|genres|makers)\/([^/]+)\/?$/i);
+  if (m) return "/cn/" + m[1].toLowerCase() + "/" + m[2];
+  m = v.match(/^(actresses|genres|makers)[:\/](.+)$/i);
+  if (m) return "/cn/" + m[1].toLowerCase() + "/" + m[2];
+  m = v.match(/^(?:genre|tag)[:\/](.+)$/i);
+  if (m) return "/cn/genres/" + m[1];
+  m = v.match(/^(?:people|person|actor|actress)[:\/](.+)$/i);
+  if (m) return "/cn/actresses/" + m[1];
+  if (v.charAt(0) === "/") return "";
+  if (kind === "genre") return "/cn/genres/" + v;
+  if (kind === "people") return "/cn/actresses/" + v;
+  return "";
+}
+function filterPath(params) {
+  if (!params) return "";
+  const g = params.genreId || params.genre_id || params.genre;
+  if (g) return resolveIndexPath(g, "genre");
+  const p = params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId;
+  if (p) return resolveIndexPath(p, "people");
+  return "";
+}
+async function loadFilterList(params) {
+  const path = filterPath(params);
+  if (!path) throw new Error("无法识别的分类/女优标识");
+  const page = Number(params.page) || 1;
+  const url = "https://missav.mrst.one" + encodeURI(safeDecode(path)) +
+    (page > 1 ? "?page=" + page : "");
+  const items = parseList(await fetchHtml(url));
+  if (!items.length) throw new Error("该分类/女优页面没有解析到影片：" + safeDecode(path));
+  return items;
+}
+
 async function loadCatalog(params) {
+  if (filterPath(params)) return loadFilterList(params);
   const category = params.category || "new";
   const page = Number(params.page) || 1;
   const url = BASE + "/" + category + (page > 1 ? "?page=" + page : "");
@@ -144,13 +191,14 @@ function parseIndex(html, kind) {
     if (!name || name.length > 30) { try { name = decodeURIComponent(m[1]); } catch (e) { name = m[1]; } }
     const img = a.find("img").first();
     const cover = img.attr("data-src") || img.attr("src") || "";
-    items.push({ id: kind + ":" + m[1], type: "url",
+    items.push({ id: "/cn/" + kind + "/" + m[1], type: "url",
       link: BASE + "/" + kind + "/" + m[1], title: name,
       posterPath: cover || undefined, coverUrl: cover || undefined, mediaType: "movie" });
   });
   return items;
 }
 async function loadIndex(params, path, kind) {
+  if (filterPath(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
   const url = BASE + "/" + path + (page > 1 ? "?page=" + page : "");
   return parseIndex(await fetchHtml(url), kind);
@@ -161,6 +209,7 @@ async function load_genres(params) { return loadIndex(params, "genres", "genres"
 async function load_makers(params) { return loadIndex(params, "makers", "makers"); }
 
 async function search(params) {
+  if (filterPath(params)) return loadFilterList(params);
   const kw = (params.keyword || "").trim();
   if (!kw) return [];
   const page = Number(params.page) || 1;
@@ -299,6 +348,8 @@ function extractStills(html, cover) {
 }
 
 async function loadDetail(link) {
+  const legacy = resolveIndexPath(link, "");
+  if (legacy) link = "https://missav.mrst.one" + encodeURI(safeDecode(legacy));
   const idx = link.match(/\/cn\/(actresses|genres|makers)\/([^/?#]+)/);
   if (idx && idx[2] !== "ranking") {
     const listHtml = await fetchHtml(link);
@@ -306,7 +357,7 @@ async function loadDetail(link) {
     const children = parseList(listHtml);
     // Rex video detail renders relatedItems; childItems alone is only
     // documented for music albumList, so provide both.
-    return { id: idx[1] + ":" + idx[2], type: "url", link: link, title: name,
+    return { id: "/cn/" + idx[1] + "/" + idx[2], type: "url", link: link, title: name,
       mediaType: "movie", description: name + " 的影片列表",
       childItems: children, relatedItems: children };
   }
@@ -346,7 +397,7 @@ async function loadDetail(link) {
     if (!name || name.length > 30) return;
     seenPeople[m[1]] = 1;
     actressHrefs.push(href);
-    peoples.push({ id: "actresses:" + m[1], title: name, role: "女优" });
+    peoples.push({ id: "/cn/actresses/" + m[1], title: name, role: "女优" });
   });
   // Genres/tags: Rex detail fields genreItems [{id,title}] + genreTitle.
   const genreItems = []; const seenGenre = {};
@@ -357,7 +408,7 @@ async function loadDetail(link) {
     const name = a.text().trim().replace(/\s+/g, " ");
     if (!name || name.length > 30) return;
     seenGenre[m[1]] = 1;
-    genreItems.push({ id: "genres:" + m[1], title: name });
+    genreItems.push({ id: "/cn/genres/" + m[1], title: name });
   });
   // Related: first actress's other films (+ her avatar from the same page).
   // Detail-page recommendations are JS-loaded (no server cards), so on failure
