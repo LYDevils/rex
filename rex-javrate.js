@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.5",
+  version: "1.4.6",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 1,
@@ -78,6 +78,69 @@ function absUrl(href, b) {
 }
 
 var DETAIL_RE = /\/movie\/detail\/([0-9a-fA-F-]{36})\.html/;
+var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+var INDEX_PATH_RE = /^\/(actor\/detail\/[0-9a-f-]{36}\.html|issuer\/[^/?#]+|keywords\/movie\/[^/?#]+|moviesets\/[^/?#]+)$/i;
+
+function stripPrefix(path) {
+  return path.replace(/^\/[a-z0-9]{6}(?=\/(actor|issuer|keywords|moviesets|movie)\/)/, "");
+}
+function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+
+// Rex genre/peoples click: the detail page uses genreItems/peoples id to open
+// a list, and the list entry receives genreId/peopleId params (Forward/Rex
+// model) -- it does NOT call loadDetail(link). Entries that ignore those
+// params return their own list (homepage), which is why every genre/actress
+// page showed identical content. Our ids are site paths; also accept legacy
+// forms: "keywords:名称", bare actress UUID, bare name, full URL, "idx:<path>".
+function resolveIndexPath(value, kind) {
+  if (value == null) return "";
+  let v = decodeEntities(String(value).trim());
+  if (!v) return "";
+  if (v.indexOf("idx:") === 0) v = v.slice(4);
+  v = v.replace(/^https?:\/\/[^/]+/i, "");
+  if (v.charAt(0) === "/") {
+    v = stripPrefix(v.split(/[?#]/)[0]);
+    return INDEX_PATH_RE.test(v) ? v : "";
+  }
+  let m = v.match(/^(?:keywords|genre|tag)[:/](.+)$/i);
+  if (m) return "/keywords/movie/" + safeDecode(m[1]);
+  m = v.match(/^(?:actor|people|person|actress)[:/](.+)$/i);
+  if (m) {
+    const id = safeDecode(m[1]).replace(/\.html$/, "");
+    return UUID_RE.test(id) ? "/actor/detail/" + id + ".html"
+      : "/search/" + encodeURIComponent(id);
+  }
+  m = v.match(/^(issuer|moviesets)[:/](.+)$/i);
+  if (m) return "/" + m[1].toLowerCase() + "/" + safeDecode(m[2]);
+  if (UUID_RE.test(v)) return "/actor/detail/" + v + ".html";
+  if (kind === "people") return "/search/" + encodeURIComponent(v);
+  if (kind === "genre") return "/keywords/movie/" + v;
+  return "";
+}
+function filterPath(params) {
+  if (!params) return "";
+  const g = params.genreId || params.genre_id || params.genre;
+  if (g) return resolveIndexPath(g, "genre");
+  const p = params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId;
+  if (p) return resolveIndexPath(p, "people");
+  return "";
+}
+async function loadFilterList(params, path) {
+  const b = base(params);
+  const page = Number(params.page) || 1;
+  const enc = encodeURI(decodeURI(path));
+  const candidates = page > 1 ? [b + enc + "?page=" + page, b + enc] : [b + enc];
+  let lastErr = null;
+  for (const url of candidates) {
+    try {
+      const items = parseList(await fetchHtml(url, b + "/"), b);
+      if (items.length) return items;
+    } catch (e) { lastErr = e; }
+  }
+  if (lastErr) throw lastErr;
+  throw new Error("该分类/女优页面没有解析到影片：" + path);
+}
 
 // Cards only: /movie/detail/<UUID>.html anchors with cover image.
 function parseList(html, b) {
@@ -115,6 +178,8 @@ function parseList(html, b) {
 }
 
 async function loadCatalog(params) {
+  const fp = filterPath(params);
+  if (fp) return loadFilterList(params, fp);
   const b = base(params);
   const page = Number(params.page) || 1;
   const path = params.path || "/";
@@ -171,26 +236,36 @@ function parseIndex(html, b, re) {
   return items;
 }
 async function load_actors(params) {
+  const fp = filterPath(params);
+  if (fp) return loadFilterList(params, fp);
   const b = base(params); const page = Number(params.page) || 1;
   const url = b + (page > 1 ? "/actor/list/1-0-" + page + ".html" : "/actor/list");
   return parseIndex(await fetchHtml(url, b + "/"), b, /^\/actor\/detail\/[0-9a-f-]{36}\.html$/i);
 }
 async function load_issuers(params) {
+  const fp = filterPath(params);
+  if (fp) return loadFilterList(params, fp);
   const b = base(params); const page = Number(params.page) || 1;
   const url = b + "/issuer" + (page > 1 ? "?page=" + page : "");
   return parseIndex(await fetchHtml(url, b + "/"), b, /^\/issuer\/[^/?#]+$/);
 }
 async function load_keywords(params) {
+  const fp = filterPath(params);
+  if (fp) return loadFilterList(params, fp);
   const b = base(params);
   return parseIndex(await fetchHtml(b + "/keywords/movie", b + "/"), b, /^\/keywords\/movie\/[^/?#]+$/);
 }
 async function load_moviesets(params) {
+  const fp = filterPath(params);
+  if (fp) return loadFilterList(params, fp);
   const b = base(params); const page = Number(params.page) || 1;
   const url = b + "/moviesets" + (page > 1 ? "?page=" + page : "");
   return parseIndex(await fetchHtml(url, b + "/"), b, /^\/moviesets\/[^/?#]+$/);
 }
 
 async function search(params) {
+  const fp = filterPath(params);
+  if (fp) return loadFilterList(params, fp);
   const kw = (params.keyword || "").trim().toLowerCase();
   if (!kw) return [];
   const b = base(params);
@@ -376,9 +451,28 @@ function parseMasterPlaylist(text, playlistUrl) {
   });
 }
 
+// Verified via Loon 2026-12-25 (SNOS-535): master playlist.m3u8 variants are
+// exactly 720p/video.m3u8 and 1080p/video.m3u8; constructed signed children
+// both return 200 (480p 404). Construct directly instead of depending on
+// fetching the master -- a failed/expired master fetch used to degrade the
+// resource to a single 自动画质/其他 entry.
+function constructedVariants(u) {
+  let m = u.match(/^(.*\/)playlist\.m3u8(\?.*)?$/i);
+  if (m) return [1080, 720].map(function (h) {
+    return { url: m[1] + h + "p/video.m3u8" + (m[2] || ""), height: h };
+  });
+  m = u.match(/^(.*\/)(?:720|1080)p\/video\.m3u8(\?.*)?$/i);
+  if (m) return [1080, 720].map(function (h) {
+    return { url: m[1] + h + "p/video.m3u8" + (m[2] || ""), height: h };
+  });
+  return [];
+}
+
 async function expandStreams(streams, referer) {
   const out = [];
   for (const u of streams) {
+    const cons = constructedVariants(u);
+    if (cons.length) { for (const v of cons) out.push(v); continue; }
     const q = qualityNum(u);
     if (q || !/\.m3u8(\?|$)/i.test(u)) { out.push({ url: u, height: q }); continue; }
     let variants = [];
@@ -404,9 +498,19 @@ async function expandStreams(streams, referer) {
 
 // Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
 async function loadResource(params) {
-  const link = (params && params.link) || "";
-  if (!/^https?:\/\/(www\.)?javrate\.com\//i.test(link)) return [];
-  if (!DETAIL_RE.test(link)) return [];
+  // Rex passes link/id/type/season/episode; accept any form, but never answer
+  // for another site's URL (Rex aggregates resources across all modules).
+  let link = (params && params.link) || "";
+  if (link && typeof link === "object") link = link.link || link.id || "";
+  link = String(link || "").trim();
+  if (/^https?:\/\//i.test(link) && !/^https?:\/\/(www\.)?javrate\.com\//i.test(link)) return [];
+  if (!DETAIL_RE.test(link)) {
+    const id = String((params && params.id) || "");
+    if (UUID_RE.test(id)) link = "https://www.javrate.com/movie/detail/" + id + ".html";
+    else if (UUID_RE.test(link)) link = "https://www.javrate.com/movie/detail/" + link + ".html";
+    else if (link.charAt(0) === "/" && DETAIL_RE.test(link)) link = "https://www.javrate.com" + stripPrefix(link);
+    else return [];
+  }
   let info = await getStreams(link);
   let list = await expandStreams(info.streams, info.referer);
   if (!list.some(function (v) { return v.height > 0; })) {
@@ -454,29 +558,74 @@ function fmtDuration(sec) {
 }
 
 async function loadDetail(link) {
-  const b0 = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
-  if (/\/(actor\/detail\/|issuer\/|keywords\/movie\/|moviesets\/)/.test(link) && !DETAIL_RE.test(link)) {
-    const fetchUrl = encodeURI(decodeURI(link));
+  // Accept every form Rex may pass: full URL, site path, "idx:<path>",
+  // legacy genre id "keywords:名称", peoples id (actress UUID or path),
+  // bare genre/actress name. Unknown forms throw -- never degrade to homepage.
+  if (link && typeof link === "object") link = link.link || link.id || "";
+  link = String(link || "").trim();
+  if (!link) throw new Error("无法识别的详情链接（空）");
+  const b0 = "https://www.javrate.com";
+  let idxPath = "";
+  if (/^(idx:|keywords:|genre:|tag:|actor:|people:|person:|actress:|issuer:|moviesets:)/i.test(link)) {
+    idxPath = resolveIndexPath(link);
+  } else if (link.charAt(0) === "/" && INDEX_PATH_RE.test(stripPrefix(link.split(/[?#]/)[0]))) {
+    idxPath = resolveIndexPath(link);
+  } else if (/^https?:\/\//i.test(link) &&
+      /\/(actor\/detail\/|issuer\/|keywords\/movie\/|moviesets\/)/.test(link) &&
+      !DETAIL_RE.test(link)) {
+    idxPath = resolveIndexPath(link);
+  }
+  if (idxPath) {
+    const fetchUrl = b0 + encodeURI(decodeURI(idxPath));
     const listHtml = await fetchHtml(fetchUrl, b0 + "/");
-    let name = link.split("/").pop().replace(/\.html$/, "");
-    try { name = decodeURIComponent(name); } catch (e) {}
+    let name = idxPath.split("/").pop().replace(/\.html$/, "");
+    name = safeDecode(name);
     const $t = Widget.html.load(listHtml);
     const t = decodeEntities(($t("h1").first().text() || "").trim());
     const children = parseList(listHtml, b0);
-    const path = link.replace(/^https?:\/\/[^/]+/, "");
+    if (!children.length) throw new Error("该页面没有解析到影片：" + idxPath);
     // Rex video detail renders episodeItems/relatedItems; childItems alone
     // is only documented for music albumList, so provide all three. Keep the
     // returned id identical to the list item id ("idx:" + path) so Rex does
     // not merge/cache different index entries under one detail.
-    return { id: "idx:" + path, type: "url", link: link, title: t || name,
+    return { id: "idx:" + idxPath, type: "url", link: fetchUrl, title: t || name,
       mediaType: "movie", description: (t || name) + " 的影片列表（" + children.length + " 部）",
-      posterPath: children.length ? children[0].posterPath : undefined,
-      coverUrl: children.length ? children[0].coverUrl : undefined,
+      posterPath: children[0].posterPath, coverUrl: children[0].coverUrl,
       episodeItems: children.map(function (c, i) {
         return Object.assign({}, c, { season: 1, episode: i + 1 });
       }),
       childItems: children, relatedItems: children };
   }
+  if (UUID_RE.test(link)) {
+    // Legacy peoples id (actress UUID) or movie id: actress page first.
+    try { return await loadDetail("/actor/detail/" + link + ".html"); }
+    catch (e) { link = b0 + "/movie/detail/" + link + ".html"; }
+  } else if (!/^https?:\/\//i.test(link)) {
+    if (link.charAt(0) === "/") {
+      if (DETAIL_RE.test(link)) link = b0 + stripPrefix(link);
+      else throw new Error("无法识别的详情链接：" + link);
+    } else {
+      // Bare genre/actress name: tag page first, then site search.
+      const name = safeDecode(link);
+      try { return await loadDetail("/keywords/movie/" + name); }
+      catch (e) {
+        const items = parseList(
+          await fetchHtml(b0 + "/search/" + encodeURIComponent(name), b0 + "/"), b0);
+        if (!items.length) throw new Error("未找到「" + name + "」的影片列表");
+        return { id: "idx:/search/" + name, type: "url",
+          link: b0 + "/search/" + encodeURIComponent(name), title: name,
+          mediaType: "movie",
+          description: name + " 的影片列表（" + items.length + " 部）",
+          posterPath: items[0].posterPath, coverUrl: items[0].coverUrl,
+          episodeItems: items.map(function (c, i) {
+            return Object.assign({}, c, { season: 1, episode: i + 1 });
+          }),
+          childItems: items, relatedItems: items };
+      }
+    }
+  }
+  link = link.replace(/^(https?:\/\/[^/]+)\/[a-z0-9]{6}(?=\/movie\/)/, "$1");
+  if (!DETAIL_RE.test(link)) throw new Error("无法识别的详情链接：" + link);
   const b = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
   const html = await fetchHtml(link, b + "/");
   const $ = Widget.html.load(html);
@@ -518,7 +667,7 @@ async function loadDetail(link) {
     seenPeople[m[1]] = 1;
     actorHrefs.push(absUrl(href, b));
     const avatar = absUrl(img.attr("data-src") || img.attr("src") || "", b);
-    peoples.push({ id: m[1], title: name, role: "女优",
+    peoples.push({ id: "/actor/detail/" + m[1] + ".html", title: name, role: "女优",
       avatar: avatar && !/nopicture/i.test(avatar) ? avatar : undefined });
   });
   if (!peoples.length && Array.isArray(ld.actor)) {
@@ -528,7 +677,7 @@ async function loadDetail(link) {
       seenPeople[name] = 1;
       const uid = String((person && person.url) || "").match(/actor\/detail\/([0-9a-f-]{36})/i);
       if (uid) actorHrefs.push(absUrl(person.url, b));
-      peoples.push({ id: uid ? uid[1] : name, title: name, role: "女优" });
+      peoples.push({ id: uid ? "/actor/detail/" + uid[1] + ".html" : name, title: name, role: "女优" });
     }
   }
   // Tags: Rex detail fields genreItems [{id,title}] + genreTitle.
@@ -543,7 +692,7 @@ async function loadDetail(link) {
     name = name.trim();
     if (!name || name.length > 30 || seenGenre[name]) return;
     seenGenre[name] = 1;
-    genreItems.push({ id: "keywords:" + name, title: name });
+    genreItems.push({ id: "/keywords/movie/" + name, title: name });
   });
   if (genreItems.length > 24) genreItems.length = 24;
   // Stills: 本片劇照 swiper data-photo-url (_l.webp); fallback cover.
