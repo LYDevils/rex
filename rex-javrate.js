@@ -1,0 +1,294 @@
+// Rex module: JavRate (www.javrate.com) - public pages only.
+// Structure verified in browser 2026-12-25:
+//  cards: /movie/detail/<UUID>.html, cover picture.avking.xyz/..._thumbnail.webp, alt=code, title in h3/h5
+//  search: /search/<keyword-lowercase>
+//  detail: player is an iframe embed; streams live inside the iframe page.
+var WidgetMetadata = {
+  id: "com.mia.javrate",
+  title: "JavRate",
+  version: "1.2.0",
+  requiredVersion: "0.0.7",
+  contentType: "video",
+  description: "JavRate 公开页面列表、搜索与播放",
+  author: "Mia",
+  site: "https://www.javrate.com",
+  globalParams: [
+    { name: "baseUrl", title: "站点地址", type: "input",
+      placeholders: [{ title: "默认", value: "https://www.javrate.com" }] }
+  ],
+  modules: [
+    { id: "home", title: "首页", functionName: "loadCatalog", type: "video",
+      params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
+  ],
+  search: { id: "search", title: "搜索", functionName: "search",
+    params: [{ name: "page", title: "页码", type: "page" }] }
+};
+
+var UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+
+function headers(referer) {
+  return {
+    "User-Agent": UA,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "zh-CN,zh-Hans;q=0.9",
+    "Referer": referer || "https://www.javrate.com/"
+  };
+}
+
+function base(params) {
+  return ((params && params.baseUrl) || "https://www.javrate.com").replace(/\/$/, "");
+}
+
+var CF_MSG = "站点触发 Cloudflare 验证：请先在 Rex 内置浏览器打开 javrate.com 过一次验证，或在模块设置里换镜像站点地址";
+
+async function fetchHtml(url, referer) {
+  let r;
+  try {
+    r = await Widget.http.get(url, { headers: headers(referer) });
+  } catch (e) {
+    if (/403|429/.test(String(e && e.message))) throw new Error(CF_MSG);
+    throw e;
+  }
+  const html = typeof r.data === "string" ? r.data : String(r.data || "");
+  if (/Just a moment|challenges\.cloudflare\.com|cf-challenge|Attention Required/i.test(html)) {
+    throw new Error(CF_MSG);
+  }
+  return html;
+}
+
+function absUrl(href, b) {
+  if (!href) return "";
+  href = href.trim().replace(/&amp;/g, "&");
+  if (/^https?:\/\//i.test(href)) return href;
+  if (href.indexOf("//") === 0) return "https:" + href;
+  if (href.charAt(0) === "/") return b + href;
+  return b + "/" + href;
+}
+
+var DETAIL_RE = /\/movie\/detail\/([0-9a-fA-F-]{36})\.html/;
+
+// Cards only: /movie/detail/<UUID>.html anchors with cover image.
+function parseList(html, b) {
+  const $ = Widget.html.load(html);
+  const items = [];
+  const seen = {};
+  $("a[href*='/movie/detail/']").each(function () {
+    const a = $(this);
+    const href = a.attr("href") || "";
+    const m = href.match(DETAIL_RE);
+    if (!m || seen[m[1]]) return;
+    const img = a.find("img").first();
+    let cover = img.attr("data-src") || img.attr("data-original") || img.attr("src") || "";
+    const code = (img.attr("alt") || "").trim();
+    // Title may be in the same card container (h3/h5 below cover) or in the anchor.
+    let title = "";
+    const card = a.closest("div,li,article");
+    if (card && card.length) {
+      title = card.find("h3,h5,h4").first().text().trim().replace(/\s+/g, " ");
+    }
+    if (!title) title = a.find("h3,h5,h4").first().text().trim().replace(/\s+/g, " ");
+    if (!title) title = (a.attr("title") || a.text() || "").trim().replace(/\s+/g, " ");
+    if (!cover && !title) return;
+    seen[m[1]] = 1;
+    cover = absUrl(cover, b);
+    const link = absUrl(href, b);
+    items.push({
+      id: m[1], type: "url", link: link,
+      title: title || code || m[1],
+      posterPath: cover, coverUrl: cover, mediaType: "movie",
+      customHeaders: { Referer: b + "/", "User-Agent": UA }
+    });
+  });
+  return items;
+}
+
+async function loadCatalog(params) {
+  const b = base(params);
+  const page = Number(params.page) || 1;
+  const candidates = page > 1
+    ? [b + "/?page=" + page, b + "/page/" + page, b + "/movie?page=" + page]
+    : [b + "/"];
+  let lastErr = null;
+  for (const url of candidates) {
+    try {
+      const items = parseList(await fetchHtml(url, b + "/"), b);
+      if (items.length) return items;
+    } catch (e) { lastErr = e; }
+  }
+  if (lastErr) throw lastErr;
+  return [];
+}
+
+async function search(params) {
+  const kw = (params.keyword || "").trim().toLowerCase();
+  if (!kw) return [];
+  const b = base(params);
+  const page = Number(params.page) || 1;
+  const q = encodeURIComponent(kw);
+  const candidates = page > 1
+    ? [b + "/search/" + q + "?page=" + page, b + "/search/" + q + "/page/" + page]
+    : [b + "/search/" + q];
+  let lastErr = null;
+  for (const url of candidates) {
+    try {
+      const items = parseList(await fetchHtml(url, b + "/"), b);
+      if (items.length) return items;
+    } catch (e) { lastErr = e; }
+  }
+  if (lastErr) throw lastErr;
+  return [];
+}
+
+function unpackPacked(html) {
+  const out = [];
+  const re = /\}\('((?:\\.|[^'\\])*)',(\d+),(\d+),'((?:\\.|[^'\\])*)'\.split\('\|'\)/g;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    let p = m[1]; const a = Number(m[2]); let c = Number(m[3]);
+    const k = m[4].split("|");
+    const d = {};
+    while (c--) { const key = c.toString(a); d[key] = k[c] || key; }
+    out.push(p.replace(/\b\w+\b/g, function (w) { return d[w] || w; }));
+  }
+  return out.join("\n");
+}
+
+function unescapeText(s) {
+  return s.replace(/\\\//g, "/")
+          .replace(/\\u002[fF]/g, "/")
+          .replace(/\\u003[aA]/g, ":")
+          .replace(/\\u0026/g, "&")
+          .replace(/&amp;/g, "&");
+}
+
+function extractStreams(html) {
+  const text = unescapeText(html + "\n" + unpackPacked(html));
+  const urls = [];
+  const re = /https?:\/\/[^\s'"<>\\]+\.(?:m3u8|mp4)(?:\?[^\s'"<>\\]*)?/gi;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const u = m[0].replace(/\\+$/, "").replace(/[),.;]+$/, "");
+    if (/preview|trailer|thumb|poster/i.test(u)) continue;
+    if (urls.indexOf(u) < 0) urls.push(u);
+  }
+  // m3u8 first; within same type, higher resolution first
+  urls.sort(function (x, y) {
+    const xm = /\.m3u8/i.test(x) ? 1 : 0, ym = /\.m3u8/i.test(y) ? 1 : 0;
+    if (xm !== ym) return ym - xm;
+    return qualityNum(y) - qualityNum(x);
+  });
+  return urls;
+}
+
+function qualityNum(u) {
+  const m = u.match(/(2160|1440|1080|720|480|360|240)p/i) || u.match(/\/(2160|1440|1080|720|480|360|240)\//);
+  return m ? Number(m[1]) : 0;
+}
+
+function qualityLabel(u, i) {
+  const q = qualityNum(u);
+  if (q) return q + "p";
+  if (/playlist\.m3u8/i.test(u)) return "自动画质";
+  return "画质 " + (i + 1);
+}
+
+// Collect player/embed iframe URLs from detail page markup and scripts.
+function collectEmbedUrls(html, b) {
+  const $ = Widget.html.load(html);
+  const urls = [];
+  const push = function (u) {
+    if (!u) return;
+    u = absUrl(unescapeText(u), b);
+    if (/^https?:\/\//i.test(u) && urls.indexOf(u) < 0) urls.push(u);
+  };
+  $("iframe").each(function () {
+    const f = $(this);
+    push(f.attr("src")); push(f.attr("data-src")); push(f.attr("data-url")); push(f.attr("data-lazy-src"));
+  });
+  const text = unescapeText(html);
+  const re = /https?:\/\/[^\s'"<>\\]+(?:player|embed)[^\s'"<>\\]*/gi;
+  let m;
+  while ((m = re.exec(text)) !== null) push(m[0].replace(/[),.;]+$/, ""));
+  const re2 = /["'](\/[^"']*(?:player|embed)[^"']*)["']/gi;
+  while ((m = re2.exec(text)) !== null) push(m[1]);
+  return urls.slice(0, 6);
+}
+
+function cacheStreams(link, streams) {
+  try { Widget.storage.set("streams:" + link, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {}
+}
+function cachedStreams(link) {
+  try {
+    const raw = Widget.storage.get("streams:" + link);
+    if (!raw) return null;
+    const o = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o.streams;
+  } catch (e) {}
+  return null;
+}
+
+async function getStreams(link, html) {
+  const cached = cachedStreams(link);
+  if (cached) return cached;
+  const b = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
+  if (!html) html = await fetchHtml(link, b + "/");
+  // 1) streams directly in detail page (incl. __NEXT_DATA__ / player config JSON)
+  let streams = extractStreams(html);
+  // 2) player iframe pages
+  if (!streams.length) {
+    const embeds = collectEmbedUrls(html, b);
+    for (const u of embeds) {
+      try {
+        const found = extractStreams(await fetchHtml(u, link));
+        for (const s of found) if (streams.indexOf(s) < 0) streams.push(s);
+        if (streams.length) break;
+      } catch (e) { /* try next embed */ }
+    }
+  }
+  if (streams.length) cacheStreams(link, streams);
+  return streams;
+}
+
+// Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
+async function loadResource(params) {
+  const link = (params && params.link) || "";
+  if (!/^https?:\/\//i.test(link)) return [];
+  const streams = await getStreams(link);
+  const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
+    .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
+  const list = qualities.length ? qualities : streams;
+  return list.map(function (u) {
+    const q = qualityNum(u);
+    return { name: "JavRate", url: u,
+      description: q ? q + "P" : "自动画质",
+      customHeaders: { Referer: link, "User-Agent": UA } };
+  });
+}
+
+async function loadDetail(link) {
+  const b = link.replace(/^(https?:\/\/[^/]+).*$/, "$1");
+  const html = await fetchHtml(link, b + "/");
+  const $ = Widget.html.load(html);
+  const title = ($("h1").first().text() || $("meta[property='og:title']").attr("content") || link).trim();
+  const cover = absUrl($("meta[property='og:image']").attr("content") || "", b);
+  const desc = $("meta[property='og:description']").attr("content") || "";
+  const streams = await getStreams(link, html);
+  if (!streams.length) {
+    throw new Error("未找到播放源：播放器 iframe 未返回直链，可能需先在 Rex 内置浏览器打开该站过验证，或站点结构已变化");
+  }
+  const idm = link.match(DETAIL_RE);
+  return {
+    id: idm ? idm[1] : link, type: "url", link: link, title: title,
+    posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
+    description: desc, mediaType: "movie", videoUrl: streams[0],
+    customHeaders: { Referer: link, "User-Agent": UA },
+    // Single episode only; quality variants are playback resources via loadResource.
+    episodeItems: [{
+      id: (idm ? idm[1] : link) + "-1", type: "url", link: link, title: "正片",
+      season: 1, episode: 1, videoUrl: streams[0],
+      posterPath: cover, coverUrl: cover,
+      customHeaders: { Referer: link, "User-Agent": UA }
+    }]
+  };
+}
