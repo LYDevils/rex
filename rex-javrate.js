@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.3.7",
+  version: "1.3.8",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 0,
@@ -23,6 +23,7 @@ var WidgetMetadata = {
     { id: "best", title: "热门A片", functionName: "load_best", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "uncensored", title: "无码A片", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "censored", title: "日本A片", functionName: "load_censored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "demosaic", title: "无码破解", functionName: "load_demosaic", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 0, params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search",
@@ -130,6 +131,7 @@ async function load_new(params) { return loadCatalog(Object.assign({}, params, {
 async function load_best(params) { return loadCatalog(Object.assign({}, params, { path: "/best" })); }
 async function load_uncensored(params) { return loadCatalog(Object.assign({}, params, { path: "/menu/uncensored" })); }
 async function load_censored(params) { return loadCatalog(Object.assign({}, params, { path: "/menu/censored" })); }
+async function load_demosaic(params) { return loadCatalog(Object.assign({}, params, { path: "/movie/demosaic" })); }
 
 async function search(params) {
   const kw = (params.keyword || "").trim().toLowerCase();
