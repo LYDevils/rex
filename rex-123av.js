@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.123av",
   title: "123AV",
-  version: "1.0.1",
+  version: "1.0.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "123AV 公开页面列表、搜索与播放",
@@ -477,7 +477,7 @@ async function loadResource(params) {
             const q = qualityNum(u);
             out.push({ name: briefName, url: u,
               description: q ? q + "P" : "自动画质",
-              customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] } });
+              customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" });
           });
         } catch (e) { /* one version failing must not lose the others */ }
       }
@@ -520,7 +520,7 @@ async function loadResource(params) {
     const q = qualityNum(u);
     return { name: briefName || "123AV", url: u,
       description: q ? q + "P" : "自动画质",
-      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
+      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" };
   });
 }
 
@@ -669,7 +669,7 @@ async function loadDetail(link) {
     posterPath: cover, coverUrl: cover,
     backdropPaths: extra.backdropPaths.length ? extra.backdropPaths : (cover ? [cover] : []),
     description: description, mediaType: "movie",
-    videoUrl: streams[0],
+    videoUrl: streams[0], playerType: "app",
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     // One season per quality tier (same season/episode is deduped by Rex).
     episodeItems: (function () {
@@ -683,7 +683,7 @@ async function loadDetail(link) {
         return {
           id: slug + "-1" + (q ? "-" + q : ""), type: "url", link: link,
           title: q ? "正片 " + q + "P" : "正片",
-          season: i + 1, episode: 1, videoUrl: u,
+          season: i + 1, episode: 1, videoUrl: u, playerType: "app",
           posterPath: cover, coverUrl: cover,
           customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
         };

@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.28",
+  version: "1.4.29",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -506,7 +506,7 @@ async function loadResource(params) {
           .sort(function(x,y){return qualityNum(y)-qualityNum(x);})
           .forEach(function(u){ out.push({ name: briefName, url: u,
             description: qualityNum(u) + "P",
-            customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] } }); });
+            customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" }); });
       }
       return out;
     } catch (e) { return []; }
@@ -553,7 +553,7 @@ async function loadResource(params) {
     const q = qualityNum(u);
     return { name: briefName || (crossCode ? "MissAV · " + crossCode : "MissAV"), url: u,
       description: q ? q + "P" : "自动画质",
-      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
+      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" };
   });
 }
 
@@ -887,7 +887,7 @@ async function loadDetail(link) {
     return {
       id: slug + "-1" + (q ? "-" + q : ""), type: "url", link: link,
       title: q ? "正片 " + q + "P" : "正片",
-      season: i + 1, episode: 1, videoUrl: u, description: description,
+      season: i + 1, episode: 1, videoUrl: u, playerType: "app", description: description,
       posterPath: cover, coverUrl: cover,
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
     };
@@ -903,7 +903,7 @@ async function loadDetail(link) {
     genreTitle: genreItems.length ? genreItems.map(function (g) { return g.title; }).join(" · ") : undefined,
     peoples: peoples.length ? peoples : undefined,
     relatedItems: relatedItems.length ? relatedItems : undefined,
-    videoUrl: streams[0],
+    videoUrl: streams[0], playerType: "app",
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: episodeItems
   };

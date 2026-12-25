@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.tubesafari",
   title: "TubeSafari",
-  version: "1.0.1",
+  version: "1.0.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "TubeSafari 聚合搜索公开页面列表、搜索与播放（外站嵌入解析直链）",
@@ -1024,13 +1024,13 @@ async function buildDetail(link) {
     rating: mergedExtra.rating,
     duration: duration,
     durationText: fmtDuration(duration) || meta.durationText || undefined,
-    videoUrl: main.url,
+    videoUrl: main.url, playerType: "app",
     customHeaders: { Referer: main.referer || link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: streams.map(function (s, i) {
       return {
         id: id + "-1-" + streamTier(s), type: "url", link: link,
         title: "正片 " + streamTier(s),
-        season: i + 1, episode: 1, videoUrl: s.url,
+        season: i + 1, episode: 1, videoUrl: s.url, playerType: "app",
         posterPath: cover, coverUrl: cover,
         customHeaders: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] }
       };
@@ -1069,6 +1069,6 @@ async function loadResource(params) {
   return streams.map(function (s) {
     return { name: briefName || SITE_TITLE, url: s.url,
       description: streamTier(s),
-      customHeaders: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] } };
+      customHeaders: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" };
   });
 }

@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.33",
+  version: "1.4.34",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -746,7 +746,7 @@ async function loadResource(params) {
               list2.filter(function(v){return v.height>0;}).forEach(function(v){
                 out.push({ name: briefName, url: v.url,
                   description: v.height + "P",
-                  customHeaders: { Referer: info2.referer || h.it.link, "User-Agent": UA } }); });
+                  customHeaders: { Referer: info2.referer || h.it.link, "User-Agent": UA }, playerType: "app" }); });
             } catch(e) {}
           }
           if (out.length) return out;
@@ -803,7 +803,7 @@ async function loadResource(params) {
     const q = v.height ? v.height + "P" : "自动画质";
     return { name: ownBrief || (crossCode ? "JavRate · " + crossCode : "JavRate"), url: v.url,
       description: q,
-      customHeaders: { Referer: info ? info.referer : link, "User-Agent": UA } };
+      customHeaders: { Referer: info ? info.referer : link, "User-Agent": UA }, playerType: "app" };
   });
 }
 

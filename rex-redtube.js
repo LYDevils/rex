@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.redtube",
   title: "RedTube",
-  version: "1.0.9",
+  version: "1.0.10",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "RedTube 公开页面列表、搜索与播放",
@@ -413,7 +413,7 @@ async function loadResource(params) {
   return streams.map(function (s) {
     return { name: briefName || SITE_TITLE, url: s.url,
       description: s.q ? s.q + "P" : "自动画质",
-      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
+      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" };
   });
 }
 
@@ -560,7 +560,7 @@ async function loadDetail(link) {
     id: id, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
     description: description, mediaType: "movie",
-    videoUrl: main.url,
+    videoUrl: main.url, playerType: "app",
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: (function () {
       var seen = {}, tiers = streams.filter(function (s) { if (!s.q || seen[s.q]) return false; seen[s.q] = 1; return true; })
@@ -569,7 +569,7 @@ async function loadDetail(link) {
         return {
           id: id + "-1" + (s.q ? "-" + s.q : ""), type: "url", link: link,
           title: s.q ? "正片 " + s.q + "P" : "正片",
-          season: i + 1, episode: 1, videoUrl: s.url,
+          season: i + 1, episode: 1, videoUrl: s.url, playerType: "app",
           posterPath: cover, coverUrl: cover,
           customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
         };

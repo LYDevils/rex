@@ -3,7 +3,7 @@
 var WidgetMetadata = {
   id: "com.mia.91porn",
   title: "91Porn",
-  version: "1.0.9",
+  version: "1.0.10",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "91Porn 公开页面列表、搜索与播放（新片游客限看）",
@@ -293,7 +293,7 @@ async function loadResource(params) {
     const q = qualityNum(u);
     return { name: briefName || "91Porn", url: u,
       description: q ? q + "P" : "自动画质",
-      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
+      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" };
   });
 }
 
@@ -461,7 +461,7 @@ async function loadDetail(link) {
     id: viewkey, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
     description: description, mediaType: "movie",
-    videoUrl: streams[0],
+    videoUrl: streams[0], playerType: "app",
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: (function () {
       var seen = {}, tiers = streams.filter(function (u) { var q = qualityNum(u); if (!q || seen[q]) return false; seen[q] = 1; return true; })
@@ -471,7 +471,7 @@ async function loadDetail(link) {
         return {
           id: viewkey + "-1" + (q ? "-" + q : ""), type: "url", link: link,
           title: q ? "正片 " + q + "P" : "正片",
-          season: i + 1, episode: 1, videoUrl: u,
+          season: i + 1, episode: 1, videoUrl: u, playerType: "app",
           posterPath: cover, coverUrl: cover,
           customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
         };
