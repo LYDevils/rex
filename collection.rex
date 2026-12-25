@@ -23,7 +23,7 @@
       "requiredVersion": "0.0.7",
       "title": "JavRate",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javrate.js",
-      "version": "1.4.32"
+      "version": "1.4.33"
     },
     {
       "author": "Mia",
@@ -137,13 +137,13 @@
     },
     {
       "author": "Mia",
-      "description": "肉视频 列表、搜索与播放（PNG-HLS 可能无法直接播放）",
+      "description": "肉视频 列表、搜索与播放（播放需 Loon「肉视频 PNG-HLS 解包」插件）",
       "icon": "",
       "id": "com.mia.rouvideo",
       "requiredVersion": "0.0.7",
       "title": "肉视频",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-rouvideo.js",
-      "version": "1.0.1"
+      "version": "1.0.2"
     }
   ]
 }

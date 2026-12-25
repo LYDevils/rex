@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.32",
+  version: "1.4.33",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -479,7 +479,7 @@ function cachedStreams(link) {
     const raw = Widget.storage.get("javrate:streams:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 20000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 12000) return o;
   } catch (e) {}
   return null;
 }
@@ -627,7 +627,7 @@ function cachedVariants(link) {
     // Signature TTL ~30s; serve from cache only while safely fresh so
     // loadResource answers instantly (like MissAV's cache hit) instead of
     // refetching detail+player under Rex's resource aggregation.
-    if (o && o.variants && o.variants.length && Date.now() - o.t < 25000) return o;
+    if (o && o.variants && o.variants.length && Date.now() - o.t < 12000) return o;
   } catch (e) {}
   return null;
 }

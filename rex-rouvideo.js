@@ -5,15 +5,17 @@
 // Playback: ev decodes (base64 + char shift, same as site player) to
 // videoUrl=/api/hls/<id>, which 302s to a PNG-wrapped HLS playlist whose
 // segments are PNG-wrapped TS (roUd chunk). Verified by unwrapping locally;
-// AVPlayer cannot unwrap PNG-HLS, so in-Rex playback may fail until a
-// Loon-style rewrite unwraps it -- the official videoUrl is still returned.
+// AVPlayer cannot unwrap PNG-HLS (black screen, no seek), so playback
+// needs the Loon plugin "肉视频 PNG-HLS 解包" (rouvideo-unwrap.plugin in
+// LYDevils/LOON) which intercepts rou.video/api/hls* and unwraps playlist
+// + segments. The official videoUrl is returned unchanged.
 var WidgetMetadata = {
   id: "com.mia.rouvideo",
   title: "RouVideo 肉视频",
-  version: "1.0.1",
+  version: "1.0.2",
   requiredVersion: "0.0.7",
   contentType: "video",
-  description: "肉视频公开页面列表、搜索与播放（PNG-HLS，播放可能需 Loon 解包）",
+  description: "肉视频公开页面列表、搜索与播放（播放需 Loon「肉视频 PNG-HLS 解包」插件）",
   author: "Mia",
   site: "https://rou.video",
   modules: [
