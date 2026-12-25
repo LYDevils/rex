@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.25",
+  version: "1.4.26",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -318,17 +318,17 @@ function qualityNum(u) {
 
 // Cache parsed quality streams so loadResource need not refetch the detail page.
 function cacheStreams(link, streams, briefName) {
-  try { Widget.storage.set("missav:streams:" + link, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
+  try { Widget.storage.set("missav:streams:v2:" + link, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
 }
 // Rex may pass the detail videoUrl (CDN playlist) as loadResource link
 // instead of the detail URL; cache under stream URLs too so only this
 // module (which cached them) answers for its own playlist.
 function cacheStreamUrls(streams, briefName) {
-  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("missav:streams:" + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {} } });
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("missav:streams:v2:" + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {} } });
 }
 function cachedEntry(link) {
   try {
-    const raw = Widget.storage.get("missav:streams:" + link);
+    const raw = Widget.storage.get("missav:streams:v2:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
@@ -345,12 +345,23 @@ function briefFromHtml(html, slug) {
   try {
     const $d = Widget.html.load(html); const inf = parseInfoRows($d);
     const pk = function(){ for (let i=0;i<arguments.length;i++){ const r=inf[arguments[i]]; if(r&&(r.value||(r.links[0]&&r.links[0].title))) return r.links[0]&&r.links[0].title?r.links[0].title:r.value; } return ""; };
-    const code = (pk("番号") || String(slug || "")).replace(/-(uncensored-leak|chinese-subtitle|english-subtitle)$/i, "").toUpperCase();
-    const t = String(slug || "").toLowerCase();
-    const unc = /uncensored/.test(t), sub = /chinese-subtitle/.test(t);
-    const label = unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版" : "有码版";
+    // 番号 must be a real code, never the raw slug/link: a foreign detail
+    // URL passed as slug previously became "HTTPS://WWW.JAVRATE... 有码版".
+    const slugSeg = String(slug || "").split(/[?#]/)[0].replace(/\/+$/, "").split("/").pop().toLowerCase();
+    const codeM = String(pk("番号") || "").match(/([A-Za-z]{2,10})-(\d{2,6})/) ||
+      slugSeg.replace(/-(uncensored-leak|uncensored|chinese-subtitle|english-subtitle)$/, "").match(/^([a-z]{2,10})-?(\d{2,6})$/);
+    const code = codeM ? (codeM[1] + "-" + codeM[2]).toUpperCase() : "";
+    const t = slugSeg;
+    const typeLinks = ((inf["类型"] || inf["類型"] || {}).links || []).map(function(l){return l.href || "";}).join(" ");
+    const unc = /uncensored/.test(t) || /uncensored-leak/.test(typeLinks) ||
+      /UNCENSORED/i.test(String(pk("番号") || ""));
+    const sub = /chinese-subtitle/.test(t);
+    // 有码版 only when slug is a plain own-site code slug; unknown/foreign
+    // slug gets no version label instead of a wrong 有码版.
+    const knownSlug = /^[a-z]{2,10}-?\d{2,6}(-(uncensored-leak|uncensored|chinese-subtitle|english-subtitle))?$/.test(t);
+    const label = unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版" : knownSlug ? "有码版" : "";
     const lines = [];
-    if (code) lines.push("番号：" + code + "（" + label + "）");
+    if (code) lines.push("番号：" + code + (label ? "（" + label + "）" : ""));
     const title = ($d("h1").first().text() || $d("meta[property='og:title']").attr("content") || "").trim().replace(/\s+/g, " ");
     if (title) lines.push("标题：" + title);
     const mk = pk("发行商","發行商","厂商","廠商"); if (mk) lines.push("厂商：" + mk);
@@ -370,7 +381,7 @@ function briefFromHtml(html, slug) {
     else if (labelTags) lines.push("标签：" + labelTags);
     const desc = ($d("meta[property='og:description']").attr("content") || $d("meta[name='description']").attr("content") || "").replace(/https?:\/\/\S+/g, "").trim();
     if (desc) lines.push("简介：" + desc);
-    return "MissAV" + (code ? " · " + code + " " + label : "") + (lines.length ? "\n" + lines.join("\n") : "");
+    return "MissAV" + (code ? " · " + code + (label ? " " + label : "") : "") + (lines.length ? "\n" + lines.join("\n") : "");
   } catch (e) { return "MissAV"; }
 }
 
@@ -399,6 +410,17 @@ async function variantsFromPlaylist(url) {
   return [url];
 }
 
+// 番号 from Rex params: strip URLs and UUIDs first, otherwise a JavRate
+// detail URL / UUID can false-match as a code (or poison the brief name).
+function codeFromParams(params, link) {
+  const hay = [params && params.seriesName, params && params.episodeName,
+    params && params.id, link].join(" ");
+  const clean = hay.replace(/https?:\/\/\S+/gi, " ")
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, " ");
+  const cm = clean.match(/\b([A-Za-z]{2,10})-(\d{2,6})\b/);
+  return { code: cm ? (cm[1] + "-" + cm[2]).toUpperCase() : "", hay: hay };
+}
+
 // Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
 async function loadResource(params) {
 
@@ -406,17 +428,22 @@ async function loadResource(params) {
   const isDetail = /^https?:\/\/missav\.mrst\.one\//i.test(link);
   // Rex may pass videoUrl (own CDN playlist) as link, not the detail URL.
   const isCdn = /^https?:\/\/[^/]*(surrit|mrstcdn)[^/]*\/[^\s]*\.m3u8(\?|$)/i.test(link);
-  let streams = cachedStreams(link);
+  // Only own detail/CDN links may use the stream cache. A foreign detail
+  // link (e.g. JavRate) must go through cross-site 番号 answering; using
+  // a cache entry keyed by that link returned the other site's playlist
+  // with a URL-as-番号 brief (SNOS-535 screenshot).
+  let streams = (isDetail || isCdn) ? cachedStreams(link) : null;
+  if (streams && streams.some(function(u){ return /avking\.xyz/i.test(String(u && u.url || u)); })) streams = null;
   // Rex resource aggregation excludes the origin module (DIAG screenshots
   // 2026-12-25: own module only appears as videoUrl in 其他, other modules
   // answer into 1080P). Guide has no detail streamItems/resources field,
   // so answer cross-site by 番号 from seriesName, labeled by name.
   let crossCode = "";
   if (!isDetail && !isCdn && !streams) {
-    const hay = [params && params.seriesName, params && params.episodeName, link, params && params.id].join(" ");
-    const cm = hay.match(/\b([A-Za-z]{2,10})-(\d{2,6})\b/);
-    if (!cm) return [];
-    crossCode = (cm[1] + "-" + cm[2]).toUpperCase();
+    const cp = codeFromParams(params, link);
+    const hay = cp.hay;
+    if (!cp.code) return [];
+    crossCode = cp.code;
     try {
       const items = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(crossCode)));
       const low = crossCode.toLowerCase();
@@ -428,7 +455,7 @@ async function loadResource(params) {
       };
       const score = function (it) {
         const t = ((it.id||"") + " " + (it.link||"") + " " + (it.title||"")).toLowerCase();
-        if (t.indexOf(low) < 0) return -1;
+        if (t.indexOf(low) < 0) return -99; // score only orders versions; exact-code 有码版 must stay (both versions kept)
         const v = verOf(it); let sc = 0;
         if (wantUnc && v.unc) sc += 6;
         if (wantSub && v.sub) sc += 4;
@@ -437,7 +464,7 @@ async function loadResource(params) {
         return sc;
       };
       const hits = items.map(function(it){return {it:it,sc:score(it),v:verOf(it)};})
-        .filter(function(x){return x.sc>=0;}).sort(function(a,b){return b.sc-a.sc;});
+        .filter(function(x){return x.sc>-99;}).sort(function(a,b){return b.sc-a.sc;});
       // dedupe by version label, keep best per version, max 3 versions
       const seenV = {}, versions = [];
       hits.forEach(function(h){ if (!seenV[h.v.label] && versions.length < 3) { seenV[h.v.label]=1; versions.push(h); } });
@@ -461,7 +488,8 @@ async function loadResource(params) {
       return out;
     } catch (e) { return []; }
   }
-  let briefName = (cachedEntry(link) || {}).briefName || "";
+  let briefName = (isDetail || isCdn) ? ((cachedEntry(link) || {}).briefName || "") : "";
+  if (/^MissAV · https?:\/\//i.test(briefName)) briefName = "";
   if (isDetail && (!streams || !briefName)) {
     try {
       const dHtml = await fetchHtml(link);
@@ -477,13 +505,19 @@ async function loadResource(params) {
   if (!briefName) {
     // CDN/cached answer with no stored brief (old cache): recover the
     // synopsis by 番号 search so the 自动画质 entry is not bare either.
-    const hay2 = [params && params.seriesName, params && params.episodeName, params && params.id].join(" ");
-    const cm2 = hay2.match(/\b([A-Za-z]{2,10})-(\d{2,6})\b/);
-    if (cm2) {
+    const cp2 = codeFromParams(params, "");
+    if (cp2.code) {
       try {
-        const code2 = (cm2[1] + "-" + cm2[2]).toUpperCase();
+        const code2 = cp2.code, low2 = code2.toLowerCase();
+        const wantUnc2 = /無碼|无码|uncensored/i.test(cp2.hay), wantSub2 = /中文字幕|中文|中字/.test(cp2.hay);
         const items2 = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(code2)));
-        const hit2 = items2.filter(function (it) { return ((it.id||"")+" "+(it.link||"")).toLowerCase().indexOf(code2.toLowerCase()) >= 0; })[0];
+        const hit2 = items2.filter(function (it) { return ((it.id||"")+" "+(it.link||"")).toLowerCase().indexOf(low2) >= 0; })
+          .sort(function (a, b) {
+            const sc = function (it) { const t = ((it.id||"")+" "+(it.link||"")).toLowerCase();
+              return (wantUnc2 && /uncensored/.test(t) ? 6 : 0) + (wantSub2 && /chinese-subtitle/.test(t) ? 4 : 0) +
+                (wantUnc2 && !/uncensored/.test(t) ? -2 : 0); };
+            return sc(b) - sc(a);
+          })[0];
         if (hit2) briefName = briefFromHtml(await fetchHtml(hit2.link), hit2.id || hit2.link);
       } catch (e) {}
     }
@@ -617,6 +651,14 @@ function prependFrontGenres(genreItems, text, ids, opts) {
 }
 
 async function loadDetail(link) {
+  link = String(link || "").trim();
+  // Foreign detail link (other module's page): never fetch/cache it as
+  // MissAV — that poisoned the stream cache with the other site's
+  // playlist and a URL-as-番号 brief. Bare own slug is still accepted.
+  if (/^https?:\/\//i.test(link) && !/^https?:\/\/missav\.mrst\.one\//i.test(link)) {
+    throw new Error("不是 MissAV 详情链接");
+  }
+  if (/^[a-z0-9][a-z0-9_-]*$/i.test(link)) link = BASE + "/" + link.toLowerCase();
   const legacy = resolveIndexPath(link, "");
   if (legacy) link = "https://missav.mrst.one" + encodeURI(safeDecode(legacy));
   const idx = link.match(/\/cn\/(actresses|genres|makers|directors)\/([^/?#]+)/);
@@ -642,7 +684,7 @@ async function loadDetail(link) {
   }
   const html = await fetchHtml(link);
   const $ = Widget.html.load(html);
-  const slug = (link.match(/\/cn\/([a-z0-9-]+)/i) || [])[1] || link;
+  const slug = (link.match(/\/cn\/([a-z0-9-]+)/i) || [])[1] || "";
   const title = ($("h1").first().text() || $("meta[property='og:title']").attr("content") || slug).trim();
   const cover = $("meta[property='og:image']").attr("content") || "";
   const desc = ($("meta[property='og:description']").attr("content") || "").trim();
@@ -657,7 +699,9 @@ async function loadDetail(link) {
     }
     return "";
   };
-  const code = pick("番号") || slug.toUpperCase();
+  const codeRaw = pick("番号");
+  const codeM2 = String(codeRaw || slug).match(/([A-Za-z]{2,10})-(\d{2,6})/);
+  const code = codeM2 ? (codeM2[1] + "-" + codeM2[2]).toUpperCase() : codeRaw;
   const releaseDate = (pick("发行日期", "發行日期") ||
     $("meta[property='og:video:release_date']").attr("content") || "").slice(0, 10);
   const maker = pick("发行商", "發行商", "厂商", "廠商");
