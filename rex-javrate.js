@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.12",
+  version: "1.4.13",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 1,
@@ -18,14 +18,14 @@ var WidgetMetadata = {
       placeholders: [{ title: "默认", value: "https://www.javrate.com" }] }
   ],
   modules: [
-    { id: "uncensored", title: "无码A片", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored", title: "有码A片", functionName: "load_censored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "subtitle", title: "中文字幕", functionName: "load_subtitle", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "home", title: "首页", functionName: "load_home", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new", title: "最新A片", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "best", title: "热门A片", functionName: "load_best", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored", title: "无码A片", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored", title: "日本A片", functionName: "load_censored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "demosaic", title: "无码破解", functionName: "load_demosaic", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "chinese", title: "国产AV", functionName: "load_chinese", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "subtitle", title: "中文字幕", functionName: "load_subtitle", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "actors", title: "AV女优", functionName: "load_actors", type: "video", params: [{ name: "page", title: "页码", type: "page" }], cacheDuration: 0 },
     { id: "issuers", title: "A片厂商", functionName: "load_issuers", type: "video", params: [{ name: "page", title: "页码", type: "page" }], cacheDuration: 0 },
     { id: "keywords", title: "全部标签", functionName: "load_keywords", type: "video", params: [], cacheDuration: 0 },

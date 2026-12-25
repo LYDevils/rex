@@ -6,18 +6,18 @@
 var WidgetMetadata = {
   id: "com.mia.javday",
   title: "JAVDay",
-  version: "1.0.6",
+  version: "1.0.7",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JAVDay 公开页面列表、搜索与播放（未验证，站点有 Cloudflare 拦截）",
   author: "Mia",
   site: "https://javday.tv",
   modules: [
+    { id: "latest", title: "最新更新", functionName: "load_latest", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-av", title: "国产AV", functionName: "load_chinese_av", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-leaked", title: "无码流出", functionName: "load_uncensored_leaked", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "uncensored", title: "无码", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "censored", title: "有码", functionName: "load_censored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-av", title: "国产AV", functionName: "load_chinese_av", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "latest", title: "最新更新", functionName: "load_latest", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-leaked", title: "无码流出", functionName: "load_uncensored_leaked", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "sex8", title: "杏吧", functionName: "load_sex8", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "hongkongdoll", title: "HongKongDoll", functionName: "load_hongkongdoll", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
