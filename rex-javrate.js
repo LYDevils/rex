@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.23",
+  version: "1.4.24",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -968,7 +968,8 @@ async function loadDetail(link) {
     } catch (e) { relatedItems = []; }
   }
   // Same-番号 versions merged as front related entries （无码/中字/普通）:
-  // search the 番号, label by title badges, exclude self, one per version.
+  // search the 番号, label by title badges, include self marked 当前 so both
+  // versions show (excluding self left only the other version visible).
   const codeM = String(code || title).match(/([A-Za-z]{2,10})-(\d{2,6})/);
   if (codeM) {
     const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
@@ -977,12 +978,12 @@ async function loadDetail(link) {
       const order = { "无码中字版": 0, "无码版": 1, "中文字幕版": 2, "普通版": 3 };
       const seenV = {};
       const versionItems = found.filter(function (it) {
-        return it.id !== selfId && ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(vCode) >= 0;
+        return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(vCode) >= 0;
       }).map(function (it) {
         const t = String(it.title || "");
         const unc = /無碼|无码/.test(t), sub = /中文字幕|中字/.test(t);
-        const label = unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版" : "普通版";
-        return Object.assign({}, it, { title: vCode + " " + label, _ord: order[label] });
+        const label = unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版" : "有码版";
+        return Object.assign({}, it, { title: vCode + " " + label + (it.id === selfId ? "（当前）" : ""), _ord: order[label.replace("有码版", "普通版")] });
       }).filter(function (it) {
         if (seenV[it.title]) return false; seenV[it.title] = 1; return true;
       }).sort(function (a, b2) { return a._ord - b2._ord; }).slice(0, 4)

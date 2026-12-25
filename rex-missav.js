@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.18",
+  version: "1.4.19",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -666,7 +666,8 @@ async function loadDetail(link) {
   const baseSlug = slug.replace(/-(chinese-subtitle|english-subtitle|uncensored-leak)$/i, "");
   const chineseSlug = baseSlug + "-chinese-subtitle";
   // Same-番号 versions merged as front related entries （无码/中字/普通）:
-  // search the 番号, label by slug suffix, exclude self, one per version.
+  // search the 番号, label by slug suffix, include self marked 当前 so both
+  // versions show (excluding self left only the other version visible).
   let versionItems = [];
   const codeM = String(code || slug).match(/([A-Za-z]{2,10})-(\d{2,6})/);
   if (codeM) {
@@ -676,12 +677,12 @@ async function loadDetail(link) {
       const order = { "无码中字版": 0, "无码版": 1, "中文字幕版": 2, "普通版": 3 };
       const seenV = {};
       versionItems = found.filter(function (it) {
-        return it.id !== slug && ((it.id || "") + " " + (it.link || "")).toLowerCase().indexOf(vLow) >= 0;
+        return ((it.id || "") + " " + (it.link || "")).toLowerCase().indexOf(vLow) >= 0;
       }).map(function (it) {
         const t = ((it.id || "") + " " + (it.link || "")).toLowerCase();
         const unc = /uncensored/.test(t), sub = /chinese-subtitle/.test(t);
-        const label = unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版（烧录字幕）" : "普通版";
-        return Object.assign({}, it, { title: vCode + " " + label, _ord: order[label.replace("（烧录字幕）", "")] });
+        const label = unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版（烧录字幕）" : "有码版";
+        return Object.assign({}, it, { title: vCode + " " + label + (it.id === slug ? "（当前）" : ""), _ord: order[label.replace("（烧录字幕）", "").replace("有码版", "普通版")] });
       }).filter(function (it) {
         const k = it.title; if (seenV[k]) return false; seenV[k] = 1; return true;
       }).sort(function (a, b) { return a._ord - b._ord; }).slice(0, 4)
