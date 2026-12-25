@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.24",
+  version: "1.4.25",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -349,13 +349,28 @@ function briefFromHtml(html, slug) {
     const t = String(slug || "").toLowerCase();
     const unc = /uncensored/.test(t), sub = /chinese-subtitle/.test(t);
     const label = unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版" : "有码版";
-    const parts = [];
-    const mk = pk("发行商","發行商","厂商","廠商"); if (mk) parts.push("厂商：" + mk);
-    const rd = (pk("发行日期","發行日期")||"").slice(0,10); if (rd) parts.push("发片：" + rd);
-    const dr = pk("导演","導演"); if (dr) parts.push("导演：" + dr);
-    const ac = pk("女优","女優","演员","演員"); if (ac) parts.push(ac);
-    const brief = parts.join(" · ");
-    return "MissAV" + (code ? " · " + code + " " + label : "") + (brief ? "｜" + brief : "");
+    const lines = [];
+    if (code) lines.push("番号：" + code + "（" + label + "）");
+    const title = ($d("h1").first().text() || $d("meta[property='og:title']").attr("content") || "").trim().replace(/\s+/g, " ");
+    if (title) lines.push("标题：" + title);
+    const mk = pk("发行商","發行商","厂商","廠商"); if (mk) lines.push("厂商：" + mk);
+    const dr = pk("导演","導演") || $d("meta[property='og:video:director']").attr("content") || ""; if (dr) lines.push("导演：" + dr);
+    const ac = pk("女优","女優","演员","演員"); if (ac) lines.push("女优：" + ac);
+    const rd = (pk("发行日期","發行日期") || $d("meta[property='og:video:release_date']").attr("content") || "").slice(0,10); if (rd) lines.push("发片日期：" + rd);
+    const dur = Number($d("meta[property='og:video:duration']").attr("content")) || 0;
+    if (dur) lines.push("时长：" + fmtDuration(dur));
+    const series = pk("系列"); if (series) lines.push("系列：" + series);
+    const typeRow = inf["类型"] || inf["類型"];
+    if (typeRow && typeRow.links.length) lines.push("类型：" + typeRow.links.map(function(l){return l.title;}).filter(Boolean).join("、"));
+    const orig = pk("标题","標題"); if (orig && title.indexOf(orig) < 0) lines.push("原标题：" + orig);
+    const tags = [];
+    $d("a[href*='/cn/genres/'][class*='text-nord13']").each(function(){ const n=$d(this).text().trim().replace(/\s+/g," "); if(n&&n.length<=30&&tags.indexOf(n)<0) tags.push(n); });
+    const labelTags = pk("标籤","标签","標籤");
+    if (tags.length) lines.push("标签：" + tags.join("、"));
+    else if (labelTags) lines.push("标签：" + labelTags);
+    const desc = ($d("meta[property='og:description']").attr("content") || $d("meta[name='description']").attr("content") || "").replace(/https?:\/\/\S+/g, "").trim();
+    if (desc) lines.push("简介：" + desc);
+    return "MissAV" + (code ? " · " + code + " " + label : "") + (lines.length ? "\n" + lines.join("\n") : "");
   } catch (e) { return "MissAV"; }
 }
 

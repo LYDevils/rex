@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.28",
+  version: "1.4.29",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -607,9 +607,9 @@ async function expandStreams(streams, referer) {
   return deduped.length ? deduped : out.slice(0, 1);
 }
 
-function cacheVariants(link, variants, referer) {
+function cacheVariants(link, variants, referer, briefName) {
   try { Widget.storage.set("javrate:variants:" + link,
-    JSON.stringify({ t: Date.now(), variants: variants, referer: referer || link })); } catch (e) {}
+    JSON.stringify({ t: Date.now(), variants: variants, referer: referer || link, briefName: briefName || "" })); } catch (e) {}
 }
 function cachedVariants(link) {
   try {
@@ -622,6 +622,47 @@ function cachedVariants(link) {
     if (o && o.variants && o.variants.length && Date.now() - o.t < 25000) return o;
   } catch (e) {}
   return null;
+}
+
+
+// Full synopsis for resource name (description stays quality group key).
+// Own/cross/CDN branches all use it; previously own/CDN showed bare
+// "JavRate" and cross only maker/date/actress.
+function briefFromHtml(html, codeHint, label) {
+  try {
+    const $d = Widget.html.load(html); const ld = parseJsonLd(html);
+    const title = ($d("h1").first().text() || ld.name || $d("meta[property='og:title']").attr("content") || "").trim().replace(/\s+/g, " ");
+    let code = (ld.identifier && ld.identifier.value) || codeHint || "";
+    if (!code) { const cm = title.match(/([A-Za-z]{2,10})-(\d{2,6})/); if (cm) code = (cm[1]+"-"+cm[2]).toUpperCase(); }
+    code = String(code).toUpperCase();
+    const plain = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const grab = function(re){ const m=plain.match(re); return m?decodeEntities(m[1]).trim():""; };
+    const lines = [];
+    if (code) lines.push("番号：" + code + (label ? "（" + label + "）" : ""));
+    if (title) lines.push("标题：" + title);
+    const mk = grab(/(?:出品廠商|出品厂商|廠商|厂商)[:：]\s*([^\s]{1,30})/); if (mk) lines.push("厂商：" + mk);
+    const dr = grab(/(?:導演|导演)[:：]\s*([^\s]{1,30})/); if (dr) lines.push("导演：" + dr);
+    const actors = [];
+    $d("a.actress-swiper-link[href*='/actor/detail/']").each(function(){ const a=$d(this); const n=decodeEntities((a.attr("data-actress-name")||a.attr("title")||a.find("img").first().attr("alt")||a.text()).trim()); if(n&&n.length<=30&&actors.indexOf(n)<0) actors.push(n); });
+    if (!actors.length && Array.isArray(ld.actor)) ld.actor.forEach(function(a){ if(a&&a.name&&actors.indexOf(a.name)<0) actors.push(a.name); });
+    if (actors.length) lines.push("女优：" + actors.join("、"));
+    const dm = plain.match(/(?:發片日期|发片日期|發行日期|发行日期)[:：]\s*(\d{4}[-年/]\d{1,2}[-月/]\d{1,2})/);
+    const dt = dm ? dm[1] : String(ld.uploadDate || "").slice(0, 10);
+    if (dt) lines.push((dm ? "发片日期：" : "上架日期：") + dt);
+    const dur = isoDurationSec(ld.duration); if (dur) lines.push("时长：" + fmtDuration(dur));
+    const typeName = decodeEntities(($d("a.movie-type-link").first().text() || "").trim());
+    if (typeName) lines.push("类型：" + typeName);
+    if (ld.subtitleLanguage) lines.push("字幕：" + ld.subtitleLanguage);
+    const rm = html.match(/movie-score-badge[^>]*aria-label="[^"]*?([0-9]+(?:\.[0-9]+)?)"/);
+    if (rm) lines.push("评分：" + rm[1]);
+    const tags = [];
+    const tagLinks = $d("a.keyword-tag-link[href*='/keywords/movie/']");
+    (tagLinks.length ? tagLinks : $d("a[href*='/keywords/movie/']")).each(function(){ const m=($d(this).attr("href")||"").match(/\/keywords\/movie\/([^/?#]+)/); if(!m) return; let n=decodeEntities(m[1]); try{n=decodeURIComponent(n);}catch(e){} n=n.trim(); if(n&&n.length<=30&&tags.indexOf(n)<0) tags.push(n); });
+    if (tags.length) lines.push("标签：" + tags.slice(0,24).join("、"));
+    const desc = (ld.description || $d("meta[property='og:description']").attr("content") || "").replace(/^【在[綫线]觀看】/, "").replace(/https?:\/\/\S+/g, "").trim();
+    if (desc) lines.push("简介：" + desc);
+    return "JavRate" + (code ? " · " + code + (label ? " " + label : "") : "") + (lines.length ? "\n" + lines.join("\n") : "");
+  } catch (e) { return "JavRate"; }
 }
 
 // Playback resources: one entry per quality. Rex guide example:
@@ -678,22 +719,10 @@ async function loadResource(params) {
             try {
               const dHtml = await fetchHtml(h.it.link, b + "/");
               const info2 = await getStreams(h.it.link, dHtml);
-              // Brief synopsis in resource name; description stays quality.
-              let brief = "";
-              try {
-                const ld2 = parseJsonLd(dHtml); const parts = [];
-                const plain = dHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-                const im = plain.match(/(?:出品廠商|出品厂商|廠商|厂商)[:：]\s*([^\s]{1,30})/);
-                if (im) parts.push("厂商：" + im[1]);
-                const dm = plain.match(/(?:發片日期|发片日期|發行日期|发行日期)[:：]\s*(\d{4}[-年/]\d{1,2}[-月/]\d{1,2})/);
-                const dt = dm ? dm[1] : String(ld2.uploadDate || "").slice(0, 10);
-                if (dt) parts.push("发片：" + dt);
-                if (Array.isArray(ld2.actor) && ld2.actor.length) parts.push(ld2.actor.map(function(a){return a&&a.name;}).filter(Boolean).slice(0,2).join("、"));
-                brief = parts.join(" · ");
-              } catch (e) {}
+              const briefName = briefFromHtml(dHtml, crossCode, h.v.label);
               const list2 = await expandStreams(info2.streams, info2.referer);
               list2.filter(function(v){return v.height>0;}).forEach(function(v){
-                out.push({ name: "JavRate · " + crossCode + " " + h.v.label + (brief ? "｜" + brief : ""), url: v.url,
+                out.push({ name: briefName, url: v.url,
                   description: v.height + "P",
                   customHeaders: { Referer: info2.referer || h.it.link, "User-Agent": UA } }); });
             } catch(e) {}
@@ -707,8 +736,17 @@ async function loadResource(params) {
     // Rex may pass videoUrl (own CDN signed playlist) as link.
     if (/^https?:\/\/[^/]*avking\.xyz\/[^\s]*\.m3u8(\?|$)/i.test(link)) {
       const list2 = await expandStreams([link], "https://www.javrate.com/");
+      let cdnBrief = "";
+      if (crossCode) {
+        try {
+          const b2 = base(params);
+          const items2 = parseList(await fetchHtml(b2 + "/search/" + encodeURIComponent(crossCode.toLowerCase()), b2 + "/"), b2);
+          const hit2 = items2.filter(function(it){ return ((it.title||"")+" "+(it.id||"")).toUpperCase().indexOf(crossCode)>=0 && DETAIL_RE.test(String(it.link||"")); })[0];
+          if (hit2) cdnBrief = briefFromHtml(await fetchHtml(hit2.link, b2 + "/"), crossCode, "");
+        } catch (e) {}
+      }
       return list2.map(function (v) {
-        return { name: "JavRate", url: v.url,
+        return { name: cdnBrief || "JavRate", url: v.url,
           description: v.height ? v.height + "P" : "自动画质",
           customHeaders: { Referer: "https://www.javrate.com/", "User-Agent": UA } };
       });
@@ -718,26 +756,30 @@ async function loadResource(params) {
   link = "https://www.javrate.com/movie/detail/" + m[1] + ".html";
   const hit = cachedVariants(link);
   if (hit) {
+    let hitBrief = hit.briefName || "";
+    if (!hitBrief) { try { hitBrief = briefFromHtml(await fetchHtml(link, "https://www.javrate.com/"), crossCode, ""); cacheVariants(link, hit.variants, hit.referer, hitBrief); } catch (e) {} }
     return hit.variants.map(function (v) {
-      return { name: "JavRate", url: v.url,
+      return { name: hitBrief || "JavRate", url: v.url,
         description: v.height ? v.height + "P" : "自动画质",
         customHeaders: { Referer: hit.referer || link, "User-Agent": UA } };
     });
   }
-  let info = null, list = [];
+  let info = null, list = [], ownBrief = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       if (attempt) { try { Widget.storage.remove("javrate:streams:" + link); } catch (e) {} }
-      info = await getStreams(link);
+      const dHtml2 = await fetchHtml(link, "https://www.javrate.com/");
+      ownBrief = briefFromHtml(dHtml2, crossCode, "");
+      info = await getStreams(link, dHtml2);
       list = await expandStreams(info.streams, info.referer);
     } catch (e) { list = []; }
     if (list.some(function (v) { return v.height > 0; })) break;
   }
   if (!list.length) return [];
-  cacheVariants(link, list, info ? info.referer : link);
+  cacheVariants(link, list, info ? info.referer : link, ownBrief);
   return list.map(function (v) {
     const q = v.height ? v.height + "P" : "自动画质";
-    return { name: crossCode ? "JavRate · " + crossCode : "JavRate", url: v.url,
+    return { name: ownBrief || (crossCode ? "JavRate · " + crossCode : "JavRate"), url: v.url,
       description: q,
       customHeaders: { Referer: info ? info.referer : link, "User-Agent": UA } };
   });
@@ -924,7 +966,7 @@ async function loadDetail(link) {
       tierVariants = variants;
       if (variants.length) {
         defaultUrl = variants[0].url;
-        cacheVariants(link, variants, info.referer);
+        cacheVariants(link, variants, info.referer, briefFromHtml(html, "", ""));
       }
     } catch (e) { /* keep streams[0] */ }
   }
