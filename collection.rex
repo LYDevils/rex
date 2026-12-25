@@ -1,5 +1,5 @@
 {
-  "description": "Rex 模块合集｜MissAV + JavRate + 91Porn + Jable + JAVDay + Pornhub + RedTube + SpankBang + Tube8 + xHamster + XVideos + YouPorn + 123AV + SupJav + Eporner + Thumbzilla + iXXX + TubeSafari + 肉视频",
+  "description": "Rex 模块合集｜MissAV + JavRate + 91Porn + Pornhub + RedTube + Tube8 + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + TubeSafari + 肉视频",
   "icon": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "logo": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "name": "mia-collection",
@@ -17,7 +17,7 @@
     },
     {
       "author": "Mia",
-      "description": "JavRate 列表、搜索与播放，画质在播放资源中选择",
+      "description": "JavRate 公开页面列表、搜索与播放",
       "icon": "",
       "id": "com.mia.javrate",
       "requiredVersion": "0.0.7",
@@ -34,26 +34,6 @@
       "title": "91Porn",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-91porn.js",
       "version": "1.0.8"
-    },
-    {
-      "author": "Mia",
-      "description": "Jable 列表、搜索与播放",
-      "icon": "",
-      "id": "com.mia.jable",
-      "requiredVersion": "0.0.7",
-      "title": "Jable",
-      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-jable.js",
-      "version": "1.0.12"
-    },
-    {
-      "author": "Mia",
-      "description": "JAVDay 列表、搜索与播放（未验证，站点 Cloudflare 拦截）",
-      "icon": "",
-      "id": "com.mia.javday",
-      "requiredVersion": "0.0.7",
-      "title": "JAVDay",
-      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javday.js",
-      "version": "1.0.10"
     },
     {
       "author": "Mia",
@@ -74,16 +54,6 @@
       "title": "RedTube",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-redtube.js",
       "version": "1.0.8"
-    },
-    {
-      "author": "Mia",
-      "description": "SpankBang 列表、搜索与播放，画质在播放资源中选择",
-      "icon": "",
-      "id": "com.mia.spankbang",
-      "requiredVersion": "0.0.7",
-      "title": "SpankBang",
-      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-spankbang.js",
-      "version": "1.0.9"
     },
     {
       "author": "Mia",
@@ -137,16 +107,6 @@
     },
     {
       "author": "Mia",
-      "description": "SupJav 列表、搜索与播放（Cloudflare 未验证）",
-      "icon": "",
-      "id": "com.mia.supjav",
-      "requiredVersion": "0.0.7",
-      "title": "SupJav",
-      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-supjav.js",
-      "version": "1.0.1"
-    },
-    {
-      "author": "Mia",
       "description": "Eporner 列表、搜索与播放",
       "icon": "",
       "id": "com.mia.eporner",
@@ -164,16 +124,6 @@
       "title": "Thumbzilla",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-thumbzilla.js",
       "version": "1.0.0"
-    },
-    {
-      "author": "Mia",
-      "description": "iXXX 聚合列表、搜索与播放（未实测）",
-      "icon": "",
-      "id": "com.mia.ixxx",
-      "requiredVersion": "0.0.7",
-      "title": "iXXX",
-      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-ixxx.js",
-      "version": "1.0.1"
     },
     {
       "author": "Mia",
