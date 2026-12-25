@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.23",
+  version: "1.4.24",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -317,23 +317,46 @@ function qualityNum(u) {
 }
 
 // Cache parsed quality streams so loadResource need not refetch the detail page.
-function cacheStreams(link, streams) {
-  try { Widget.storage.set("missav:streams:" + link, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {}
+function cacheStreams(link, streams, briefName) {
+  try { Widget.storage.set("missav:streams:" + link, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
 }
 // Rex may pass the detail videoUrl (CDN playlist) as loadResource link
 // instead of the detail URL; cache under stream URLs too so only this
 // module (which cached them) answers for its own playlist.
-function cacheStreamUrls(streams) {
-  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("missav:streams:" + u, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {} } });
+function cacheStreamUrls(streams, briefName) {
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("missav:streams:" + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {} } });
 }
-function cachedStreams(link) {
+function cachedEntry(link) {
   try {
     const raw = Widget.storage.get("missav:streams:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o.streams;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
   } catch (e) {}
   return null;
+}
+function cachedStreams(link) { const o = cachedEntry(link); return o ? o.streams : null; }
+
+// Brief synopsis for resource name (description must stay the quality
+// group key). Shared by own/cross branches: previously only the cross
+// branch appended it, so own/cached/CDN answers (incl. the 自动画质
+// playlist entry) showed a bare "MissAV" with no synopsis.
+function briefFromHtml(html, slug) {
+  try {
+    const $d = Widget.html.load(html); const inf = parseInfoRows($d);
+    const pk = function(){ for (let i=0;i<arguments.length;i++){ const r=inf[arguments[i]]; if(r&&(r.value||(r.links[0]&&r.links[0].title))) return r.links[0]&&r.links[0].title?r.links[0].title:r.value; } return ""; };
+    const code = (pk("番号") || String(slug || "")).replace(/-(uncensored-leak|chinese-subtitle|english-subtitle)$/i, "").toUpperCase();
+    const t = String(slug || "").toLowerCase();
+    const unc = /uncensored/.test(t), sub = /chinese-subtitle/.test(t);
+    const label = unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版" : "有码版";
+    const parts = [];
+    const mk = pk("发行商","發行商","厂商","廠商"); if (mk) parts.push("厂商：" + mk);
+    const rd = (pk("发行日期","發行日期")||"").slice(0,10); if (rd) parts.push("发片：" + rd);
+    const dr = pk("导演","導演"); if (dr) parts.push("导演：" + dr);
+    const ac = pk("女优","女優","演员","演員"); if (ac) parts.push(ac);
+    const brief = parts.join(" · ");
+    return "MissAV" + (code ? " · " + code + " " + label : "") + (brief ? "｜" + brief : "");
+  } catch (e) { return "MissAV"; }
 }
 
 
@@ -410,36 +433,45 @@ async function loadResource(params) {
         let st = extractStreams(dHtml);
         // Brief synopsis appended to resource name (description must stay
         // the quality group key); panel then shows more than name+URL.
-        let brief = "";
-        try {
-          const $d = Widget.html.load(dHtml); const inf = parseInfoRows($d);
-          const pk = function(){ for (let i=0;i<arguments.length;i++){ const r=inf[arguments[i]]; if(r&&(r.value||(r.links[0]&&r.links[0].title))) return r.links[0]&&r.links[0].title?r.links[0].title:r.value; } return ""; };
-          const parts = [];
-          const mk = pk("发行商","發行商","厂商","廠商"); if (mk) parts.push("厂商：" + mk);
-          const rd = (pk("发行日期","發行日期")||"").slice(0,10); if (rd) parts.push("发片：" + rd);
-          const dr = pk("导演","導演"); if (dr) parts.push("导演：" + dr);
-          const ac = pk("女优","女優","演员","演員"); if (ac) parts.push(ac);
-          brief = parts.join(" · ");
-        } catch (e) {}
+        const briefName = briefFromHtml(dHtml, h.it.id || h.it.link);
         const pl = st.filter(function(u){return /playlist\.m3u8/.test(u);})[0];
         if (pl) { const vars = await variantsFromPlaylist(pl); if (vars.length) st = vars; }
-        if (st.length) { cacheStreams(h.it.link, st); cacheStreamUrls(st); }
+        if (st.length) { cacheStreams(h.it.link, st, briefName); cacheStreamUrls(st, briefName); }
         st.filter(function(u){return qualityNum(u)>0;})
           .sort(function(x,y){return qualityNum(y)-qualityNum(x);})
-          .forEach(function(u){ out.push({ name: "MissAV · " + crossCode + " " + h.v.label + (brief ? "｜" + brief : ""), url: u,
+          .forEach(function(u){ out.push({ name: briefName, url: u,
             description: qualityNum(u) + "P",
             customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] } }); });
       }
       return out;
     } catch (e) { return []; }
   }
-  if (!streams && isDetail) {
-    streams = extractStreams(await fetchHtml(link));
-    if (streams.length) { cacheStreams(link, streams); cacheStreamUrls(streams); }
+  let briefName = (cachedEntry(link) || {}).briefName || "";
+  if (isDetail && (!streams || !briefName)) {
+    try {
+      const dHtml = await fetchHtml(link);
+      if (!streams) streams = extractStreams(dHtml);
+      if (!briefName) briefName = briefFromHtml(dHtml, (link.match(/\/cn\/([a-z0-9-]+)/i) || [])[1] || "");
+      if (streams && streams.length) { cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName); }
+    } catch (e) {}
   }
   if (!streams && isCdn) {
     streams = await variantsFromPlaylist(link);
-    if (streams.length) cacheStreamUrls(streams);
+    if (streams.length) cacheStreamUrls(streams, briefName);
+  }
+  if (!briefName) {
+    // CDN/cached answer with no stored brief (old cache): recover the
+    // synopsis by 番号 search so the 自动画质 entry is not bare either.
+    const hay2 = [params && params.seriesName, params && params.episodeName, params && params.id].join(" ");
+    const cm2 = hay2.match(/\b([A-Za-z]{2,10})-(\d{2,6})\b/);
+    if (cm2) {
+      try {
+        const code2 = (cm2[1] + "-" + cm2[2]).toUpperCase();
+        const items2 = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(code2)));
+        const hit2 = items2.filter(function (it) { return ((it.id||"")+" "+(it.link||"")).toLowerCase().indexOf(code2.toLowerCase()) >= 0; })[0];
+        if (hit2) briefName = briefFromHtml(await fetchHtml(hit2.link), hit2.id || hit2.link);
+      } catch (e) {}
+    }
   }
   if (!streams) streams = [];
   const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
@@ -447,7 +479,7 @@ async function loadResource(params) {
   const list = qualities.length ? qualities : streams;
   return list.map(function (u) {
     const q = qualityNum(u);
-    return { name: crossCode ? "MissAV · " + crossCode : "MissAV", url: u,
+    return { name: briefName || (crossCode ? "MissAV · " + crossCode : "MissAV"), url: u,
       description: q ? q + "P" : "自动画质",
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
   });
@@ -754,6 +786,8 @@ async function loadDetail(link) {
   if (origTitle && title.indexOf(origTitle) < 0) head.push("原标题：" + origTitle);
   const cleanDesc = desc.replace(/https?:\/\/\S+/g, "").trim();
   const description = head.join("\n") + (cleanDesc ? "\n\n" + cleanDesc : "");
+  const briefName = briefFromHtml(html, slug);
+  cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName);
   // Trial (2026-12-25): episodeItems one season per quality tier (same
   // season/episode was deduped by Rex to a single item). Cross-site
   // loadResource kept for now.
