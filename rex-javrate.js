@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.20",
+  version: "1.4.21",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -618,11 +618,33 @@ async function loadResource(params) {
       try {
         const b = base(params);
         const items = parseList(await fetchHtml(b + "/search/" + encodeURIComponent(crossCode.toLowerCase()), b + "/"), b);
-        const hit = items.filter(function (it) {
-          return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(crossCode) >= 0;
-        })[0];
-        const hm = hit && String(hit.link || "").match(DETAIL_RE);
-        if (hm) m = hm;
+        const wantSub = /中文字幕|中文|中字/.test(hay), wantUnc = /無碼|无码|uncensored/i.test(hay);
+        const verOf = function (it) {
+          const t = String(it.title || "");
+          const unc = /無碼|无码/.test(t), sub = /中文字幕|中字/.test(t);
+          return { unc: unc, sub: sub, label: unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版" : "普通版" };
+        };
+        const hits = items.filter(function (it) {
+          return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(crossCode) >= 0 && DETAIL_RE.test(String(it.link||""));
+        }).map(function(it){ const v=verOf(it); let sc=0;
+          if (wantUnc && v.unc) sc+=6; if (wantSub && v.sub) sc+=4; if (wantUnc && !v.unc) sc-=2;
+          return {it:it, v:v, sc:sc}; }).sort(function(a,b2){return b2.sc-a.sc;});
+        const seenV={}, versions=[];
+        hits.forEach(function(h){ if(!seenV[h.v.label] && versions.length<3){seenV[h.v.label]=1;versions.push(h);} });
+        if (versions.length) {
+          const out=[];
+          for (const h of versions) {
+            try {
+              const info2 = await getStreams(h.it.link);
+              const list2 = await expandStreams(info2.streams, info2.referer);
+              list2.filter(function(v){return v.height>0;}).forEach(function(v){
+                out.push({ name: "JavRate · " + crossCode + " " + h.v.label, url: v.url,
+                  description: v.height + "P",
+                  customHeaders: { Referer: info2.referer || h.it.link, "User-Agent": UA } }); });
+            } catch(e) {}
+          }
+          if (out.length) return out;
+        }
       } catch (e) { /* fall through */ }
     }
   }

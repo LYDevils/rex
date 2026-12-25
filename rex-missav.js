@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.15",
+  version: "1.4.16",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -355,21 +355,41 @@ async function loadResource(params) {
       const items = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(crossCode)));
       const low = crossCode.toLowerCase();
       const wantSub = /中文字幕|中文|中字/.test(hay), wantUnc = /無碼|无码|uncensored/i.test(hay);
+      const verOf = function (it) {
+        const t = ((it.id||"") + " " + (it.link||"")).toLowerCase();
+        const unc = /uncensored/.test(t), sub = /chinese-subtitle/.test(t);
+        return { unc: unc, sub: sub, label: unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版" : "普通版" };
+      };
       const score = function (it) {
         const t = ((it.id||"") + " " + (it.link||"") + " " + (it.title||"")).toLowerCase();
         if (t.indexOf(low) < 0) return -1;
-        let sc = 0;
-        if ((it.id||"").toLowerCase() === low) sc += 4;
-        if (wantSub && /chinese-subtitle/.test(t)) sc += 3;
-        if (wantUnc && /uncensored/.test(t)) sc += 3;
+        const v = verOf(it); let sc = 0;
+        if (wantUnc && v.unc) sc += 6;
+        if (wantSub && v.sub) sc += 4;
+        if (wantUnc && !v.unc) sc -= 2;
+        if ((it.id||"").toLowerCase() === low) sc += 1;
         return sc;
       };
-      const hit = items.map(function(it){return {it:it,sc:score(it)};}).filter(function(x){return x.sc>=0;}).sort(function(a,b){return b.sc-a.sc;})[0];
-      if (!hit) return [];
-      streams = extractStreams(await fetchHtml(hit.it.link));
-      if (streams.length) { cacheStreams(hit.it.link, streams); cacheStreamUrls(streams); }
+      const hits = items.map(function(it){return {it:it,sc:score(it),v:verOf(it)};})
+        .filter(function(x){return x.sc>=0;}).sort(function(a,b){return b.sc-a.sc;});
+      // dedupe by version label, keep best per version, max 3 versions
+      const seenV = {}, versions = [];
+      hits.forEach(function(h){ if (!seenV[h.v.label] && versions.length < 3) { seenV[h.v.label]=1; versions.push(h); } });
+      if (!versions.length) return [];
+      const out = [];
+      for (const h of versions) {
+        let st = extractStreams(await fetchHtml(h.it.link));
+        const pl = st.filter(function(u){return /playlist\.m3u8/.test(u);})[0];
+        if (pl) { const vars = await variantsFromPlaylist(pl); if (vars.length) st = vars; }
+        if (st.length) { cacheStreams(h.it.link, st); cacheStreamUrls(st); }
+        st.filter(function(u){return qualityNum(u)>0;})
+          .sort(function(x,y){return qualityNum(y)-qualityNum(x);})
+          .forEach(function(u){ out.push({ name: "MissAV · " + crossCode + " " + h.v.label, url: u,
+            description: qualityNum(u) + "P",
+            customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] } }); });
+      }
+      return out;
     } catch (e) { return []; }
-    if (!streams || !streams.length) return [];
   }
   if (!streams && isDetail) {
     streams = extractStreams(await fetchHtml(link));
