@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.30",
+  version: "1.4.31",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -801,8 +801,12 @@ async function loadResource(params) {
 
 // Subtitle entry (Rex guide: id/functionName "loadSubtitle",
 // type "subtitle", called at playback; return [{url,title,lang,
-// customHeaders}] -- title/lang, not name/language). Same own-film
-// guard as loadResource: no 番号 search, so no cross-module answers.
+// customHeaders}] -- title/lang, not name/language).
+// Cross-site: when playing a JavRate resource inside another module's
+// detail (e.g. MissAV), Rex passes that module's link/id, so the old
+// own-film guard returned [] and subtitles never appeared. Fall back
+// to 番号 search (same as loadResource cross answering), preferring
+// the 中文字幕 version, and only return tracks actually found.
 async function loadSubtitle(params) {
   params = params || {};
   let link = params.link || "";
@@ -810,20 +814,48 @@ async function loadSubtitle(params) {
   link = String(link || "").trim();
   let m = link.match(DETAIL_RE);
   if (!m) {
-    const id = String(params.id || "").trim().replace(/-\d+$/, "");
+    const id = String(params.id || "").trim().replace(/(-\d+)+$/, "");
     if (UUID_RE.test(id)) m = [null, id];
     else if (UUID_RE.test(link)) m = [null, link];
   }
-  if (!m) return [];
-  link = "https://www.javrate.com/movie/detail/" + m[1] + ".html";
-  try {
-    const info = await getStreams(link);
-    return (info.subtitles || []).map(function (sub) {
+  const fmt = function (info, ref) {
+    return (info.subtitles || []).map(function (sub, i) {
       return { url: sub.url, title: sub.title || "中文字幕",
-        lang: sub.lang || "zh-hant",
-        customHeaders: { Referer: info.referer || link, "User-Agent": UA } };
+        lang: sub.lang || "zh-Hant", isDefault: i === 0,
+        customHeaders: { Referer: info.referer || ref, "User-Agent": UA } };
     });
-  } catch (e) { return []; }
+  };
+  try {
+    if (m) {
+      link = "https://www.javrate.com/movie/detail/" + m[1] + ".html";
+      const info = await getStreams(link);
+      if (info.subtitles && info.subtitles.length) return fmt(info, link);
+    }
+    const hay = [params.title, params.seriesName, params.episodeName, link, params.id]
+      .join(" ").replace(/https?:\/\/\S+/g, " ")
+      .replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, " ");
+    const cm = hay.match(/\b([A-Za-z]{2,10})-(\d{2,6})\b/);
+    if (!cm) return [];
+    const code = (cm[1] + "-" + cm[2]).toUpperCase();
+    const b = base(params);
+    const items = parseList(await fetchHtml(
+      b + "/search/" + encodeURIComponent(code.toLowerCase()), b + "/"), b);
+    const hits = items.filter(function (it) {
+      return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(code) >= 0 &&
+        DETAIL_RE.test(String(it.link || ""));
+    }).sort(function (a, b2) {
+      const sc = function (it) { const t = String(it.title || "");
+        return (/中文字幕|中字/.test(t) ? 4 : 0) + (/無碼|无码/.test(t) ? 2 : 0); };
+      return sc(b2) - sc(a);
+    });
+    for (const h of hits.slice(0, 3)) {
+      try {
+        const info2 = await getStreams(h.link, await fetchHtml(h.link, b + "/"));
+        if (info2.subtitles && info2.subtitles.length) return fmt(info2, h.link);
+      } catch (e) {}
+    }
+  } catch (e) {}
+  return [];
 }
 
 function decodeEntities(s) {
@@ -1116,7 +1148,7 @@ async function loadDetail(link) {
   const subList = (info.subtitles && info.subtitles.length)
     ? info.subtitles.map(function (sub) {
         return { url: sub.url, title: sub.title || "中文字幕",
-          language: sub.lang || "zh-hant", isDefault: !!sub.isDefault,
+          language: sub.lang || "zh-Hant", isDefault: true,
           customHeaders: { Referer: info.referer || link, "User-Agent": UA } };
       })
     : undefined;
@@ -1153,7 +1185,7 @@ async function loadDetail(link) {
     externalSubtitles: (info.subtitles && info.subtitles.length)
       ? info.subtitles.map(function (sub) {
           return { url: sub.url, title: sub.title || "中文字幕",
-            language: sub.lang || "zh-hant", isDefault: !!sub.isDefault,
+            language: sub.lang || "zh-Hant", isDefault: true,
             customHeaders: { Referer: info.referer || link, "User-Agent": UA } };
         })
       : undefined,

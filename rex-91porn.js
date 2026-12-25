@@ -3,7 +3,7 @@
 var WidgetMetadata = {
   id: "com.mia.91porn",
   title: "91Porn",
-  version: "1.0.6",
+  version: "1.0.7",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "91Porn 公开页面列表、搜索与播放（新片游客限看）",
@@ -190,37 +190,98 @@ function qualityNum(u) {
   return m ? Number(m[1]) : 0;
 }
 
-// Signed mp4 URLs expire, so keep the cache short.
-function cacheStreams(link, streams) {
-  try { Widget.storage.set("91porn:streams:" + link, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {}
+// Signed mp4 URLs expire, so keep the cache short. Cache key v2:
+// entries now carry briefName (full synopsis for the resource name,
+// like MissAV/JavRate); v1 entries had no brief, so own / cached / CDN
+// answers showed a bare "91Porn".
+function cacheStreams(link, streams, briefName) {
+  try { Widget.storage.set("91porn:streams:v2:" + link, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
 }
 // Rex may pass the detail videoUrl (CDN playlist) as loadResource link
 // instead of the detail URL; cache under stream URLs too so only this
 // module (which cached them) answers for its own playlist.
-function cacheStreamUrls(streams) {
-  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("91porn:streams:" + u, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {} } });
+function cacheStreamUrls(streams, briefName) {
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("91porn:streams:v2:" + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {} } });
 }
-function cachedStreams(link) {
+function cachedEntry(link) {
   try {
-    const raw = Widget.storage.get("91porn:streams:" + link);
+    const raw = Widget.storage.get("91porn:streams:v2:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 1800000) return o.streams;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 1800000) return o;
   } catch (e) {}
   return null;
 }
+function cachedStreams(link) { const o = cachedEntry(link); return o ? o.streams : null; }
+
+// Full synopsis for resource name (description must stay the quality
+// group key). Shared by own/cached/CDN branches (MissAV/JavRate
+// alignment). Rex also parses quality tokens out of the resource NAME:
+// a "4K"/"1080P" word in the title/description would make every tier
+// classify as that quality, swallowing the other groups in the player
+// filter. Strip quality tokens so description is the only key.
+// Conservative: not a 番号 site (viewkey + signed/login limits), so no
+// cross-site answering and no version label; reuse only fields
+// detailExtra already parses (no tags are parsed on this site).
+function sanitizeBrief(s) {
+  return String(s || "")
+    .replace(/\b(8K|4K|UHD|2160P|1440P|1080P|720P|480P|360P|240P)\b/gi, "")
+    .replace(/：[、,，]\s*/g, "：")
+    .replace(/[、,，]\s*(?=[、,，\n]|$)/g, "")
+    .replace(/([、,，])\s*\1+/g, "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/^[^\n：]{1,10}：[ \t]*$/gm, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+function briefFromHtml(html, pre) {
+  try {
+    const $d = pre ? null : Widget.html.load(html);
+    const title = cleanText(pre ? pre.title :
+      ($d("h4.login_register_header").first().text() || $d("title").first().text() || ""));
+    const extra = pre ? pre.extra : detailExtra(html, $d, "");
+    const lines = [];
+    if (title) lines.push("标题：" + title);
+    const author = extra.peoples.filter(function (p) { return p.role === "上传者"; })[0];
+    if (author && author.title && author.title !== "作者") lines.push("作者：" + author.title);
+    if (extra.releaseDate) lines.push("发布日期：" + extra.releaseDate);
+    const dur = extra.durationText || (extra.duration ? secToDurText(extra.duration) : "");
+    if (dur) lines.push("时长：" + dur);
+    // 观看/收藏/留言/好评率 already formatted in extra.lines.
+    extra.lines.forEach(function (l) {
+      if (/^(观看|收藏|留言|好评率)：/.test(l)) lines.push(l);
+    });
+    const desc = cleanText((extra.desc || "").replace(/https?:\/\/\S+/g, ""));
+    if (desc) lines.push("简介：" + desc);
+    return sanitizeBrief("91Porn" + (lines.length ? "\n" + lines.join("\n") : ""));
+  } catch (e) { return "91Porn"; }
+}
 
 async function loadResource(params) {
-  const link = (params && params.link) || "";
-  var ownCached = cachedStreams(link); if (!/^https?:\/\/91porn\.com\//i.test(link) && !ownCached) return [];
-  let streams = ownCached || cachedStreams(link);
-  if (!streams) {
-    streams = extractStreams(await fetchHtml(link, BASE + "/v.php"));
-    if (streams.length) cacheStreams(link, streams); cacheStreamUrls(streams);
+  const link = String((params && params.link) || "");
+  const isDetail = /^https?:\/\/91porn\.com\//i.test(link);
+  const entry = cachedEntry(link);
+  // Own detail / own cached CDN only; no cross-site answering
+  // (not a 番号 site, conservative -- unlike Jable).
+  if (!isDetail && !entry) return [];
+  let streams = entry ? entry.streams : null;
+  let briefName = sanitizeBrief(entry ? (entry.briefName || "") : "");
+  if (isDetail && (!streams || !briefName)) {
+    try {
+      const html = await fetchHtml(link, BASE + "/v.php");
+      if (!streams) streams = extractStreams(html);
+      if (!briefName) briefName = briefFromHtml(html);
+      if (streams && streams.length) {
+        cacheStreams(link, streams, briefName);
+        cacheStreamUrls(streams, briefName);
+      }
+    } catch (e) { if (!streams) throw e; }
   }
+  if (!streams) streams = [];
   return streams.map(function (u) {
     const q = qualityNum(u);
-    return { name: "91Porn", url: u,
+    return { name: briefName || "91Porn", url: u,
       description: q ? q + "P" : "自动画质",
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
   });
@@ -366,8 +427,11 @@ async function loadDetail(link) {
     $("meta[property='og:image']").attr("content") || "";
   const streams = extractStreams(html);
   if (!streams.length) throw new Error("未找到播放源（可能需要登录或站点结构已变化）");
-  cacheStreams(link, streams); cacheStreamUrls(streams);
   const extra = detailExtra(html, $, viewkey);
+  // Cache with the full brief so loadResource own/cached/CDN answers
+  // carry the synopsis in the resource name, not a bare "91Porn".
+  const briefName = briefFromHtml(html, { extra: extra, title: title === viewkey ? "" : title });
+  cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName);
   const description = [extra.lines.join("\n"), extra.desc].filter(Boolean).join("\n\n");
   const detail = {
     id: viewkey, type: "url", link: link, title: title,

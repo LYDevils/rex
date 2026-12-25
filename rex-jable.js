@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.10",
+  version: "1.0.11",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Jable 公开页面列表、搜索与播放",
@@ -179,39 +179,205 @@ function qualityNum(u) {
   return m ? Number(m[1]) : 0;
 }
 
-function cacheStreams(link, streams) {
-  try { Widget.storage.set("jable:streams:" + link, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {}
+// Cache key v2: entries now carry briefName (full synopsis for the
+// resource name, like MissAV/JavRate); v1 entries had no brief, so own /
+// cached / CDN answers showed a bare "Jable".
+function cacheStreams(link, streams, briefName) {
+  try { Widget.storage.set("jable:streams:v2:" + link, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
 }
 // Rex may pass the detail videoUrl (CDN playlist) as loadResource link
 // instead of the detail URL; cache under stream URLs too so only this
 // module (which cached them) answers for its own playlist.
-function cacheStreamUrls(streams) {
-  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("jable:streams:" + u, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {} } });
+function cacheStreamUrls(streams, briefName) {
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("jable:streams:v2:" + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {} } });
 }
-function cachedStreams(link) {
+function cachedEntry(link) {
   try {
-    const raw = Widget.storage.get("jable:streams:" + link);
+    const raw = Widget.storage.get("jable:streams:v2:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o.streams;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
   } catch (e) {}
   return null;
 }
+function cachedStreams(link) { const o = cachedEntry(link); return o ? o.streams : null; }
+
+// Full synopsis for resource name (description must stay the quality
+// group key). Shared by own/cached/CDN/cross branches (MissAV/JavRate
+// alignment). Rex also parses quality tokens out of the resource NAME:
+// a "4K"/"1080P" tag or title word would make every tier classify as
+// that quality, swallowing the other groups in the player filter.
+// Strip quality tokens from the brief so description is the only key.
+function sanitizeBrief(s) {
+  return String(s || "")
+    .replace(/\b(8K|4K|UHD|2160P|1440P|1080P|720P|480P|360P|240P)\b/gi, "")
+    .replace(/：[、,，]\s*/g, "：")
+    .replace(/[、,，]\s*(?=[、,，\n]|$)/g, "")
+    .replace(/([、,，])\s*\1+/g, "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/^[^\n：]{1,10}：[ \t]*$/gm, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+// Version label from title/description/tags text only (same signals as
+// the detail front tags / same-番号 version items). Cross-site answers
+// pass the search hit's label explicitly so the annotation always
+// matches the version actually returned.
+function versionLabel(text) {
+  const t = String(text || "");
+  const unc = /無碼|无码|uncensored/i.test(t), sub = /中文字幕|中字|chinese[\s_-]*subtitle/i.test(t);
+  return unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版" : "普通版";
+}
+function briefFromHtml(html, slug, label, pre) {
+  try {
+    const $d = pre ? null : Widget.html.load(html);
+    const title = cleanText(pre ? pre.title :
+      ($d("meta[property='og:title']").attr("content") || $d("h1").first().text() || ""));
+    const desc = cleanText((pre ? pre.desc :
+      ($d("meta[property='og:description']").attr("content") || ""))
+      .replace(/https?:\/\/\S+/g, ""));
+    // 番号 must be a real code, never a raw slug/link (foreign detail URL
+    // passed as slug must not become the header).
+    const slugSeg = String(slug || "").split(/[?#]/)[0].replace(/\/+$/, "").split("/").pop().toLowerCase();
+    const codeM = slugSeg.match(/^([a-z]{2,10})-(\d{2,6})$/) ||
+      title.match(/\b([A-Za-z]{2,10})-(\d{2,6})(?!\d)/);
+    const code = codeM ? (codeM[1] + "-" + codeM[2]).toUpperCase() : "";
+    const extra = pre ? pre.extra : detailExtra(html, $d, slugSeg, "");
+    const tags = extra.genreItems.map(function (g) { return g.title; }).filter(Boolean);
+    // Own label from title/tags only: og:description may carry generic
+    // site text mentioning 无码/中文字幕 for every film.
+    const ver = label || (code ? versionLabel(title + " " + tags.join(" ")) : "");
+    const lines = [];
+    if (code) lines.push("番号：" + code + (ver ? "（" + ver + "）" : ""));
+    if (title) lines.push("标题：" + title);
+    const actresses = extra.peoples.filter(function (p) { return p.role === "女优"; });
+    const directors = extra.peoples.filter(function (p) { return p.role === "导演"; });
+    if (actresses.length) lines.push("女优：" + actresses.map(function (p) { return p.title; }).join("、"));
+    if (directors.length) lines.push("导演：" + directors.map(function (p) { return p.title; }).join("、"));
+    if (extra.releaseDate) lines.push("发布日期：" + extra.releaseDate);
+    if (extra.duration) lines.push("时长：" + secToDurText(extra.duration));
+    if (tags.length) lines.push("标签：" + tags.slice(0, 24).join("、"));
+    const views = extra.lines.filter(function (l) { return /^观看：/.test(l); })[0];
+    if (views) lines.push(views);
+    if (desc) lines.push("简介：" + desc);
+    return sanitizeBrief("Jable" + (code ? " · " + code + (ver ? " " + ver : "") : "") +
+      (lines.length ? "\n" + lines.join("\n") : ""));
+  } catch (e) { return "Jable"; }
+}
+// 番号 from Rex params: strip URLs and UUIDs first, otherwise a foreign
+// detail URL / UUID can false-match as a code (MissAV alignment).
+function codeFromParams(params, link) {
+  const hay = [params && params.seriesName, params && params.episodeName,
+    params && params.id, link].join(" ");
+  const clean = hay.replace(/https?:\/\/\S+/gi, " ")
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, " ");
+  const cm = clean.match(/\b([A-Za-z]{2,10})-(\d{2,6})(?!\d)/);
+  return { code: cm ? (cm[1] + "-" + cm[2]).toUpperCase() : "", hay: hay };
+}
 
 async function loadResource(params) {
-  const link = (params && params.link) || "";
-  var ownCached = cachedStreams(link); if (!/^https?:\/\/jable\.tv\//i.test(link) && !ownCached) return [];
-  let streams = ownCached || cachedStreams(link);
-  if (!streams) {
-    streams = extractStreams(await fetchHtml(link));
-    if (streams.length) cacheStreams(link, streams); cacheStreamUrls(streams);
+  const link = String((params && params.link) || "");
+  const isDetail = /^https?:\/\/jable\.tv\//i.test(link);
+  const entry = cachedEntry(link);
+  // Cross-site 番号 answering (Jable slug is the 番号 and site search is
+  // verified, same basis as the detail same-番号 version items): Rex
+  // aggregation excludes the origin module, so only another module's
+  // answer groups by quality. Each version (无码/中字/普通） kept, name
+  // labeled with source + 番号 + version. JAVDay/91Porn do not do this
+  // (unverified / not a 番号 site).
+  if (!isDetail && !entry) {
+    const cp = codeFromParams(params, link);
+    if (!cp.code) return [];
+    try {
+      const items = parseList(await fetchHtml(BASE + "/search/" +
+        encodeURIComponent(cp.code.toLowerCase()) + "/"));
+      const wantSub = /中文字幕|中文|中字/.test(cp.hay), wantUnc = /無碼|无码|uncensored/i.test(cp.hay);
+      const hits = items.filter(function (it) {
+        return ((it.title || "") + " " + (it.id || "") + " " + (it.link || ""))
+          .toUpperCase().indexOf(cp.code) >= 0;
+      }).map(function (it) {
+        const label = versionLabel((it.title || "") + " " + (it.id || ""));
+        let sc = 0;
+        if (wantUnc && /无码/.test(label)) sc += 6;
+        if (wantSub && /中字|中文字幕/.test(label)) sc += 4;
+        if (wantUnc && !/无码/.test(label)) sc -= 2;
+        if ((it.id || "").toUpperCase() === cp.code) sc += 1;
+        return { it: it, label: label, sc: sc };
+      }).sort(function (a, b) { return b.sc - a.sc; });
+      const seenV = {}, versions = [];
+      hits.forEach(function (h) {
+        if (!seenV[h.label] && versions.length < 3) { seenV[h.label] = 1; versions.push(h); }
+      });
+      const out = [];
+      for (const h of versions) {
+        try {
+          const dHtml = await fetchHtml(h.it.link);
+          const streams = extractStreams(dHtml);
+          if (!streams.length) continue;
+          const briefName = briefFromHtml(dHtml, h.it.id || h.it.link, h.label);
+          cacheStreams(h.it.link, streams, briefName);
+          cacheStreamUrls(streams, briefName);
+          const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
+            .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
+          (qualities.length ? qualities : streams).forEach(function (u) {
+            const q = qualityNum(u);
+            out.push({ name: briefName, url: u,
+              description: q ? q + "P" : "自动画质",
+              customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] } });
+          });
+        } catch (e) { /* one version failing must not lose the others */ }
+      }
+      return out;
+    } catch (e) { return []; }
   }
+  let streams = entry ? entry.streams : null;
+  let briefName = sanitizeBrief(entry ? (entry.briefName || "") : "");
+  if (isDetail && (!streams || !briefName)) {
+    try {
+      const dHtml = await fetchHtml(link);
+      if (!streams) streams = extractStreams(dHtml);
+      if (!briefName) briefName = briefFromHtml(dHtml,
+        (link.match(/\/videos\/([^\/]+)/) || [])[1] || "");
+      if (streams && streams.length) {
+        cacheStreams(link, streams, briefName);
+        cacheStreamUrls(streams, briefName);
+      }
+    } catch (e) { if (!streams) throw e; }
+  }
+  if (!briefName) {
+    // CDN/cached answer with no stored brief: recover the synopsis by
+    // 番号 search so the entry is not bare either (MissAV alignment).
+    const cp2 = codeFromParams(params, "");
+    if (cp2.code) {
+      try {
+        const wantUnc2 = /無碼|无码|uncensored/i.test(cp2.hay);
+        const wantSub2 = /中文字幕|中文|中字/.test(cp2.hay);
+        const items2 = parseList(await fetchHtml(BASE + "/search/" +
+          encodeURIComponent(cp2.code.toLowerCase()) + "/"));
+        const hit2 = items2.filter(function (it) {
+          return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(cp2.code) >= 0;
+        }).sort(function (a, b) {
+          const sc = function (it) {
+            const label = versionLabel((it.title || "") + " " + (it.id || ""));
+            return (wantUnc2 && /无码/.test(label) ? 6 : 0) +
+              (wantSub2 && /中字|中文字幕/.test(label) ? 4 : 0) +
+              (wantUnc2 && !/无码/.test(label) ? -2 : 0);
+          };
+          return sc(b) - sc(a);
+        })[0];
+        if (hit2) briefName = briefFromHtml(await fetchHtml(hit2.link),
+          hit2.id || hit2.link, versionLabel((hit2.title || "") + " " + (hit2.id || "")));
+      } catch (e) {}
+    }
+  }
+  if (!streams) streams = [];
   const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
     .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
   const list = qualities.length ? qualities : streams;
   return list.map(function (u) {
     const q = qualityNum(u);
-    return { name: "Jable", url: u,
+    return { name: briefName || "Jable", url: u,
       description: q ? q + "P" : "自动画质",
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
   });
@@ -417,8 +583,12 @@ async function loadDetail(link) {
   const desc = $("meta[property='og:description']").attr("content") || "";
   const streams = extractStreams(html);
   if (!streams.length) throw new Error("未找到播放源（可能被 Cloudflare 拦截或站点结构已变化）");
-  cacheStreams(link, streams); cacheStreamUrls(streams);
   const extra = detailExtra(html, $, slug, cover);
+  // Cache with the full brief so loadResource own/cached/CDN answers
+  // carry the synopsis in the resource name, not a bare "Jable".
+  const briefName = briefFromHtml(html, slug, "",
+    { extra: extra, title: title === slug ? "" : title, desc: desc });
+  cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName);
   const description = [extra.lines.join("\n"), desc].filter(Boolean).join("\n\n");
   // Front tags 无码/有码/中文字幕 from title/description/tags text. Ids:
   // 无码解放/中文字幕 category paths; 有码 has no category page, so site

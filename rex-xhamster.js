@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xhamster",
   title: "xHamster",
-  version: "1.0.6",
+  version: "1.0.7",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "xHamster 公开页面列表、搜索与播放",
@@ -294,39 +294,118 @@ function qualityNum(u) {
 }
 
 // Cache parsed quality streams so loadResource need not refetch the detail page.
-function cacheStreams(link, streams) {
-  try { Widget.storage.set(CACHE_NS + link, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {}
+function cacheStreams(link, streams, briefName) {
+  try { Widget.storage.set(CACHE_NS + link, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
 }
 // Rex may pass the detail videoUrl (CDN playlist) as loadResource link
 // instead of the detail URL; cache under stream URLs too so only this
-// module (which cached them) answers for its own playlist.
-function cacheStreamUrls(streams) {
-  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set(CACHE_NS + u, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {} } });
+// module (which cached them) answers for its own playlist. The brief
+// synopsis rides along so cached/CDN answers carry it too.
+function cacheStreamUrls(streams, briefName) {
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set(CACHE_NS + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {} } });
 }
-function cachedStreams(link) {
+function cachedEntry(link) {
   try {
     const raw = Widget.storage.get(CACHE_NS + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o.streams;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
   } catch (e) {}
   return null;
+}
+// Full synopsis for resource name (description must stay the quality
+// group key). Own/cached/CDN branches all carry it; previously they
+// showed a bare site name. Rex also parses quality tokens out of the
+// resource NAME: a "4K" tag/title inside the synopsis would make every
+// tier classify as 4K, swallowing the lower groups in the player
+// filter (same fix as MissAV/JavRate). Strip quality tokens from the
+// brief so description stays the only group key.
+function sanitizeBrief(s) {
+  return String(s || "")
+    .replace(/\b(8K|4K|UHD|2160P|1440P|1080P|720P|480P|360P|240P)\b/gi, "")
+    .replace(/：[、,，]\s*/g, "：")
+    .replace(/[、,，]\s*(?=[、,，\n]|$)/g, "")
+    .replace(/([、,，])\s*\1+/g, "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/：\s*\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n");
+}
+function briefFromParts(title, extra, desc) {
+  extra = extra || {};
+  const lines = [];
+  title = cleanText(title);
+  if (title) lines.push("标题：" + title);
+  const seenP = {};
+  const byRole = function (roles) {
+    return (extra.peoples || []).filter(function (p) {
+      if (!p || !p.title || roles.indexOf(p.role) < 0 || seenP[p.title]) return false;
+      seenP[p.title] = 1; return true;
+    }).map(function (p) { return p.title; });
+  };
+  const actors = byRole(["演员"]);
+  if (actors.length) lines.push("演员：" + actors.join("、"));
+  const authors = byRole(["上传者", "频道", "作者"]);
+  if (authors.length) lines.push("作者：" + authors.join("、"));
+  const directors = byRole(["导演"]);
+  if (directors.length) lines.push("导演：" + directors.join("、"));
+  if (extra.releaseDate) lines.push("发布日期：" + extra.releaseDate);
+  const dur = fmtDuration(extra.duration);
+  if (dur) lines.push("时长：" + dur);
+  if (extra.views) lines.push("观看：" + extra.views);
+  if (extra.rating) lines.push("评分：" + extra.rating);
+  const seenG = {}, tags = [];
+  (extra.genreItems || []).forEach(function (g) {
+    const t = g && cleanText(g.title);
+    if (t && !seenG[t]) { seenG[t] = 1; tags.push(t); }
+  });
+  if (tags.length) lines.push("标签：" + tags.join("、"));
+  desc = cleanText(String(desc || "").replace(/https?:\/\/\S+/g, ""));
+  if (desc && desc !== title) lines.push("简介：" + desc);
+  return sanitizeBrief(SITE_NAME + (lines.length ? "\n" + lines.join("\n") : ""));
+}
+function briefFromHtml(html, link) {
+  try {
+    const $d = Widget.html.load(html);
+    const title = ($d("meta[property='og:title']").attr("content") || $d("h1").first().text() || "").trim();
+    const desc = $d("meta[property='og:description']").attr("content") || "";
+    const extra = detailExtra(html, link, detailId(link), "");
+    extra.genreItems = prefixGenreItems(title + " | " + desc + " | " + (extra.description || ""), extra.genreItems);
+    return briefFromParts(title, extra, extra.description || desc);
+  } catch (e) { return SITE_NAME; }
+}
+// Old-cache CDN answer with no stored brief: fall back to the title Rex
+// passes in params so the entry is not bare either.
+function briefFromParams(params) {
+  const t = cleanText(params && (params.seriesName || params.episodeName));
+  if (!t || /^正片/.test(t)) return "";
+  return sanitizeBrief(SITE_NAME + "\n标题：" + t);
 }
 
 // Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
 async function loadResource(params) {
   const link = (params && params.link) || "";
-  var ownCached = cachedStreams(link); if (!OWN_SITE_RE.test(link) && !ownCached) return [];
-  let streams = ownCached || cachedStreams(link);
-  if (!streams) {
-    streams = await resolveStreams(link);
-    if (streams.length) cacheStreams(link, streams); cacheStreamUrls(streams);
+  const entry = cachedEntry(link);
+  if (!OWN_SITE_RE.test(link) && !entry) return [];
+  let streams = entry ? entry.streams : null;
+  let briefName = sanitizeBrief(entry && entry.briefName);
+  // Own detail: fetch once when streams or brief are missing (old cache
+  // entries carry no briefName) so own and cached answers both show the
+  // full synopsis in name; description stays the quality group key.
+  if (OWN_SITE_RE.test(link) && (!streams || !briefName)) {
+    try {
+      const html = await fetchHtml(link);
+      if (!streams) streams = await resolveStreams(link, html);
+      if (!briefName) briefName = briefFromHtml(html, link);
+      if (streams.length) { cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName); }
+    } catch (e) { if (!streams) throw e; }
   }
+  if (!briefName) briefName = briefFromParams(params);
+  streams = streams || [];
   const qualities = streams.filter(function (s) { return s.q > 0; })
     .sort(function (x, y) { return y.q - x.q; });
   const list = qualities.length ? qualities : streams;
   return list.map(function (s) {
-    return { name: SITE_NAME, url: s.url,
+    return { name: briefName || SITE_NAME, url: s.url,
       description: s.q ? s.q + "P" : "自动画质",
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
   });
@@ -463,12 +542,13 @@ async function loadDetail(link) {
   const desc = $("meta[property='og:description']").attr("content") || "";
   const streams = await resolveStreams(link, html);
   if (!streams.length) throw new Error("未找到播放源（视频可能已下线，或站点结构已变化）");
-  cacheStreams(link, streams); cacheStreamUrls(streams);
   const master = streams.filter(function (s) { return !s.q; })[0];
   const best = streams.slice().sort(function (x, y) { return y.q - x.q; })[0];
   const videoUrl = (master || best).url;
   const extra = detailExtra(html, link, id, cover);
   extra.genreItems = prefixGenreItems(title + " | " + desc + " | " + (extra.description || ""), extra.genreItems);
+  const briefName = briefFromParts(title, extra, extra.description || desc);
+  cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName);
   const author = extra.peoples.length ? extra.peoples[0].title : "";
   // One season per quality tier (season = tier index, episode 1); loadResource kept.
   return {

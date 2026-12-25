@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.redtube",
   title: "RedTube",
-  version: "1.0.6",
+  version: "1.0.7",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "RedTube 公开页面列表、搜索与播放",
@@ -293,41 +293,114 @@ function pickDefault(streams) {
   return streams[0];
 }
 
-function cacheStreams(link, streams) {
-  try { Widget.storage.set(CACHE_NS + link, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {}
+function cacheStreams(link, streams, briefName) {
+  try { Widget.storage.set(CACHE_NS + link, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
 }
 // Rex may pass the detail videoUrl (CDN playlist) as loadResource link
 // instead of the detail URL; cache under stream URLs too so only this
 // module (which cached them) answers for its own playlist.
-function cacheStreamUrls(streams) {
-  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set(CACHE_NS + u, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {} } });
+function cacheStreamUrls(streams, briefName) {
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set(CACHE_NS + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {} } });
 }
-function cachedStreams(link) {
+function cachedEntry(link) {
   try {
     const raw = Widget.storage.get(CACHE_NS + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o.streams;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
   } catch (e) {}
   return null;
 }
+function cachedStreams(link) { const o = cachedEntry(link); return o ? o.streams : null; }
 
-async function streamsFor(link) {
-  let streams = ownCached || cachedStreams(link);
-  if (!streams) {
-    streams = await resolveStreams(await fetchHtml(link), link);
-    if (streams.length) cacheStreams(link, streams); cacheStreamUrls(streams);
-  }
-  return streams;
+// Full synopsis for the resource name (description stays the quality
+// group key), aligned with MissAV/JavRate: own/cached answers carry it
+// too, not just a bare site name. No 番号 system here, so no cross-site
+// answering -- foreign links still return [].
+// Rex also parses quality tokens out of the resource NAME: a "4K"/"1080P"
+// in the title/tags would make every tier classify as that quality,
+// swallowing the other groups in the player filter. Strip quality tokens
+// from the brief so description stays the only group key.
+function sanitizeBrief(s) {
+  return String(s || "")
+    .replace(/\b(8K|4K|2K|UHD|QHD|FHD|HD|(?:2160|1440|1080|720|576|480|360|240|144)P\d{0,2})\b/gi, "")
+    .replace(/[\[(【]\s*[\])】]/g, "")
+    .replace(/：[ \t]+/g, "：")
+    .replace(/：[、,，]\s*/g, "：")
+    .replace(/[、,，]\s*(?=[、,，\n]|$)/g, "")
+    .replace(/([、,，])\s*\1+/g, "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/：\s*\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]+\n/g, "\n").trim();
+}
+function briefFromDetail(title, desc, extra, genreItems) {
+  extra = extra || {};
+  const lines = [];
+  title = cleanText(title);
+  desc = cleanText(String(desc || "").replace(/https?:\/\/\S+/g, ""));
+  if (title) lines.push("标题：" + title);
+  const peoples = extra.peoples || [];
+  const authors = peoples.filter(function (x) { return x.role !== "演员"; })
+    .map(function (x) { return x.title; }).filter(Boolean);
+  const actors = peoples.filter(function (x) { return x.role === "演员"; })
+    .map(function (x) { return x.title; }).filter(Boolean);
+  if (authors.length) lines.push("作者：" + authors.join("、"));
+  if (actors.length) lines.push("演员：" + actors.join("、"));
+  if (extra.releaseDate) lines.push("发布日期：" + extra.releaseDate);
+  const dur = secToDurText(extra.duration);
+  if (dur) lines.push("时长：" + dur);
+  const meta = extra.lines || [];
+  meta.forEach(function (l) { if (/^(观看|点赞|好评率)：/.test(l)) lines.push(l); });
+  if (extra.views && !meta.some(function (l) { return l.indexOf("观看：") === 0; }))
+    lines.push("观看：" + extra.views);
+  if (extra.rating && !meta.some(function (l) { return l.indexOf("好评率：") === 0; }))
+    lines.push("评分：" + extra.rating);
+  const tags = (genreItems || extra.genreItems || [])
+    .map(function (g) { return g.title; }).filter(Boolean);
+  if (tags.length) lines.push("标签：" + tags.join("、"));
+  if (desc && desc !== title) lines.push("简介：" + desc);
+  return sanitizeBrief(SITE_TITLE + (lines.length ? "\n" + lines.join("\n") : ""));
+}
+function briefFromHtml(html, link) {
+  try {
+    const $d = Widget.html.load(html);
+    const title = $d("meta[property='og:title']").attr("content") || $d("h1").first().text() || "";
+    const desc = $d("meta[property='og:description']").attr("content") || "";
+    const extra = detailExtra(html, $d, detailId(link));
+    return briefFromDetail(title, desc, extra, frontGenreItems([title, desc].concat(extra.genreItems.map(function (g) { return g.title; })).join(" "), extra.genreItems));
+  } catch (e) { return SITE_TITLE; }
 }
 
-// Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
+// Playback resources: one entry per quality, Rex groups/filters by
+// description (720P/480P/360P); name carries the full brief above.
 async function loadResource(params) {
-  const link = (params && params.link) || "";
-  var ownCached = cachedStreams(link); if (!HOST_RE.test(link) && !ownCached) return [];
-  const streams = ownCached || await streamsFor(link);
+  const link = String((params && params.link) || "");
+  const entry = cachedEntry(link);
+  const isOwn = HOST_RE.test(link);
+  if (!isOwn && !entry) return [];
+  let streams = entry ? entry.streams : null;
+  let briefName = sanitizeBrief(entry ? entry.briefName : "");
+  if (isOwn && (!streams || !briefName)) {
+    // Own detail link: fetch once for streams and/or brief (cache entries
+    // from before this change have no briefName, so a hit may lack it).
+    try {
+      const html = await fetchHtml(link);
+      if (!streams) streams = await resolveStreams(html, link);
+      if (!briefName) briefName = briefFromHtml(html, link);
+      if (streams && streams.length) { cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName); }
+    } catch (e) {}
+  }
+  if (!streams) streams = [];
+  if (!briefName) {
+    // Cached CDN answer with no stored brief and no detail link to
+    // refetch (no 番号 to search by): fall back to Rex's title hint.
+    const hint = cleanText((params && (params.seriesName || params.episodeName)) || "");
+    if (hint && !/^https?:\/\//i.test(hint) && sanitizeBrief(hint))
+      briefName = sanitizeBrief(SITE_TITLE + "\n标题：" + hint);
+  }
   return streams.map(function (s) {
-    return { name: SITE_TITLE, url: s.url,
+    return { name: briefName || SITE_TITLE, url: s.url,
       description: s.q ? s.q + "P" : "自动画质",
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
   });
@@ -468,7 +541,6 @@ async function loadDetail(link) {
   const desc = ($("meta[property='og:description']").attr("content") || "").trim();
   const streams = await resolveStreams(html, link);
   if (!streams.length) throw new Error("未找到播放源（可能需要登录、地区限制或站点结构已变化）");
-  cacheStreams(link, streams); cacheStreamUrls(streams);
   const main = pickDefault(streams);
   const extra = detailExtra(html, $, id);
   const description = [extra.lines.join("\n"), desc].filter(Boolean).join("\n\n");
@@ -505,5 +577,7 @@ async function loadDetail(link) {
   if (extra.releaseDate) detail.releaseDate = extra.releaseDate;
   if (extra.rating) detail.rating = extra.rating;
   if (extra.duration) { detail.duration = extra.duration; detail.durationText = secToDurText(extra.duration); }
+  const briefName = briefFromDetail(title, desc, extra, genreItems);
+  cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName);
   return detail;
 }
