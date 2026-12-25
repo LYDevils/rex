@@ -1,5 +1,5 @@
 {
-  "description": "Rex 模块合集｜MissAV + JavRate + 91Porn + Pornhub + RedTube + Tube8 + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + TubeSafari + 肉视频",
+  "description": "Rex 模块合集｜MissAV + JavRate + 91Porn + Pornhub + RedTube + Tube8 + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + TubeSafari",
   "icon": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "logo": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "name": "mia-collection",
@@ -134,16 +134,6 @@
       "title": "TubeSafari",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-tubesafari.js",
       "version": "1.0.1"
-    },
-    {
-      "author": "Mia",
-      "description": "肉视频 列表、搜索与播放（播放需 Loon「肉视频 PNG-HLS 解包」插件）",
-      "icon": "",
-      "id": "com.mia.rouvideo",
-      "requiredVersion": "0.0.7",
-      "title": "肉视频",
-      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-rouvideo.js",
-      "version": "1.0.2"
     }
   ]
 }
