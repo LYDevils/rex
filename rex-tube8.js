@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.tube8",
   title: "Tube8",
-  version: "1.0.5",
+  version: "1.0.6",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Tube8 公开页面列表、搜索与播放",
@@ -481,7 +481,7 @@ async function loadDetail(link) {
   const genreItems = frontGenreItems(
     [title, desc].concat(extra.genreItems.map(function (g) { return g.title; })).join(" "),
     extra.genreItems);
-  // Single episode only; quality variants are playback resources via loadResource.
+  // One season per quality tier (season = tier index, episode 1); loadResource kept.
   return {
     id: id, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover,
@@ -502,11 +502,18 @@ async function loadDetail(link) {
     durationText: fmtDuration(extra.duration),
     videoUrl: main.url,
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
-    episodeItems: [{
-      id: id + "-1", type: "url", link: link, title: "正片",
-      season: 1, episode: 1, videoUrl: main.url,
-      posterPath: cover, coverUrl: cover,
-      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
-    }]
+    episodeItems: (function () {
+      var seen = {}, tiers = streams.filter(function (s) { if (!s.q || seen[s.q]) return false; seen[s.q] = 1; return true; })
+        .sort(function (x, y) { return y.q - x.q; });
+      return (tiers.length ? tiers : [main]).map(function (s, i) {
+        return {
+          id: id + "-1" + (s.q ? "-" + s.q : ""), type: "url", link: link,
+          title: s.q ? "正片 " + s.q + "P" : "正片",
+          season: i + 1, episode: 1, videoUrl: s.url,
+          posterPath: cover, coverUrl: cover,
+          customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
+        };
+      });
+    })()
   };
 }

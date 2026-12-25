@@ -3,7 +3,7 @@
 var WidgetMetadata = {
   id: "com.mia.91porn",
   title: "91Porn",
-  version: "1.0.5",
+  version: "1.0.6",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "91Porn 公开页面列表、搜索与播放（新片游客限看）",
@@ -375,12 +375,20 @@ async function loadDetail(link) {
     description: description, mediaType: "movie",
     videoUrl: streams[0],
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
-    episodeItems: [{
-      id: viewkey + "-1", type: "url", link: link, title: "正片",
-      season: 1, episode: 1, videoUrl: streams[0],
-      posterPath: cover, coverUrl: cover,
-      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
-    }]
+    episodeItems: (function () {
+      var seen = {}, tiers = streams.filter(function (u) { var q = qualityNum(u); if (!q || seen[q]) return false; seen[q] = 1; return true; })
+        .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
+      return (tiers.length ? tiers : [streams[0]]).map(function (u, i) {
+        var q = qualityNum(u);
+        return {
+          id: viewkey + "-1" + (q ? "-" + q : ""), type: "url", link: link,
+          title: q ? "正片 " + q + "P" : "正片",
+          season: i + 1, episode: 1, videoUrl: u,
+          posterPath: cover, coverUrl: cover,
+          customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
+        };
+      });
+    })()
   };
   const genreItems = frontGenreItems(title + " " + (extra.desc || ""), extra.genreItems);
   if (genreItems.length) {
