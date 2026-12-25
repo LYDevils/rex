@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.25",
+  version: "1.4.27",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -167,7 +167,7 @@ async function loadFilterList(params, path) {
       // signal end-of-list instead of repeating the last page's items.
       const pm = html.match(/第(\d+)[頁页]/);
       if (page > 1 && pm && Number(pm[1]) < page) return [];
-      const items = dedupeList(parseList(html, b));
+      const items = labelVersions(parseList(html, b));
       if (items.length) return items;
       if (page > 1) return [];
     } catch (e) { lastErr = e; }
@@ -225,31 +225,31 @@ function parseList(html, b) {
 }
 
 
-// List dedupe by 番号 (same as MissAV): censored/uncensored versions of one
-// film collapse to a single entry, uncensored kept, title marked 无码.
-// List entry points only; parseList stays raw for version merging.
-function dedupeList(items) {
-  const out = [], pos = {};
-  const score = function (it) {
-    const t = String(it.genreTitle || "") + " " + String(it.title || "");
-    let sc = 0;
-    if (/无码|無碼/.test(t)) sc += 4;
-    if (/中文字幕|中字/.test(t)) sc += 2;
-    return sc;
-  };
-  (items || []).forEach(function (it) {
+// Keep every version in lists (Mia chooses): same-番号 censored /
+// uncensored / subtitle entries all stay, title labeled by version
+// (card badge 無碼·中字 / 有碼 read in parseList).
+function labelVersions(items) {
+  const list = items || [];
+  const codeOf = function (it) {
     const cm = String(it.title || "").match(/\b([A-Za-z]{2,10})-(\d{2,6})\b/);
-    if (!cm) { out.push(it); return; }
-    const key = (cm[1] + "-" + cm[2]).toUpperCase();
-    if (pos[key] == null) { pos[key] = out.length; out.push(it); return; }
-    if (score(it) > score(out[pos[key]])) out[pos[key]] = it;
+    return cm ? (cm[1] + "-" + cm[2]).toUpperCase() : "";
+  };
+  const counts = {};
+  list.forEach(function (it) { const k = codeOf(it); if (k) counts[k] = (counts[k] || 0) + 1; });
+  list.forEach(function (it) {
+    const t = String(it.genreTitle || "") + " " + String(it.title || "");
+    const unc = /无码|無碼/.test(t), sub = /中文字幕|中字/.test(t);
+    let label = "";
+    if (unc && sub) label = "无码中字版";
+    else if (unc) label = "无码版";
+    else if (sub) label = "中文字幕版";
+    else if (codeOf(it) && counts[codeOf(it)] > 1) label = "有码版";
+    if (!label || (it.title || "").indexOf(label) >= 0) return;
+    it.title = /^[A-Za-z]{2,10}-\d{2,6}\b/.test(it.title || "")
+      ? it.title.replace(/^([A-Za-z]{2,10}-\d{2,6})\b/, "$1 " + label)
+      : (it.title || "") + " " + label;
   });
-  out.forEach(function (it) {
-    if (score(it) >= 4 && !/无码|無碼/.test(it.title || "")) {
-      it.title = it.title.replace(/^([A-Za-z]{2,10}-\d{2,6})\b/, "$1 无码");
-    }
-  });
-  return out;
+  return list;
 }
 
 async function loadCatalog(params) {
@@ -264,7 +264,7 @@ async function loadCatalog(params) {
   let lastErr = null;
   for (const url of candidates) {
     try {
-      const items = dedupeList(parseList(await fetchHtml(url, b + "/"), b));
+      const items = labelVersions(parseList(await fetchHtml(url, b + "/"), b));
       if (items.length) return items;
     } catch (e) { lastErr = e; }
   }
@@ -354,7 +354,7 @@ async function search(params) {
     const tm = html.match(/找到\s*-\s*(\d+)\s*部/);
     if (tm && page > Math.ceil(Number(tm[1]) / 20)) return [];
   }
-  return dedupeList(parseList(html, b));
+  return labelVersions(parseList(html, b));
 }
 
 function unpackPacked(html) {
@@ -845,7 +845,7 @@ async function loadDetail(link) {
     if (catNames[name]) name = catNames[name];
     const $t = Widget.html.load(listHtml);
     const t = decodeEntities(($t("h1").first().text() || "").trim());
-    const children = dedupeList(parseList(listHtml, b0));
+    const children = labelVersions(parseList(listHtml, b0));
     if (!children.length) throw new Error("该页面没有解析到影片：" + idxPath);
     // Rex video detail renders episodeItems/relatedItems; childItems alone
     // is only documented for music albumList, so provide all three. Keep the
@@ -872,7 +872,7 @@ async function loadDetail(link) {
       const name = safeDecode(link);
       try { return await loadDetail("/keywords/movie/" + name); }
       catch (e) {
-        const items = dedupeList(parseList(
+        const items = labelVersions(parseList(
           await fetchHtml(b0 + "/search/" + encodeURIComponent(name), b0 + "/"), b0));
         if (!items.length) throw new Error("未找到「" + name + "」的影片列表");
         return { id: "idx:/search/" + name, type: "url",
@@ -998,13 +998,13 @@ async function loadDetail(link) {
   let relatedItems = [];
   if (actorHrefs.length) {
     try {
-      relatedItems = dedupeList(parseList(await fetchHtml(actorHrefs[0], link), b)
+      relatedItems = labelVersions(parseList(await fetchHtml(actorHrefs[0], link), b)
         .filter(function (it) { return it.id !== selfId; })).slice(0, 12);
     } catch (e) { relatedItems = []; }
   }
   if (!relatedItems.length) {
     try {
-      relatedItems = dedupeList(parseList(html, b)
+      relatedItems = labelVersions(parseList(html, b)
         .filter(function (it) { return it.id !== selfId; })).slice(0, 12);
     } catch (e) { relatedItems = []; }
   }
@@ -1050,19 +1050,21 @@ async function loadDetail(link) {
           customHeaders: { Referer: info.referer || link, "User-Agent": UA } };
       })
     : undefined;
+  const cleanDesc0 = desc.replace(/^【在[綫线]觀看】/, "").replace(/https?:\/\/\S+/g, "").trim();
+  const description0 = head.join("\n") + (cleanDesc0 ? "\n\n" + cleanDesc0 : "");
   const episodeItems = (tierVariants.length ? tierVariants : [{ url: defaultUrl, height: 0 }])
     .map(function (v, i) {
       return {
         id: (selfId || link) + "-1" + (v.height ? "-" + v.height : ""),
         type: "url", link: link,
         title: v.height ? "正片 " + v.height + "P" : "正片",
-        season: i + 1, episode: 1, videoUrl: v.url, playerType: "app",
+        season: i + 1, episode: 1, videoUrl: v.url, playerType: "app", description: description0,
         posterPath: cover, coverUrl: cover,
         customHeaders: streamHeaders(info.referer),
         externalSubtitles: subList
       };
     });
-  const cleanDesc = desc.replace(/^【在[綫线]觀看】/, "").trim();
+  const cleanDesc = desc.replace(/^【在[綫线]觀看】/, "").replace(/https?:\/\/\S+/g, "").trim();
   const description = head.join("\n") + (cleanDesc ? "\n\n" + cleanDesc : "");
   return {
     id: selfId || link, type: "url", link: link, title: title,

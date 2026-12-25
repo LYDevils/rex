@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.20",
+  version: "1.4.22",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -104,38 +104,31 @@ function parseList(html) {
 }
 
 
-// List dedupe by 番号: same film often appears twice (censored +
-// uncensored-leak, sometimes chinese-subtitle). Keep one entry per code,
-// preferring the uncensored version, title marked 无码. Applied only at
-// list entry points -- parseList itself stays raw because detail version
-// merging / cross-site resources need every version.
-function dedupeList(items) {
-  const out = [], pos = {};
-  const score = function (it) {
-    const slug = String(it.id || "").toLowerCase();
-    let sc = 0;
-    if (/-uncensored(-leak)?($|-)/.test(slug) || it.genreTitle === "无码") sc += 4;
-    if (/-chinese-subtitle($|-)/.test(slug)) sc += 2;
-    if (/-english-subtitle($|-)/.test(slug)) sc += 1;
-    return sc;
+// Keep every version in lists (Mia chooses): same-番号 censored /
+// uncensored / chinese-subtitle entries all stay, title labeled by version.
+function labelVersions(items) {
+  const list = items || [];
+  const baseOf = function (it) {
+    const slug = String(it.id || "").toLowerCase()
+      .replace(/-(uncensored-leak|uncensored|chinese-subtitle|english-subtitle)$/, "");
+    const cm = slug.match(/^([a-z]{2,10})-?(\d{2,6})$/);
+    return cm ? cm[1] + "-" + cm[2] : slug;
   };
-  (items || []).forEach(function (it) {
+  const counts = {};
+  list.forEach(function (it) { const k = baseOf(it); if (k) counts[k] = (counts[k] || 0) + 1; });
+  list.forEach(function (it) {
     const slug = String(it.id || "").toLowerCase();
-    const base = slug.replace(/-(uncensored-leak|uncensored|chinese-subtitle|english-subtitle)$/, "");
-    const cm = base.match(/^([a-z]{2,10})-?(\d{2,6})$/);
-    const key = cm ? cm[1] + "-" + cm[2] : base;
-    if (!key) { out.push(it); return; }
-    if (pos[key] == null) { pos[key] = out.length; out.push(it); return; }
-    if (score(it) > score(out[pos[key]])) out[pos[key]] = it;
+    let label = "";
+    if (/-uncensored(-leak)?($|-)/.test(slug) || it.genreTitle === "无码") label = "无码版";
+    else if (/-chinese-subtitle($|-)/.test(slug)) label = "中文字幕版";
+    else if (/-english-subtitle($|-)/.test(slug)) label = "英文字幕版";
+    else if (counts[baseOf(it)] > 1) label = "有码版";
+    if (!label || (it.title || "").indexOf(label) >= 0) return;
+    it.title = /^[A-Za-z]{2,10}-?\d{2,6}\b/.test(it.title || "")
+      ? it.title.replace(/^([A-Za-z]{2,10}-?\d{2,6})\b/, "$1 " + label)
+      : (it.title || "") + " " + label;
   });
-  out.forEach(function (it) {
-    if (score(it) >= 4 && !/无码|無碼/.test(it.title || "")) {
-      it.title = /^[A-Za-z]{2,10}-?\d{2,6}\b/.test(it.title || "")
-        ? it.title.replace(/^([A-Za-z]{2,10}-?\d{2,6})\b/, "$1 无码")
-        : (it.title || "") + " 无码";
-    }
-  });
-  return out;
+  return list;
 }
 
 
@@ -195,7 +188,7 @@ async function loadFilterList(params) {
   const page = Number(params.page) || 1;
   const url = "https://missav.mrst.one" + encodeURI(safeDecode(path)) +
     (page > 1 ? "?page=" + page : "");
-  const items = dedupeList(parseList(await fetchHtml(url)));
+  const items = labelVersions(parseList(await fetchHtml(url)));
   if (!items.length) throw new Error("该分类/人物页面没有解析到影片：" + safeDecode(path));
   return items;
 }
@@ -205,7 +198,7 @@ async function loadCatalog(params) {
   const category = params.category || "new";
   const page = Number(params.page) || 1;
   const url = BASE + "/" + category + (page > 1 ? "?page=" + page : "");
-  return dedupeList(parseList(await fetchHtml(url)));
+  return labelVersions(parseList(await fetchHtml(url)));
 }
 
 async function load_new(params) { return loadCatalog(Object.assign({}, params, { category: "new" })); }
@@ -279,7 +272,7 @@ async function search(params) {
   if (!kw) return [];
   const page = Number(params.page) || 1;
   const url = BASE + "/search/" + encodeURIComponent(kw) + (page > 1 ? "?page=" + page : "");
-  return dedupeList(parseList(await fetchHtml(url)));
+  return labelVersions(parseList(await fetchHtml(url)));
 }
 
 // Dean Edwards packer unpack (player source is packed in detail page)
@@ -579,7 +572,7 @@ async function loadDetail(link) {
       name = { "uncensored-leak": "无码", "chinese-subtitle": "中文字幕" }[cat[1]] ||
         safeDecode(cat[1].replace(/^search\//, ""));
     }
-    const children = dedupeList(parseList(listHtml));
+    const children = labelVersions(parseList(listHtml));
     // Rex video detail renders relatedItems; childItems alone is only
     // documented for music albumList, so provide both.
     return { id: listId, type: "url", link: link, title: name,
@@ -687,7 +680,7 @@ async function loadDetail(link) {
         if (!avatar) avatar = $a("meta[property='og:image']").attr("content") || "";
         if (avatar) peoples[0].avatar = avatar;
       }
-      relatedItems = dedupeList(parseList(pageHtml).filter(function (it) { return it.id !== slug; })).slice(0, 12);
+      relatedItems = labelVersions(parseList(pageHtml).filter(function (it) { return it.id !== slug; })).slice(0, 12);
       if (relatedItems.length) break;
     } catch (e) { /* degrade: no related */ }
   }
@@ -745,7 +738,8 @@ async function loadDetail(link) {
   if (releaseDate) head.push("发片日期：" + releaseDate);
   if (durationSec) head.push("时长：" + fmtDuration(durationSec));
   if (origTitle && title.indexOf(origTitle) < 0) head.push("原标题：" + origTitle);
-  const description = head.join("\n") + (desc ? "\n\n" + desc : "");
+  const cleanDesc = desc.replace(/https?:\/\/\S+/g, "").trim();
+  const description = head.join("\n") + (cleanDesc ? "\n\n" + cleanDesc : "");
   // Trial (2026-12-25): episodeItems one season per quality tier (same
   // season/episode was deduped by Rex to a single item). Cross-site
   // loadResource kept for now.
@@ -763,7 +757,7 @@ async function loadDetail(link) {
     return {
       id: slug + "-1" + (q ? "-" + q : ""), type: "url", link: link,
       title: q ? "正片 " + q + "P" : "正片",
-      season: i + 1, episode: 1, videoUrl: u,
+      season: i + 1, episode: 1, videoUrl: u, description: description,
       posterPath: cover, coverUrl: cover,
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
     };
