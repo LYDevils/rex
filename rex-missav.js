@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.12",
+  version: "1.4.13",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -630,8 +630,26 @@ async function loadDetail(link) {
       if (relatedItems.length) break;
     } catch (e) { /* degrade: no related */ }
   }
+  // Subtitles on MissAV are burned into a separate version, not a track:
+  // verified 2026-12-25 (apgh-062-chinese-subtitle) master playlist has
+  // no EXT-X-MEDIA (CLOSED-CAPTIONS=NONE), page/unpacked player has no
+  // vtt/srt/track; the 中文字幕 version is its own slug
+  // <base>-chinese-subtitle, linked from the normal detail page.
+  // Surface it as the first related item so it is one tap away.
+  const isChineseSub = /-chinese-subtitle$/i.test(slug);
+  const baseSlug = slug.replace(/-(chinese-subtitle|english-subtitle|uncensored-leak)$/i, "");
+  const chineseSlug = baseSlug + "-chinese-subtitle";
+  if (!isChineseSub && html.indexOf("/cn/" + chineseSlug) >= 0) {
+    relatedItems = [{
+      id: chineseSlug, type: "url",
+      link: "https://missav.mrst.one/cn/" + chineseSlug,
+      title: code + " 中文字幕版（烧录字幕）",
+      posterPath: cover, coverUrl: cover, mediaType: "movie"
+    }].concat(relatedItems.filter(function (it) { return it.id !== chineseSlug; }));
+  }
   const head = [];
   if (code) head.push("番号：" + code);
+  if (isChineseSub) head.push("字幕：中文字幕（烧录）");
   if (maker) head.push("厂商：" + maker);
   if (director) head.push("导演：" + director);
   if (series) head.push("系列：" + series);

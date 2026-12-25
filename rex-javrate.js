@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.17",
+  version: "1.4.18",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -25,7 +25,8 @@ var WidgetMetadata = {
     { id: "issuers", title: "A片厂商", functionName: "load_issuers", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "keywords", title: "全部标签", functionName: "load_keywords", type: "video", params: [] },
     { id: "moviesets", title: "全部专辑", functionName: "load_moviesets", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] },
+    { id: "loadSubtitle", title: "字幕", functionName: "loadSubtitle", type: "subtitle", params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search",
     params: [{ name: "page", title: "页码", type: "page" }] }
@@ -390,8 +391,39 @@ function collectEmbedUrls(html, b) {
   return urls.slice(0, 6);
 }
 
-function cacheStreams(link, streams, referer) {
-  try { Widget.storage.set("javrate:streams:" + link, JSON.stringify({ t: Date.now(), streams: streams, referer: referer || link })); } catch (e) {}
+// Chinese subtitles are an external WebVTT track in the player page
+// (verified via Loon 2026-12-25, MIRD-277): <track kind="subtitles"
+// label="繁體中文" srclang="zh-hant" src="https://subtitle.avking.xyz/
+// <番号>/<hash>.vtt" default>. Master playlist has no EXT-X-MEDIA.
+function extractSubtitles(html) {
+  const text = unescapeText(html || "");
+  const out = []; const seen = {};
+  const tagRe = /<track\b[^>]*>/gi; let m;
+  while ((m = tagRe.exec(text)) !== null) {
+    const tag = m[0];
+    const src = (tag.match(/\bsrc\s*=\s*["']([^"']+)["']/i) || [])[1];
+    if (!src || seen[src]) continue;
+    seen[src] = 1;
+    out.push({
+      url: src,
+      title: decodeEntities((tag.match(/\blabel\s*=\s*["']([^"']*)["']/i) || [])[1] || "中文字幕"),
+      lang: (tag.match(/\bsrclang\s*=\s*["']([^"']*)["']/i) || [])[1] || "zh-hant",
+      isDefault: /\bdefault\b/i.test(tag)
+    });
+  }
+  if (!out.length) {
+    const vttRe = /https?:\/\/[^\s'"<>\\]+\.vtt[^\s'"<>\\]*/gi;
+    while ((m = vttRe.exec(text)) !== null) {
+      if (seen[m[0]]) continue;
+      seen[m[0]] = 1;
+      out.push({ url: m[0], title: "中文字幕", lang: "zh-hant", isDefault: out.length === 0 });
+    }
+  }
+  return out;
+}
+
+function cacheStreams(link, streams, referer, subtitles) {
+  try { Widget.storage.set("javrate:streams:" + link, JSON.stringify({ t: Date.now(), streams: streams, referer: referer || link, subtitles: subtitles || [] })); } catch (e) {}
 }
 function cachedStreams(link) {
   try {
@@ -413,12 +445,15 @@ async function getStreams(link, html) {
   // Detail page carries an unsigned mediasource playlist (403); the signed
   // stream (token/expires, ~30s TTL) lives in the player iframe. Embeds first.
   let streams = [];
+  let subtitles = extractSubtitles(html);
   let referer = link;
   const embeds = collectEmbedUrls(html, b);
   for (const u of embeds) {
     try {
-      const found = extractStreams(await fetchHtml(u, link));
+      const embedHtml = await fetchHtml(u, link);
+      const found = extractStreams(embedHtml);
       for (const s of found) if (streams.indexOf(s) < 0) streams.push(s);
+      if (!subtitles.length) subtitles = extractSubtitles(embedHtml);
       if (streams.length) { referer = u; break; }
     } catch (e) { /* try next embed */ }
   }
@@ -431,8 +466,8 @@ async function getStreams(link, html) {
   // keeping them made expandStreams emit a bogus 自动画质/其他 resource.
   const signed = streams.filter(function (u) { return /[?&]token=/i.test(u); });
   if (signed.length) streams = signed;
-  if (streams.length) cacheStreams(link, streams, referer);
-  return { streams: streams, referer: referer };
+  if (streams.length) cacheStreams(link, streams, referer, subtitles);
+  return { streams: streams, referer: referer, subtitles: subtitles };
 }
 
 function streamHeaders(referer) {
@@ -635,6 +670,33 @@ async function loadResource(params) {
       description: q,
       customHeaders: { Referer: info ? info.referer : link, "User-Agent": UA } };
   });
+}
+
+// Subtitle entry (Rex guide: id/functionName "loadSubtitle",
+// type "subtitle", called at playback; return [{url,title,lang,
+// customHeaders}] -- title/lang, not name/language). Same own-film
+// guard as loadResource: no 番号 search, so no cross-module answers.
+async function loadSubtitle(params) {
+  params = params || {};
+  let link = params.link || "";
+  if (link && typeof link === "object") link = link.link || link.id || "";
+  link = String(link || "").trim();
+  let m = link.match(DETAIL_RE);
+  if (!m) {
+    const id = String(params.id || "").trim().replace(/-\d+$/, "");
+    if (UUID_RE.test(id)) m = [null, id];
+    else if (UUID_RE.test(link)) m = [null, link];
+  }
+  if (!m) return [];
+  link = "https://www.javrate.com/movie/detail/" + m[1] + ".html";
+  try {
+    const info = await getStreams(link);
+    return (info.subtitles || []).map(function (sub) {
+      return { url: sub.url, title: sub.title || "中文字幕",
+        lang: sub.lang || "zh-hant",
+        customHeaders: { Referer: info.referer || link, "User-Agent": UA } };
+    });
+  } catch (e) { return []; }
 }
 
 function decodeEntities(s) {
@@ -909,12 +971,26 @@ async function loadDetail(link) {
     relatedItems: relatedItems.length ? relatedItems : undefined,
     videoUrl: defaultUrl, playerType: "app",
     customHeaders: streamHeaders(info.referer),
+    externalSubtitles: (info.subtitles && info.subtitles.length)
+      ? info.subtitles.map(function (sub) {
+          return { url: sub.url, title: sub.title || "中文字幕",
+            language: sub.lang || "zh-hant", isDefault: !!sub.isDefault,
+            customHeaders: { Referer: info.referer || link, "User-Agent": UA } };
+        })
+      : undefined,
     // Single episode only; quality variants are playback resources via loadResource.
     episodeItems: [{
       id: (selfId || link) + "-1", type: "url", link: link, title: "正片",
       season: 1, episode: 1, videoUrl: defaultUrl, playerType: "app",
       posterPath: cover, coverUrl: cover,
-      customHeaders: streamHeaders(info.referer)
+      customHeaders: streamHeaders(info.referer),
+      externalSubtitles: (info.subtitles && info.subtitles.length)
+        ? info.subtitles.map(function (sub) {
+            return { url: sub.url, title: sub.title || "中文字幕",
+              language: sub.lang || "zh-hant", isDefault: !!sub.isDefault,
+              customHeaders: { Referer: info.referer || link, "User-Agent": UA } };
+          })
+        : undefined
     }]
   };
 }
