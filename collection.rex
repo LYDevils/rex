@@ -13,7 +13,7 @@
       "requiredVersion": "0.0.7",
       "title": "MissAV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-missav.js",
-      "version": "1.4.16"
+      "version": "1.4.17"
     },
     {
       "author": "Mia",
@@ -23,7 +23,7 @@
       "requiredVersion": "0.0.7",
       "title": "JavRate",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javrate.js",
-      "version": "1.4.21"
+      "version": "1.4.22"
     },
     {
       "author": "Mia",
@@ -43,7 +43,7 @@
       "requiredVersion": "0.0.7",
       "title": "Jable",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-jable.js",
-      "version": "1.0.8"
+      "version": "1.0.9"
     },
     {
       "author": "Mia",

@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.8",
+  version: "1.0.9",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Jable 公开页面列表、搜索与播放",
@@ -450,6 +450,32 @@ async function loadDetail(link) {
   if (extra.genreItems.length) {
     detail.genreItems = extra.genreItems;
     detail.genreTitle = extra.genreItems.map(function (g) { return g.title; }).join(" · ");
+  }
+  // Same-番号 versions front related entries: slug is the 番号, search it,
+  // label by title badges, exclude self. JAVDay skipped (unverified/CF).
+  const codeM = String(slug + " " + title).match(/([A-Za-z]{2,10})-(\d{2,6})/);
+  if (codeM) {
+    const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
+    try {
+      const found = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(vCode.toLowerCase()) + "/"));
+      const order = { "无码中字版": 0, "无码版": 1, "中文字幕版": 2, "普通版": 3 };
+      const seenV = {};
+      const versionItems = found.filter(function (it) {
+        return it.id !== slug && ((it.title || "") + " " + (it.id || "") + " " + (it.link || "")).toUpperCase().indexOf(vCode) >= 0;
+      }).map(function (it) {
+        const t = String(it.title || "") + " " + String(it.id || "");
+        const unc = /無碼|无码|uncensored/i.test(t), sub = /中文字幕|中字|chinese/i.test(t);
+        const label = unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版" : "普通版";
+        return Object.assign({}, it, { title: vCode + " " + label, _ord: order[label] });
+      }).filter(function (it) {
+        if (seenV[it.title]) return false; seenV[it.title] = 1; return true;
+      }).sort(function (a, b) { return a._ord - b._ord; }).slice(0, 4)
+        .map(function (it) { delete it._ord; return it; });
+      if (versionItems.length) {
+        const vIds = {}; versionItems.forEach(function (it) { vIds[it.id] = 1; });
+        extra.relatedItems = versionItems.concat(extra.relatedItems.filter(function (it) { return !vIds[it.id]; }));
+      }
+    } catch (e) { /* degrade */ }
   }
   if (extra.relatedItems.length) detail.relatedItems = extra.relatedItems;
   if (extra.releaseDate) detail.releaseDate = extra.releaseDate;
