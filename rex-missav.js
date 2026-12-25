@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.11",
+  version: "1.4.12",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -335,6 +335,30 @@ async function variantsFromPlaylist(url) {
 
 // Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
 async function loadResource(params) {
+
+  // DIAGNOSTIC BUILD (2026-12-25): unconditional single resource whose
+  // name echoes Rex's loadResource params, so a screenshot shows exactly
+  // what Rex passes (link/id/type/seriesName/...). Remove after diagnosis.
+  {
+    const p = params || {};
+    const cut = function (v, n) {
+      if (v === undefined || v === null || v === "") return "\u2205";
+      let s;
+      try { s = typeof v === "object" ? JSON.stringify(v) : String(v); } catch (e) { s = String(v); }
+      s = s.replace(/\s+/g, " ");
+      return (typeof v === "object" ? "{" : "") + (s.length > n ? s.slice(0, n) + "\u2026(" + s.length + ")" : s);
+    };
+    const keys = Object.keys(p).join(",");
+    const name = "DIAG " + "MissAV" + " keys=[" + keys + "]"
+      + " link=" + cut(p.link, 70)
+      + " | id=" + cut(p.id, 45)
+      + " | type=" + cut(p.type, 12)
+      + " | series=" + cut(p.seriesName, 35)
+      + " | epName=" + cut(p.episodeName, 20)
+      + " | S=" + cut(p.season, 6) + " E=" + cut(p.episode, 6);
+    const u = typeof p.link === "string" && /^https?:\/\//.test(p.link) ? p.link : "https://example.com/diag.m3u8";
+    return [{ name: name, url: u, description: "1080P" }];
+  }
   const link = String((params && params.link) || "");
   const isDetail = /^https?:\/\/missav\.mrst\.one\//i.test(link);
   // Rex may pass videoUrl (own CDN playlist) as link, not the detail URL.

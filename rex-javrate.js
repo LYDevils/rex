@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.16",
+  version: "1.4.17",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -559,6 +559,30 @@ function cachedVariants(link) {
 // Only return [] when nothing identifies a JavRate film (other modules'
 // detail pages must not get our resources).
 async function loadResource(params) {
+
+  // DIAGNOSTIC BUILD (2026-12-25): unconditional single resource whose
+  // name echoes Rex's loadResource params, so a screenshot shows exactly
+  // what Rex passes (link/id/type/seriesName/...). Remove after diagnosis.
+  {
+    const p = params || {};
+    const cut = function (v, n) {
+      if (v === undefined || v === null || v === "") return "\u2205";
+      let s;
+      try { s = typeof v === "object" ? JSON.stringify(v) : String(v); } catch (e) { s = String(v); }
+      s = s.replace(/\s+/g, " ");
+      return (typeof v === "object" ? "{" : "") + (s.length > n ? s.slice(0, n) + "\u2026(" + s.length + ")" : s);
+    };
+    const keys = Object.keys(p).join(",");
+    const name = "DIAG " + "JavRate" + " keys=[" + keys + "]"
+      + " link=" + cut(p.link, 70)
+      + " | id=" + cut(p.id, 45)
+      + " | type=" + cut(p.type, 12)
+      + " | series=" + cut(p.seriesName, 35)
+      + " | epName=" + cut(p.episodeName, 20)
+      + " | S=" + cut(p.season, 6) + " E=" + cut(p.episode, 6);
+    const u = typeof p.link === "string" && /^https?:\/\//.test(p.link) ? p.link : "https://example.com/diag.m3u8";
+    return [{ name: name, url: u, description: "1080P" }];
+  }
   params = params || {};
   let link = params.link || "";
   if (link && typeof link === "object") link = link.link || link.id || "";
