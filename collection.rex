@@ -1,7 +1,7 @@
 {
   "description": "Rex 模块合集｜MissAV + JavRate + 91Porn + Jable + JAVDay + Pornhub + RedTube + SpankBang + Tube8 + xHamster + XVideos + YouPorn",
-  "icon": "https://i5.jibaike.cc/jibaike2/uploads/2026/11/cc5760854ec539ff02462c2a7ac9d8b8.jpg",
-  "logo": "https://i5.jibaike.cc/jibaike2/uploads/2026/11/cc5760854ec539ff02462c2a7ac9d8b8.jpg",
+  "icon": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
+  "logo": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "name": "mia-collection",
   "title": "Mia 合集",
   "widgets": [
