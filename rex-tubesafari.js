@@ -5,13 +5,14 @@
 var WidgetMetadata = {
   id: "com.mia.tubesafari",
   title: "TubeSafari",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "TubeSafari 聚合搜索公开页面列表、搜索与播放（外站嵌入解析直链）",
   author: "Mia",
   site: "https://tubesafari.com",
   modules: [
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "popular", title: "热门", functionName: "load_popular", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "newest", title: "最新", functionName: "load_newest", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "japanese", title: "日本", functionName: "load_japanese", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -180,6 +181,13 @@ async function load_threesome(params) { return loadCatalog(Object.assign({}, par
 async function load_latina(params) { return loadCatalog(Object.assign({}, params, { path: "latina" })); }
 async function load_ebony(params) { return loadCatalog(Object.assign({}, params, { path: "ebony" })); }
 async function load_interracial(params) { return loadCatalog(Object.assign({}, params, { path: "interracial" })); }
+
+
+// 河北彩花入口: fixed search keyword; genre/people taps still take
+// precedence because search() checks filter params first.
+async function load_kawakita_saika(params) {
+  return search(Object.assign({}, params, { keyword: "Saika Kawakita" }));
+}
 
 async function search(params) {
   if (hasFilterParams(params)) return resolveFilterList(params);

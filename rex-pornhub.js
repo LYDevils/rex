@@ -2,13 +2,14 @@
 var WidgetMetadata = {
   id: "com.mia.pornhub",
   title: "Pornhub",
-  version: "1.0.8",
+  version: "1.0.9",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Pornhub 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://www.pornhub.com",
   modules: [
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new", title: "最新", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "hot", title: "热门", functionName: "load_hot", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "most-viewed", title: "最多观看", functionName: "load_most_viewed", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -195,6 +196,13 @@ function searchKeyword(params) {
     if (v !== undefined && v !== null && String(v).trim()) return String(v).trim();
   }
   return "";
+}
+
+
+// 河北彩花入口: fixed search keyword; genre/people taps still take
+// precedence because search() checks filter params first.
+async function load_kawakita_saika(params) {
+  return search(Object.assign({}, params, { keyword: "Saika Kawakita" }));
 }
 
 async function search(params) {

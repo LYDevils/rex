@@ -6,13 +6,14 @@
 var WidgetMetadata = {
   id: "com.mia.thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Thumbzilla 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://www.thumbzilla.com",
   modules: [
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "newest", title: "最新", functionName: "load_newest", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "most-viewed", title: "最多观看", functionName: "load_most_viewed", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "longest", title: "最长", functionName: "load_longest", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -219,6 +220,13 @@ function searchKeyword(params) {
     if (v !== undefined && v !== null && String(v).trim()) return String(v).trim();
   }
   return "";
+}
+
+
+// 河北彩花入口: fixed search keyword; genre/people taps still take
+// precedence because search() checks filter params first.
+async function load_kawakita_saika(params) {
+  return search(Object.assign({}, params, { keyword: "Saika Kawakita" }));
 }
 
 async function search(params) {

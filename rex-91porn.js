@@ -3,13 +3,14 @@
 var WidgetMetadata = {
   id: "com.mia.91porn",
   title: "91Porn",
-  version: "1.0.8",
+  version: "1.0.9",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "91Porn 公开页面列表、搜索与播放（新片游客限看）",
   author: "Mia",
   site: "https://91porn.com",
   modules: [
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "mr", title: "最近更新", functionName: "load_mr", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "ori", title: "91原创", functionName: "load_ori", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "hot", title: "当前最热", functionName: "load_hot", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -156,6 +157,13 @@ async function load_top(params) { return loadCatalog(Object.assign({}, params, {
 async function load_hd(params) { return loadCatalog(Object.assign({}, params, { category: "hd" })); }
 async function load_long(params) { return loadCatalog(Object.assign({}, params, { category: "long" })); }
 async function load_longer(params) { return loadCatalog(Object.assign({}, params, { category: "longer" })); }
+
+
+// 河北彩花入口: fixed search keyword; genre/people taps still take
+// precedence because search() checks filter params first.
+async function load_kawakita_saika(params) {
+  return search(Object.assign({}, params, { keyword: "河北彩花" }));
+}
 
 async function search(params) {
   if (hasFilterParams(params)) return loadFilterList(params);

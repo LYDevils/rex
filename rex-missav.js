@@ -2,13 +2,14 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.27",
+  version: "1.4.28",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://missav.mrst.one/cn",
   modules: [
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new", title: "最近更新", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "today-hot", title: "今日热门", functionName: "load_today_hot", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "weekly-hot", title: "本周热门", functionName: "load_weekly_hot", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -265,6 +266,14 @@ async function load_actresses(params) { return loadIndex(params, "actresses", "a
 async function load_actresses_ranking(params) { return loadIndex(params, "actresses/ranking", "actresses"); }
 async function load_genres(params) { return loadIndex(params, "genres", "genres"); }
 async function load_makers(params) { return loadIndex(params, "makers", "makers"); }
+
+
+// 河北彩花入口: actress page (all versions kept, labeled by loadFilterList);
+// genre/people taps still take precedence via filterPath.
+async function load_kawakita_saika(params) {
+  if (filterPath(params)) return loadFilterList(params);
+  return loadFilterList({ peopleId: "/cn/actresses/河北彩花", page: (params && params.page) || 1 });
+}
 
 async function search(params) {
   if (filterPath(params)) return loadFilterList(params);

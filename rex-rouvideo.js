@@ -10,13 +10,14 @@
 var WidgetMetadata = {
   id: "com.mia.rouvideo",
   title: "RouVideo 肉视频",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "肉视频公开页面列表、搜索与播放（PNG-HLS，播放可能需 Loon 解包）",
   author: "Mia",
   site: "https://rou.video",
   modules: [
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "newest", title: "最新", functionName: "load_newest", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "most-viewed", title: "最多观看", functionName: "load_most_viewed", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "most-liked", title: "最多喜欢", functionName: "load_most_liked", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -222,6 +223,13 @@ function searchKeyword(params) {
     if (v !== undefined && v !== null && String(v).trim()) return String(v).trim();
   }
   return "";
+}
+
+
+// 河北彩花入口: fixed search keyword; genre/people taps still take
+// precedence because search() checks filter params first.
+async function load_kawakita_saika(params) {
+  return search(Object.assign({}, params, { keyword: "河北彩花" }));
 }
 
 async function search(params) {

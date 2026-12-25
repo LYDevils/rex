@@ -6,13 +6,14 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.31",
+  version: "1.4.32",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://www.javrate.com",
   modules: [
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "home", title: "首页", functionName: "load_home", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new", title: "最新A片", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "best", title: "热门A片", functionName: "load_best", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -336,6 +337,13 @@ async function load_moviesets(params) {
   const b = base(params); const page = Number(params.page) || 1;
   const url = b + "/moviesets" + (page > 1 ? "?page=" + page : "");
   return parseIndex(await fetchHtml(url, b + "/"), b, /^\/moviesets\/[^/?#]+$/);
+}
+
+
+// 河北彩花入口: fixed search keyword; genre/people taps still take
+// precedence because search() checks filter params first.
+async function load_kawakita_saika(params) {
+  return search(Object.assign({}, params, { keyword: "河北彩花" }));
 }
 
 async function search(params) {

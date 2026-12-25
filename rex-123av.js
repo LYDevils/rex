@@ -6,13 +6,14 @@
 var WidgetMetadata = {
   id: "com.mia.123av",
   title: "123AV",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "123AV 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://123av.com",
   modules: [
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new", title: "新发布", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "recent", title: "最近添加", functionName: "load_recent", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "hot", title: "热门", functionName: "load_hot", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -254,6 +255,13 @@ async function load_actresses(params) { return loadIndex(params, "actresses"); }
 async function load_genres(params) { return loadIndex(params, "genres"); }
 async function load_makers(params) { return loadIndex(params, "makers"); }
 async function load_series(params) { return loadIndex(params, "series"); }
+
+
+// 河北彩花入口: fixed search keyword; genre/people taps still take
+// precedence because search() checks filter params first.
+async function load_kawakita_saika(params) {
+  return search(Object.assign({}, params, { keyword: "河北彩花" }));
+}
 
 async function search(params) {
   if (hasFilterParams(params)) return loadFilterList(params);

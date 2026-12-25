@@ -2,13 +2,14 @@
 var WidgetMetadata = {
   id: "com.mia.youporn",
   title: "YouPorn",
-  version: "1.0.8",
+  version: "1.0.9",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "YouPorn 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://www.youporn.com",
   modules: [
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "recommended", title: "推荐", functionName: "load_recommended", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "newest", title: "最新", functionName: "load_newest", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "top-rated", title: "最高评分", functionName: "load_top_rated", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -222,6 +223,13 @@ function searchKeyword(params) {
     if (v !== undefined && v !== null && String(v).trim()) return String(v).trim();
   }
   return "";
+}
+
+
+// 河北彩花入口: fixed search keyword; genre/people taps still take
+// precedence because search() checks filter params first.
+async function load_kawakita_saika(params) {
+  return search(Object.assign({}, params, { keyword: "Saika Kawakita" }));
 }
 
 async function search(params) {

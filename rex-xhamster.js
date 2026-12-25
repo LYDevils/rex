@@ -2,13 +2,14 @@
 var WidgetMetadata = {
   id: "com.mia.xhamster",
   title: "xHamster",
-  version: "1.0.7",
+  version: "1.0.8",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "xHamster 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://xhamster.com",
   modules: [
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "newest", title: "最新", functionName: "load_newest", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "best", title: "最佳", functionName: "load_best", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "hd", title: "HD高清", functionName: "load_hd", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -248,6 +249,13 @@ async function load_couple(params) { return loadCatalog(Object.assign({}, params
 async function load_group_sex(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/group-sex" })); }
 async function load_russian(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/russian" })); }
 async function load_german(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/german" })); }
+
+
+// 河北彩花入口: fixed search keyword; genre/people taps still take
+// precedence because search() checks filter params first.
+async function load_kawakita_saika(params) {
+  return search(Object.assign({}, params, { keyword: "Saika Kawakita" }));
+}
 
 async function search(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
