@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.13",
+  version: "1.4.14",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -336,35 +336,41 @@ async function variantsFromPlaylist(url) {
 // Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
 async function loadResource(params) {
 
-  // DIAGNOSTIC BUILD (2026-12-25): unconditional single resource whose
-  // name echoes Rex's loadResource params, so a screenshot shows exactly
-  // what Rex passes (link/id/type/seriesName/...). Remove after diagnosis.
-  {
-    const p = params || {};
-    const cut = function (v, n) {
-      if (v === undefined || v === null || v === "") return "\u2205";
-      let s;
-      try { s = typeof v === "object" ? JSON.stringify(v) : String(v); } catch (e) { s = String(v); }
-      s = s.replace(/\s+/g, " ");
-      return (typeof v === "object" ? "{" : "") + (s.length > n ? s.slice(0, n) + "\u2026(" + s.length + ")" : s);
-    };
-    const keys = Object.keys(p).join(",");
-    const name = "DIAG " + "MissAV" + " keys=[" + keys + "]"
-      + " link=" + cut(p.link, 70)
-      + " | id=" + cut(p.id, 45)
-      + " | type=" + cut(p.type, 12)
-      + " | series=" + cut(p.seriesName, 35)
-      + " | epName=" + cut(p.episodeName, 20)
-      + " | S=" + cut(p.season, 6) + " E=" + cut(p.episode, 6);
-    const u = typeof p.link === "string" && /^https?:\/\//.test(p.link) ? p.link : "https://example.com/diag.m3u8";
-    return [{ name: name, url: u, description: "1080P" }];
-  }
   const link = String((params && params.link) || "");
   const isDetail = /^https?:\/\/missav\.mrst\.one\//i.test(link);
   // Rex may pass videoUrl (own CDN playlist) as link, not the detail URL.
   const isCdn = /^https?:\/\/[^/]*(surrit|mrstcdn)[^/]*\/[^\s]*\.m3u8(\?|$)/i.test(link);
   let streams = cachedStreams(link);
-  if (!isDetail && !isCdn && !streams) return [];
+  // Rex resource aggregation excludes the origin module (DIAG screenshots
+  // 2026-12-25: own module only appears as videoUrl in 其他, other modules
+  // answer into 1080P). Guide has no detail streamItems/resources field,
+  // so answer cross-site by 番号 from seriesName, labeled by name.
+  let crossCode = "";
+  if (!isDetail && !isCdn && !streams) {
+    const hay = [params && params.seriesName, params && params.episodeName, link, params && params.id].join(" ");
+    const cm = hay.match(/\b([A-Za-z]{2,10})-(\d{2,6})\b/);
+    if (!cm) return [];
+    crossCode = (cm[1] + "-" + cm[2]).toUpperCase();
+    try {
+      const items = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(crossCode)));
+      const low = crossCode.toLowerCase();
+      const wantSub = /中文字幕|中文|中字/.test(hay), wantUnc = /無碼|无码|uncensored/i.test(hay);
+      const score = function (it) {
+        const t = ((it.id||"") + " " + (it.link||"") + " " + (it.title||"")).toLowerCase();
+        if (t.indexOf(low) < 0) return -1;
+        let sc = 0;
+        if ((it.id||"").toLowerCase() === low) sc += 4;
+        if (wantSub && /chinese-subtitle/.test(t)) sc += 3;
+        if (wantUnc && /uncensored/.test(t)) sc += 3;
+        return sc;
+      };
+      const hit = items.map(function(it){return {it:it,sc:score(it)};}).filter(function(x){return x.sc>=0;}).sort(function(a,b){return b.sc-a.sc;})[0];
+      if (!hit) return [];
+      streams = extractStreams(await fetchHtml(hit.it.link));
+      if (streams.length) { cacheStreams(hit.it.link, streams); cacheStreamUrls(streams); }
+    } catch (e) { return []; }
+    if (!streams || !streams.length) return [];
+  }
   if (!streams && isDetail) {
     streams = extractStreams(await fetchHtml(link));
     if (streams.length) { cacheStreams(link, streams); cacheStreamUrls(streams); }
@@ -379,7 +385,7 @@ async function loadResource(params) {
   const list = qualities.length ? qualities : streams;
   return list.map(function (u) {
     const q = qualityNum(u);
-    return { name: "MissAV", url: u,
+    return { name: crossCode ? "MissAV · " + crossCode : "MissAV", url: u,
       description: q ? q + "P" : "自动画质",
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
   });

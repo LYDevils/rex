@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.18",
+  version: "1.4.19",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -595,29 +595,6 @@ function cachedVariants(link) {
 // detail pages must not get our resources).
 async function loadResource(params) {
 
-  // DIAGNOSTIC BUILD (2026-12-25): unconditional single resource whose
-  // name echoes Rex's loadResource params, so a screenshot shows exactly
-  // what Rex passes (link/id/type/seriesName/...). Remove after diagnosis.
-  {
-    const p = params || {};
-    const cut = function (v, n) {
-      if (v === undefined || v === null || v === "") return "\u2205";
-      let s;
-      try { s = typeof v === "object" ? JSON.stringify(v) : String(v); } catch (e) { s = String(v); }
-      s = s.replace(/\s+/g, " ");
-      return (typeof v === "object" ? "{" : "") + (s.length > n ? s.slice(0, n) + "\u2026(" + s.length + ")" : s);
-    };
-    const keys = Object.keys(p).join(",");
-    const name = "DIAG " + "JavRate" + " keys=[" + keys + "]"
-      + " link=" + cut(p.link, 70)
-      + " | id=" + cut(p.id, 45)
-      + " | type=" + cut(p.type, 12)
-      + " | series=" + cut(p.seriesName, 35)
-      + " | epName=" + cut(p.episodeName, 20)
-      + " | S=" + cut(p.season, 6) + " E=" + cut(p.episode, 6);
-    const u = typeof p.link === "string" && /^https?:\/\//.test(p.link) ? p.link : "https://example.com/diag.m3u8";
-    return [{ name: name, url: u, description: "1080P" }];
-  }
   params = params || {};
   let link = params.link || "";
   if (link && typeof link === "object") link = link.link || link.id || "";
@@ -628,10 +605,27 @@ async function loadResource(params) {
     if (UUID_RE.test(id)) m = [null, id];
     else if (UUID_RE.test(link)) m = [null, link];
   }
-  // No 番号/seriesName search fallback: Rex aggregates resources across
-  // modules, so answering by 番号 made JavRate resources appear inside
-  // MissAV details (Mia device 2026-12-25). Only a javrate detail link
-  // or a UUID id identifies our film; anything else returns [].
+  // Rex resource aggregation excludes the origin module (DIAG screenshots
+  // 2026-12-25) and the guide has no detail streamItems/resources field,
+  // so cross-site answering by 番号 is the only way quality tiers group.
+  // Name labels the source site + 番号 so it is not mistaken for own source.
+  let crossCode = "";
+  if (!m) {
+    const hay = [params.seriesName, params.episodeName, link, params.id].join(" ");
+    const cm = hay.match(/\b([A-Za-z]{2,10})-(\d{2,6})\b/);
+    if (cm) {
+      crossCode = (cm[1] + "-" + cm[2]).toUpperCase();
+      try {
+        const b = base(params);
+        const items = parseList(await fetchHtml(b + "/search/" + encodeURIComponent(crossCode.toLowerCase()), b + "/"), b);
+        const hit = items.filter(function (it) {
+          return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(crossCode) >= 0;
+        })[0];
+        const hm = hit && String(hit.link || "").match(DETAIL_RE);
+        if (hm) m = hm;
+      } catch (e) { /* fall through */ }
+    }
+  }
   if (!m) {
     // Rex may pass videoUrl (own CDN signed playlist) as link.
     if (/^https?:\/\/[^/]*avking\.xyz\/[^\s]*\.m3u8(\?|$)/i.test(link)) {
@@ -666,7 +660,7 @@ async function loadResource(params) {
   cacheVariants(link, list, info ? info.referer : link);
   return list.map(function (v) {
     const q = v.height ? v.height + "P" : "自动画质";
-    return { name: "JavRate", url: v.url,
+    return { name: crossCode ? "JavRate · " + crossCode : "JavRate", url: v.url,
       description: q,
       customHeaders: { Referer: info ? info.referer : link, "User-Agent": UA } };
   });
