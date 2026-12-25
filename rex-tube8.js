@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.tube8",
   title: "Tube8",
-  version: "1.0.4",
+  version: "1.0.5",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Tube8 公开页面列表、搜索与播放",
@@ -302,6 +302,12 @@ function pickDefault(streams) {
 function cacheStreams(link, streams) {
   try { Widget.storage.set(CACHE_NS + link, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {}
 }
+// Rex may pass the detail videoUrl (CDN playlist) as loadResource link
+// instead of the detail URL; cache under stream URLs too so only this
+// module (which cached them) answers for its own playlist.
+function cacheStreamUrls(streams) {
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set(CACHE_NS + u, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {} } });
+}
 function cachedStreams(link) {
   try {
     const raw = Widget.storage.get(CACHE_NS + link);
@@ -313,10 +319,10 @@ function cachedStreams(link) {
 }
 
 async function streamsFor(link) {
-  let streams = cachedStreams(link);
+  let streams = ownCached || cachedStreams(link);
   if (!streams) {
     streams = await resolveStreams(await fetchHtml(link), link);
-    if (streams.length) cacheStreams(link, streams);
+    if (streams.length) cacheStreams(link, streams); cacheStreamUrls(streams);
   }
   return streams;
 }
@@ -324,8 +330,8 @@ async function streamsFor(link) {
 // Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
 async function loadResource(params) {
   const link = (params && params.link) || "";
-  if (!HOST_RE.test(link)) return [];
-  const streams = await streamsFor(link);
+  var ownCached = cachedStreams(link); if (!HOST_RE.test(link) && !ownCached) return [];
+  const streams = ownCached || await streamsFor(link);
   return streams.map(function (s) {
     return { name: SITE_TITLE, url: s.url,
       description: s.q ? s.q + "P" : "自动画质",
@@ -468,7 +474,7 @@ async function loadDetail(link) {
   const desc = ($("meta[property='og:description']").attr("content") || "").trim();
   const streams = await resolveStreams(html, link);
   if (!streams.length) throw new Error("未找到播放源（可能需要登录、地区限制或站点结构已变化）");
-  cacheStreams(link, streams);
+  cacheStreams(link, streams); cacheStreamUrls(streams);
   const main = pickDefault(streams);
   const extra = detailExtra($, html, id, cover);
   const author = extra.peoples.length ? extra.peoples[0].title : "";

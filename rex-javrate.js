@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.15",
+  version: "1.4.16",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -573,7 +573,18 @@ async function loadResource(params) {
   // modules, so answering by 番号 made JavRate resources appear inside
   // MissAV details (Mia device 2026-12-25). Only a javrate detail link
   // or a UUID id identifies our film; anything else returns [].
-  if (!m) return [];
+  if (!m) {
+    // Rex may pass videoUrl (own CDN signed playlist) as link.
+    if (/^https?:\/\/[^/]*avking\.xyz\/[^\s]*\.m3u8(\?|$)/i.test(link)) {
+      const list2 = await expandStreams([link], "https://www.javrate.com/");
+      return list2.map(function (v) {
+        return { name: "JavRate", url: v.url,
+          description: v.height ? v.height + "P" : "自动画质",
+          customHeaders: { Referer: "https://www.javrate.com/", "User-Agent": UA } };
+      });
+    }
+    return [];
+  }
   link = "https://www.javrate.com/movie/detail/" + m[1] + ".html";
   const hit = cachedVariants(link);
   if (hit) {

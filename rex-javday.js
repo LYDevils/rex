@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javday",
   title: "JAVDay",
-  version: "1.0.7",
+  version: "1.0.8",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JAVDay 公开页面列表、搜索与播放（未验证，站点有 Cloudflare 拦截）",
@@ -195,6 +195,12 @@ function qualityNum(u) {
 function cacheStreams(link, streams) {
   try { Widget.storage.set("javday:streams:" + link, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {}
 }
+// Rex may pass the detail videoUrl (CDN playlist) as loadResource link
+// instead of the detail URL; cache under stream URLs too so only this
+// module (which cached them) answers for its own playlist.
+function cacheStreamUrls(streams) {
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("javday:streams:" + u, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {} } });
+}
 function cachedStreams(link) {
   try {
     const raw = Widget.storage.get("javday:streams:" + link);
@@ -221,11 +227,11 @@ async function resolveStreams(link) {
 
 async function loadResource(params) {
   const link = (params && params.link) || "";
-  if (!/^https?:\/\/(www\.)?javday\.tv\//i.test(link)) return [];
-  let streams = cachedStreams(link);
+  var ownCached = cachedStreams(link); if (!/^https?:\/\/(www\.)?javday\.tv\//i.test(link) && !ownCached) return [];
+  let streams = ownCached || cachedStreams(link);
   if (!streams) {
     streams = (await resolveStreams(link)).streams;
-    if (streams.length) cacheStreams(link, streams);
+    if (streams.length) cacheStreams(link, streams); cacheStreamUrls(streams);
   }
   const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
     .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
@@ -449,7 +455,7 @@ async function loadDetail(link) {
   const desc = $("meta[property='og:description']").attr("content") || "";
   const streams = resolved.streams;
   if (!streams.length) throw new Error("未找到播放源（站点未验证，可能被 Cloudflare 拦截或结构已变化）");
-  cacheStreams(link, streams);
+  cacheStreams(link, streams); cacheStreamUrls(streams);
   const extra = detailExtra(resolved.html, $, slug, cover);
   const description = [extra.lines.join("\n"), desc].filter(Boolean).join("\n\n");
   // Front tags 无码/有码/中文字幕 from title/description/tags text. Ids:

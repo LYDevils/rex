@@ -3,7 +3,7 @@
 var WidgetMetadata = {
   id: "com.mia.91porn",
   title: "91Porn",
-  version: "1.0.4",
+  version: "1.0.5",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "91Porn 公开页面列表、搜索与播放（新片游客限看）",
@@ -194,6 +194,12 @@ function qualityNum(u) {
 function cacheStreams(link, streams) {
   try { Widget.storage.set("91porn:streams:" + link, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {}
 }
+// Rex may pass the detail videoUrl (CDN playlist) as loadResource link
+// instead of the detail URL; cache under stream URLs too so only this
+// module (which cached them) answers for its own playlist.
+function cacheStreamUrls(streams) {
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("91porn:streams:" + u, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {} } });
+}
 function cachedStreams(link) {
   try {
     const raw = Widget.storage.get("91porn:streams:" + link);
@@ -206,11 +212,11 @@ function cachedStreams(link) {
 
 async function loadResource(params) {
   const link = (params && params.link) || "";
-  if (!/^https?:\/\/91porn\.com\//i.test(link)) return [];
-  let streams = cachedStreams(link);
+  var ownCached = cachedStreams(link); if (!/^https?:\/\/91porn\.com\//i.test(link) && !ownCached) return [];
+  let streams = ownCached || cachedStreams(link);
   if (!streams) {
     streams = extractStreams(await fetchHtml(link, BASE + "/v.php"));
-    if (streams.length) cacheStreams(link, streams);
+    if (streams.length) cacheStreams(link, streams); cacheStreamUrls(streams);
   }
   return streams.map(function (u) {
     const q = qualityNum(u);
@@ -360,7 +366,7 @@ async function loadDetail(link) {
     $("meta[property='og:image']").attr("content") || "";
   const streams = extractStreams(html);
   if (!streams.length) throw new Error("未找到播放源（可能需要登录或站点结构已变化）");
-  cacheStreams(link, streams);
+  cacheStreams(link, streams); cacheStreamUrls(streams);
   const extra = detailExtra(html, $, viewkey);
   const description = [extra.lines.join("\n"), extra.desc].filter(Boolean).join("\n\n");
   const detail = {

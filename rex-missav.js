@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.10",
+  version: "1.4.11",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -292,6 +292,12 @@ function qualityNum(u) {
 function cacheStreams(link, streams) {
   try { Widget.storage.set("missav:streams:" + link, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {}
 }
+// Rex may pass the detail videoUrl (CDN playlist) as loadResource link
+// instead of the detail URL; cache under stream URLs too so only this
+// module (which cached them) answers for its own playlist.
+function cacheStreamUrls(streams) {
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("missav:streams:" + u, JSON.stringify({ t: Date.now(), streams: streams })); } catch (e) {} } });
+}
 function cachedStreams(link) {
   try {
     const raw = Widget.storage.get("missav:streams:" + link);
@@ -302,15 +308,48 @@ function cachedStreams(link) {
   return null;
 }
 
+
+// Parse a master playlist URL into per-quality variant URLs.
+async function variantsFromPlaylist(url) {
+  try {
+    const r = await Widget.http.get(url, { headers: HEADERS });
+    const text = typeof r.data === "string" ? r.data : String(r.data || "");
+    if (text.indexOf("#EXT-X-STREAM-INF") >= 0) {
+      const dir = url.replace(/[^/]*$/, ""), origin = url.replace(/^(https?:\/\/[^/]+).*$/, "$1");
+      const lines = text.split(/\r?\n/), out = [];
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i].trim().indexOf("#EXT-X-STREAM-INF") !== 0) continue;
+        const res = lines[i].match(/RESOLUTION=(\d+)x(\d+)/i);
+        let uri = "";
+        for (let j = i + 1; j < lines.length; j++) { const t = lines[j].trim(); if (!t) continue; if (t.charAt(0) !== "#") uri = t; break; }
+        if (!uri) continue;
+        let u = /^https?:\/\//i.test(uri) ? uri : uri.indexOf("//") === 0 ? "https:" + uri : uri.charAt(0) === "/" ? origin + uri : dir + uri;
+        if (res && !qualityNum(u)) u += (u.indexOf("?") >= 0 ? "&" : "?") + "q=" + res[2] + "p";
+        out.push(u);
+      }
+      if (out.length) return out;
+    }
+  } catch (e) {}
+  return [url];
+}
+
 // Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
 async function loadResource(params) {
-  const link = (params && params.link) || "";
-  if (!/^https?:\/\/missav\.mrst\.one\//i.test(link)) return [];
+  const link = String((params && params.link) || "");
+  const isDetail = /^https?:\/\/missav\.mrst\.one\//i.test(link);
+  // Rex may pass videoUrl (own CDN playlist) as link, not the detail URL.
+  const isCdn = /^https?:\/\/[^/]*(surrit|mrstcdn)[^/]*\/[^\s]*\.m3u8(\?|$)/i.test(link);
   let streams = cachedStreams(link);
-  if (!streams) {
+  if (!isDetail && !isCdn && !streams) return [];
+  if (!streams && isDetail) {
     streams = extractStreams(await fetchHtml(link));
-    if (streams.length) cacheStreams(link, streams);
+    if (streams.length) { cacheStreams(link, streams); cacheStreamUrls(streams); }
   }
+  if (!streams && isCdn) {
+    streams = await variantsFromPlaylist(link);
+    if (streams.length) cacheStreamUrls(streams);
+  }
+  if (!streams) streams = [];
   const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
     .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
   const list = qualities.length ? qualities : streams;
@@ -470,7 +509,7 @@ async function loadDetail(link) {
   const desc = ($("meta[property='og:description']").attr("content") || "").trim();
   const streams = extractStreams(html);
   if (!streams.length) throw new Error("未找到播放源（可能需要登录或站点结构已变化）");
-  cacheStreams(link, streams);
+  cacheStreams(link, streams); cacheStreamUrls(streams);
   const info = parseInfoRows($);
   const pick = function () {
     for (let i = 0; i < arguments.length; i++) {
