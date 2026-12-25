@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.26",
+  version: "1.4.27",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -341,6 +341,20 @@ function cachedStreams(link) { const o = cachedEntry(link); return o ? o.streams
 // group key). Shared by own/cross branches: previously only the cross
 // branch appended it, so own/cached/CDN answers (incl. the 自动画质
 // playlist entry) showed a bare "MissAV" with no synopsis.
+// Rex also parses quality tokens out of the resource NAME: a "4K" genre
+// tag inside the synopsis (SNOS-535) made every tier classify as 4K,
+// swallowing the 720P/480P/360P groups in the player filter. Strip
+// quality tokens from the brief so description stays the only group key.
+function sanitizeBrief(s) {
+  return String(s || "")
+    .replace(/\b(8K|4K|UHD|2160P|1440P|1080P|720P|480P|360P|240P)\b/gi, "")
+    .replace(/：[、,，]\s*/g, "：")
+    .replace(/[、,，]\s*(?=[、,，\n]|$)/g, "")
+    .replace(/([、,，])\s*\1+/g, "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/：\s*\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n");
+}
 function briefFromHtml(html, slug) {
   try {
     const $d = Widget.html.load(html); const inf = parseInfoRows($d);
@@ -381,7 +395,7 @@ function briefFromHtml(html, slug) {
     else if (labelTags) lines.push("标签：" + labelTags);
     const desc = ($d("meta[property='og:description']").attr("content") || $d("meta[name='description']").attr("content") || "").replace(/https?:\/\/\S+/g, "").trim();
     if (desc) lines.push("简介：" + desc);
-    return "MissAV" + (code ? " · " + code + (label ? " " + label : "") : "") + (lines.length ? "\n" + lines.join("\n") : "");
+    return sanitizeBrief("MissAV" + (code ? " · " + code + (label ? " " + label : "") : "") + (lines.length ? "\n" + lines.join("\n") : ""));
   } catch (e) { return "MissAV"; }
 }
 
@@ -488,7 +502,7 @@ async function loadResource(params) {
       return out;
     } catch (e) { return []; }
   }
-  let briefName = (isDetail || isCdn) ? ((cachedEntry(link) || {}).briefName || "") : "";
+  let briefName = sanitizeBrief((isDetail || isCdn) ? ((cachedEntry(link) || {}).briefName || "") : "");
   if (/^MissAV · https?:\/\//i.test(briefName)) briefName = "";
   if (isDetail && (!streams || !briefName)) {
     try {

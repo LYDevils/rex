@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.29",
+  version: "1.4.30",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -628,6 +628,20 @@ function cachedVariants(link) {
 // Full synopsis for resource name (description stays quality group key).
 // Own/cross/CDN branches all use it; previously own/CDN showed bare
 // "JavRate" and cross only maker/date/actress.
+// Rex also parses quality tokens out of the resource NAME: a "4K" tag
+// inside the synopsis made every tier classify as 4K, swallowing the
+// 720P-and-below groups in the player filter (same fix as MissAV).
+// Strip quality tokens so description stays the only group key.
+function sanitizeBrief(s) {
+  return String(s || "")
+    .replace(/\b(8K|4K|UHD|2160P|1440P|1080P|720P|480P|360P|240P)\b/gi, "")
+    .replace(/：[、,，]\s*/g, "：")
+    .replace(/[、,，]\s*(?=[、,，\n]|$)/g, "")
+    .replace(/([、,，])\s*\1+/g, "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/：\s*\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n");
+}
 function briefFromHtml(html, codeHint, label) {
   try {
     const $d = Widget.html.load(html); const ld = parseJsonLd(html);
@@ -661,7 +675,7 @@ function briefFromHtml(html, codeHint, label) {
     if (tags.length) lines.push("标签：" + tags.slice(0,24).join("、"));
     const desc = (ld.description || $d("meta[property='og:description']").attr("content") || "").replace(/^【在[綫线]觀看】/, "").replace(/https?:\/\/\S+/g, "").trim();
     if (desc) lines.push("简介：" + desc);
-    return "JavRate" + (code ? " · " + code + (label ? " " + label : "") : "") + (lines.length ? "\n" + lines.join("\n") : "");
+    return sanitizeBrief("JavRate" + (code ? " · " + code + (label ? " " + label : "") : "") + (lines.length ? "\n" + lines.join("\n") : ""));
   } catch (e) { return "JavRate"; }
 }
 
@@ -756,7 +770,7 @@ async function loadResource(params) {
   link = "https://www.javrate.com/movie/detail/" + m[1] + ".html";
   const hit = cachedVariants(link);
   if (hit) {
-    let hitBrief = hit.briefName || "";
+    let hitBrief = sanitizeBrief(hit.briefName || "");
     if (!hitBrief) { try { hitBrief = briefFromHtml(await fetchHtml(link, "https://www.javrate.com/"), crossCode, ""); cacheVariants(link, hit.variants, hit.referer, hitBrief); } catch (e) {} }
     return hit.variants.map(function (v) {
       return { name: hitBrief || "JavRate", url: v.url,
