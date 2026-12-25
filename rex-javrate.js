@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.11",
+  version: "1.4.12",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 1,
@@ -504,22 +504,27 @@ function constructedVariants(u) {
 }
 
 async function expandStreams(streams, referer) {
+  // Actual variants only: fetch the signed master playlist.m3u8 and parse
+  // its EXT-X-STREAM-INF entries (verified SNOS-535/NPJS-296 via Loon
+  // 2026-12-25: exactly 720p + 1080p; 240/360/480/1440 constructed = 404).
+  // Constructed 1080/720 is only a fallback when the master fetch fails.
+  const master = streams.find(function (u) { return /playlist\.m3u8/i.test(u); }) ||
+    streams.map(function (u) { return u.replace(/\/(?:720|1080)p\/video\.m3u8/i, "/playlist.m3u8"); })
+      .find(function (u) { return /playlist\.m3u8/i.test(u); });
+  if (master) {
+    try {
+      const r = await Widget.http.get(master, { headers: streamHeaders(referer) });
+      const variants = parseMasterPlaylist(
+        typeof r.data === "string" ? r.data : String(r.data || ""), master);
+      if (variants.length) return variants;
+    } catch (e) { /* fall through to constructed */ }
+  }
   const out = [];
   for (const u of streams) {
     const cons = constructedVariants(u);
     if (cons.length) { for (const v of cons) out.push(v); continue; }
     const q = qualityNum(u);
-    if (q || !/\.m3u8(\?|$)/i.test(u)) { out.push({ url: u, height: q }); continue; }
-    let variants = [];
-    try {
-      const r = await Widget.http.get(u, { headers: streamHeaders(referer) });
-      variants = parseMasterPlaylist(typeof r.data === "string" ? r.data : String(r.data || ""), u);
-    } catch (e) { /* keep master as-is */ }
-    if (variants.length) {
-      for (const v of variants) out.push(v);
-    } else {
-      out.push({ url: u, height: 0 });
-    }
+    if (q || !/\.m3u8(\?|$)/i.test(u)) out.push({ url: u, height: q });
   }
   out.sort(function (x, y) { return y.height - x.height; });
   const seenH = {};
@@ -529,6 +534,23 @@ async function expandStreams(streams, referer) {
     seenH[v.height] = 1; return true;
   });
   return deduped.length ? deduped : out.slice(0, 1);
+}
+
+function cacheVariants(link, variants, referer) {
+  try { Widget.storage.set("javrate:variants:" + link,
+    JSON.stringify({ t: Date.now(), variants: variants, referer: referer || link })); } catch (e) {}
+}
+function cachedVariants(link) {
+  try {
+    const raw = Widget.storage.get("javrate:variants:" + link);
+    if (!raw) return null;
+    const o = typeof raw === "string" ? JSON.parse(raw) : raw;
+    // Signature TTL ~30s; serve from cache only while safely fresh so
+    // loadResource answers instantly (like MissAV's cache hit) instead of
+    // refetching detail+player under Rex's resource aggregation.
+    if (o && o.variants && o.variants.length && Date.now() - o.t < 25000) return o;
+  } catch (e) {}
+  return null;
 }
 
 // Playback resources: one entry per quality. Rex guide example:
@@ -567,6 +589,14 @@ async function loadResource(params) {
     } catch (e) { return []; }
   }
   link = "https://www.javrate.com/movie/detail/" + m[1] + ".html";
+  const hit = cachedVariants(link);
+  if (hit) {
+    return hit.variants.map(function (v) {
+      return { name: "JavRate", url: v.url,
+        description: v.height ? v.height + "P" : "自动画质",
+        customHeaders: { Referer: hit.referer || link, "User-Agent": UA } };
+    });
+  }
   let info = null, list = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -577,11 +607,11 @@ async function loadResource(params) {
     if (list.some(function (v) { return v.height > 0; })) break;
   }
   if (!list.length) return [];
+  cacheVariants(link, list, info ? info.referer : link);
   return list.map(function (v) {
     const q = v.height ? v.height + "P" : "自动画质";
     return { name: "JavRate", url: v.url,
       description: q,
-      playerType: "app",
       customHeaders: { Referer: info ? info.referer : link, "User-Agent": UA } };
   });
 }
@@ -730,6 +760,18 @@ async function loadDetail(link) {
   const desc = (ld.description || $("meta[property='og:description']").attr("content") || "").trim();
   const info = await getStreams(link, html);
   const streams = info.streams;
+  // Default playback = highest actual variant (player page only embeds
+  // playlist + 720p/video, so streams[0] was 720 = lowest; master has 1080).
+  let defaultUrl = streams[0];
+  if (streams.length) {
+    try {
+      const variants = await expandStreams(streams, info.referer);
+      if (variants.length) {
+        defaultUrl = variants[0].url;
+        cacheVariants(link, variants, info.referer);
+      }
+    } catch (e) { /* keep streams[0] */ }
+  }
   if (!streams.length) {
     throw new Error("未找到播放源：播放器 iframe 未返回直链，可能需先在 Rex 内置浏览器打开该站过验证，或站点结构已变化");
   }
@@ -844,12 +886,12 @@ async function loadDetail(link) {
     genreItems: genreItems.length ? genreItems : undefined,
     genreTitle: genreItems.length ? genreItems.map(function (g) { return g.title; }).join(" · ") : undefined,
     relatedItems: relatedItems.length ? relatedItems : undefined,
-    videoUrl: streams[0], playerType: "app",
+    videoUrl: defaultUrl, playerType: "app",
     customHeaders: streamHeaders(info.referer),
     // Single episode only; quality variants are playback resources via loadResource.
     episodeItems: [{
       id: (selfId || link) + "-1", type: "url", link: link, title: "正片",
-      season: 1, episode: 1, videoUrl: streams[0], playerType: "app",
+      season: 1, episode: 1, videoUrl: defaultUrl, playerType: "app",
       posterPath: cover, coverUrl: cover,
       customHeaders: streamHeaders(info.referer)
     }]
