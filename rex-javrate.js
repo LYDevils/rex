@@ -6,17 +6,12 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.13",
+  version: "1.4.14",
   requiredVersion: "0.0.7",
   contentType: "video",
-  detailCacheDuration: 1,
   description: "JavRate 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://www.javrate.com",
-  globalParams: [
-    { name: "baseUrl", title: "站点地址", type: "input",
-      placeholders: [{ title: "默认", value: "https://www.javrate.com" }] }
-  ],
   modules: [
     { id: "home", title: "首页", functionName: "load_home", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new", title: "最新A片", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -26,11 +21,11 @@ var WidgetMetadata = {
     { id: "demosaic", title: "无码破解", functionName: "load_demosaic", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "chinese", title: "国产AV", functionName: "load_chinese", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "subtitle", title: "中文字幕", functionName: "load_subtitle", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "actors", title: "AV女优", functionName: "load_actors", type: "video", params: [{ name: "page", title: "页码", type: "page" }], cacheDuration: 0 },
-    { id: "issuers", title: "A片厂商", functionName: "load_issuers", type: "video", params: [{ name: "page", title: "页码", type: "page" }], cacheDuration: 0 },
-    { id: "keywords", title: "全部标签", functionName: "load_keywords", type: "video", params: [], cacheDuration: 0 },
-    { id: "moviesets", title: "全部专辑", functionName: "load_moviesets", type: "video", params: [{ name: "page", title: "页码", type: "page" }], cacheDuration: 0 },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 5, params: [] }
+    { id: "actors", title: "AV女优", functionName: "load_actors", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "issuers", title: "A片厂商", functionName: "load_issuers", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "keywords", title: "全部标签", functionName: "load_keywords", type: "video", params: [] },
+    { id: "moviesets", title: "全部专辑", functionName: "load_moviesets", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search",
     params: [{ name: "page", title: "页码", type: "page" }] }
@@ -51,7 +46,7 @@ function base(params) {
   return ((params && params.baseUrl) || "https://www.javrate.com").replace(/\/$/, "");
 }
 
-var CF_MSG = "站点触发 Cloudflare 验证：请先在 Rex 内置浏览器打开 javrate.com 过一次验证，或在模块设置里换镜像站点地址";
+var CF_MSG = "站点触发 Cloudflare 验证：请先在 Rex 内置浏览器打开 javrate.com 过一次验证";
 
 async function fetchHtml(url, referer) {
   let r;
