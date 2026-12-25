@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.redtube",
   title: "RedTube",
-  version: "1.0.7",
+  version: "1.0.8",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "RedTube 公开页面列表、搜索与播放",
@@ -57,7 +57,10 @@ function parseList(html) {
     items.push({
       id: m[1], type: "url", link: BASE + "/" + m[1],
       title: title, posterPath: cover, coverUrl: cover,
-      durationText: dur || undefined, mediaType: "movie"
+      durationText: dur || undefined, mediaType: "movie",
+      // pix-cdn77 signed covers 403 without a Referer (black posters);
+      // Rex sends item customHeaders with poster/image loading.
+      customHeaders: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] }
     });
   }
   $("[data-testid='video-box']").each(function () {

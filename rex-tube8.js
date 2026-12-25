@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.tube8",
   title: "Tube8",
-  version: "1.0.7",
+  version: "1.0.8",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Tube8 公开页面列表、搜索与播放",
@@ -66,7 +66,10 @@ function parseList(html) {
     items.push({
       id: m[1], type: "url", link: BASE + "/porn-video/" + m[1] + "/",
       title: title, posterPath: cover, coverUrl: cover,
-      durationText: dur || undefined, mediaType: "movie"
+      durationText: dur || undefined, mediaType: "movie",
+      // pix-cdn77 signed covers 403 without a Referer (black posters);
+      // Rex sends item customHeaders with poster/image loading.
+      customHeaders: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] }
     });
   }
   $("article.video-box, .video-box").each(function () {

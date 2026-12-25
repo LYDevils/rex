@@ -1,5 +1,5 @@
 {
-  "description": "Rex 模块合集｜MissAV + JavRate + 91Porn + Jable + JAVDay + Pornhub + RedTube + SpankBang + Tube8 + xHamster + XVideos + YouPorn",
+  "description": "Rex 模块合集｜MissAV + JavRate + 91Porn + Jable + JAVDay + Pornhub + RedTube + SpankBang + Tube8 + xHamster + XVideos + YouPorn + 123AV + SupJav + Eporner + Thumbzilla + iXXX + TubeSafari + 肉视频",
   "icon": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "logo": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "name": "mia-collection",
@@ -63,7 +63,7 @@
       "requiredVersion": "0.0.7",
       "title": "Pornhub",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-pornhub.js",
-      "version": "1.0.7"
+      "version": "1.0.8"
     },
     {
       "author": "Mia",
@@ -73,7 +73,7 @@
       "requiredVersion": "0.0.7",
       "title": "RedTube",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-redtube.js",
-      "version": "1.0.7"
+      "version": "1.0.8"
     },
     {
       "author": "Mia",
@@ -93,7 +93,7 @@
       "requiredVersion": "0.0.7",
       "title": "Tube8",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-tube8.js",
-      "version": "1.0.7"
+      "version": "1.0.8"
     },
     {
       "author": "Mia",
@@ -123,7 +123,77 @@
       "requiredVersion": "0.0.7",
       "title": "YouPorn",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-youporn.js",
-      "version": "1.0.7"
+      "version": "1.0.8"
+    },
+    {
+      "author": "Mia",
+      "description": "123AV 列表、搜索与播放",
+      "icon": "",
+      "id": "com.mia.123av",
+      "requiredVersion": "0.0.7",
+      "title": "123AV",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-123av.js",
+      "version": "1.0.0"
+    },
+    {
+      "author": "Mia",
+      "description": "SupJav 列表、搜索与播放（Cloudflare 未验证）",
+      "icon": "",
+      "id": "com.mia.supjav",
+      "requiredVersion": "0.0.7",
+      "title": "SupJav",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-supjav.js",
+      "version": "1.0.0"
+    },
+    {
+      "author": "Mia",
+      "description": "Eporner 列表、搜索与播放",
+      "icon": "",
+      "id": "com.mia.eporner",
+      "requiredVersion": "0.0.7",
+      "title": "Eporner",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-eporner.js",
+      "version": "1.0.0"
+    },
+    {
+      "author": "Mia",
+      "description": "Thumbzilla 列表、搜索与播放",
+      "icon": "",
+      "id": "com.mia.thumbzilla",
+      "requiredVersion": "0.0.7",
+      "title": "Thumbzilla",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-thumbzilla.js",
+      "version": "1.0.0"
+    },
+    {
+      "author": "Mia",
+      "description": "iXXX 聚合列表、搜索与播放（未实测）",
+      "icon": "",
+      "id": "com.mia.ixxx",
+      "requiredVersion": "0.0.7",
+      "title": "iXXX",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-ixxx.js",
+      "version": "1.0.0"
+    },
+    {
+      "author": "Mia",
+      "description": "TubeSafari 聚合列表、搜索与播放（未实测）",
+      "icon": "",
+      "id": "com.mia.tubesafari",
+      "requiredVersion": "0.0.7",
+      "title": "TubeSafari",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-tubesafari.js",
+      "version": "1.0.0"
+    },
+    {
+      "author": "Mia",
+      "description": "肉视频 列表、搜索与播放（PNG-HLS 可能无法直接播放）",
+      "icon": "",
+      "id": "com.mia.rouvideo",
+      "requiredVersion": "0.0.7",
+      "title": "肉视频",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-rouvideo.js",
+      "version": "1.0.0"
     }
   ]
 }
