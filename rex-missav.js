@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.17",
+  version: "1.4.18",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -710,9 +710,9 @@ async function loadDetail(link) {
   if (durationSec) head.push("时长：" + fmtDuration(durationSec));
   if (origTitle && title.indexOf(origTitle) < 0) head.push("原标题：" + origTitle);
   const description = head.join("\n") + (desc ? "\n\n" + desc : "");
-  // Trial (2026-12-25): episodeItems same season/episode, one per quality
-  // tier, to see if Rex groups them as media versions like Emby. Guide has
-  // no mediaSources/streamItems field; cross-site loadResource kept for now.
+  // Trial (2026-12-25): episodeItems one season per quality tier (same
+  // season/episode was deduped by Rex to a single item). Cross-site
+  // loadResource kept for now.
   let tierUrls = streams.filter(function (u) { return qualityNum(u) > 0; });
   try {
     const master = streams.filter(function (u) { return /playlist\.m3u8/i.test(u); })[0];
@@ -722,12 +722,12 @@ async function loadDetail(link) {
     }
   } catch (e) {}
   tierUrls = tierUrls.sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
-  const episodeItems = (tierUrls.length ? tierUrls : [streams[0]]).map(function (u) {
+  const episodeItems = (tierUrls.length ? tierUrls : [streams[0]]).map(function (u, i) {
     const q = qualityNum(u);
     return {
       id: slug + "-1" + (q ? "-" + q : ""), type: "url", link: link,
       title: q ? "正片 " + q + "P" : "正片",
-      season: 1, episode: 1, videoUrl: u,
+      season: i + 1, episode: 1, videoUrl: u,
       posterPath: cover, coverUrl: cover,
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
     };

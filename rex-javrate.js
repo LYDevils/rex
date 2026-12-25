@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.22",
+  version: "1.4.23",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -999,8 +999,8 @@ async function loadDetail(link) {
   if (uploadDate) head.push("上架日期：" + uploadDate);
   if (durationSec) head.push("时长：" + fmtDuration(durationSec));
   if (ld.subtitleLanguage) head.push("字幕：" + ld.subtitleLanguage);
-  // Trial (2026-12-25): episodeItems same season/episode per quality tier
-  // (Emby-style versions test); cross-site loadResource kept for now.
+  // Trial (2026-12-25): episodeItems one season per quality tier (same
+  // season/episode was deduped by Rex); cross-site loadResource kept.
   const subList = (info.subtitles && info.subtitles.length)
     ? info.subtitles.map(function (sub) {
         return { url: sub.url, title: sub.title || "中文字幕",
@@ -1009,12 +1009,12 @@ async function loadDetail(link) {
       })
     : undefined;
   const episodeItems = (tierVariants.length ? tierVariants : [{ url: defaultUrl, height: 0 }])
-    .map(function (v) {
+    .map(function (v, i) {
       return {
         id: (selfId || link) + "-1" + (v.height ? "-" + v.height : ""),
         type: "url", link: link,
         title: v.height ? "正片 " + v.height + "P" : "正片",
-        season: 1, episode: 1, videoUrl: v.url, playerType: "app",
+        season: i + 1, episode: 1, videoUrl: v.url, playerType: "app",
         posterPath: cover, coverUrl: cover,
         customHeaders: streamHeaders(info.referer),
         externalSubtitles: subList
