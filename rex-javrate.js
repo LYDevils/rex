@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.14",
+  version: "1.4.15",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -555,7 +555,7 @@ function cachedVariants(link) {
 // her device): plain name, description "1080P", no undocumented fields.
 // Resolve the film from ANY param form Rex may pass (guide: id/type/
 // seriesName/episodeName/season/episode/link, all strings): detail link,
-// episode id "<uuid>-1", bare uuid, or 番号 inside seriesName/title.
+// episode id "<uuid>-1", or bare uuid.
 // Only return [] when nothing identifies a JavRate film (other modules'
 // detail pages must not get our resources).
 async function loadResource(params) {
@@ -569,20 +569,11 @@ async function loadResource(params) {
     if (UUID_RE.test(id)) m = [null, id];
     else if (UUID_RE.test(link)) m = [null, link];
   }
-  if (!m) {
-    // 番号 fallback: search the site, take the first film.
-    const text = [params.seriesName, params.episodeName, params.title]
-      .filter(Boolean).join(" ");
-    const cm = text.match(/[A-Za-z]{2,6}-\d{2,5}/);
-    if (!cm) return [];
-    try {
-      const items = parseList(await fetchHtml(
-        "https://www.javrate.com/search/" + encodeURIComponent(cm[0].toLowerCase()),
-        "https://www.javrate.com/"), "https://www.javrate.com");
-      if (!items.length || !UUID_RE.test(items[0].id)) return [];
-      m = [null, items[0].id];
-    } catch (e) { return []; }
-  }
+  // No 番号/seriesName search fallback: Rex aggregates resources across
+  // modules, so answering by 番号 made JavRate resources appear inside
+  // MissAV details (Mia device 2026-12-25). Only a javrate detail link
+  // or a UUID id identifies our film; anything else returns [].
+  if (!m) return [];
   link = "https://www.javrate.com/movie/detail/" + m[1] + ".html";
   const hit = cachedVariants(link);
   if (hit) {
