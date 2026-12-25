@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.19",
+  version: "1.4.20",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -104,6 +104,41 @@ function parseList(html) {
 }
 
 
+// List dedupe by 番号: same film often appears twice (censored +
+// uncensored-leak, sometimes chinese-subtitle). Keep one entry per code,
+// preferring the uncensored version, title marked 无码. Applied only at
+// list entry points -- parseList itself stays raw because detail version
+// merging / cross-site resources need every version.
+function dedupeList(items) {
+  const out = [], pos = {};
+  const score = function (it) {
+    const slug = String(it.id || "").toLowerCase();
+    let sc = 0;
+    if (/-uncensored(-leak)?($|-)/.test(slug) || it.genreTitle === "无码") sc += 4;
+    if (/-chinese-subtitle($|-)/.test(slug)) sc += 2;
+    if (/-english-subtitle($|-)/.test(slug)) sc += 1;
+    return sc;
+  };
+  (items || []).forEach(function (it) {
+    const slug = String(it.id || "").toLowerCase();
+    const base = slug.replace(/-(uncensored-leak|uncensored|chinese-subtitle|english-subtitle)$/, "");
+    const cm = base.match(/^([a-z]{2,10})-?(\d{2,6})$/);
+    const key = cm ? cm[1] + "-" + cm[2] : base;
+    if (!key) { out.push(it); return; }
+    if (pos[key] == null) { pos[key] = out.length; out.push(it); return; }
+    if (score(it) > score(out[pos[key]])) out[pos[key]] = it;
+  });
+  out.forEach(function (it) {
+    if (score(it) >= 4 && !/无码|無碼/.test(it.title || "")) {
+      it.title = /^[A-Za-z]{2,10}-?\d{2,6}\b/.test(it.title || "")
+        ? it.title.replace(/^([A-Za-z]{2,10}-?\d{2,6})\b/, "$1 无码")
+        : (it.title || "") + " 无码";
+    }
+  });
+  return out;
+}
+
+
 // Rex genre/peoples click: detail page uses genreItems/peoples id to open a
 // list; the list entry receives genreId/peopleId params, NOT loadDetail(link).
 // Ids are site paths (/cn/genres/<slug>, /cn/actresses/<name>,
@@ -160,7 +195,7 @@ async function loadFilterList(params) {
   const page = Number(params.page) || 1;
   const url = "https://missav.mrst.one" + encodeURI(safeDecode(path)) +
     (page > 1 ? "?page=" + page : "");
-  const items = parseList(await fetchHtml(url));
+  const items = dedupeList(parseList(await fetchHtml(url)));
   if (!items.length) throw new Error("该分类/人物页面没有解析到影片：" + safeDecode(path));
   return items;
 }
@@ -170,7 +205,7 @@ async function loadCatalog(params) {
   const category = params.category || "new";
   const page = Number(params.page) || 1;
   const url = BASE + "/" + category + (page > 1 ? "?page=" + page : "");
-  return parseList(await fetchHtml(url));
+  return dedupeList(parseList(await fetchHtml(url)));
 }
 
 async function load_new(params) { return loadCatalog(Object.assign({}, params, { category: "new" })); }
@@ -244,7 +279,7 @@ async function search(params) {
   if (!kw) return [];
   const page = Number(params.page) || 1;
   const url = BASE + "/search/" + encodeURIComponent(kw) + (page > 1 ? "?page=" + page : "");
-  return parseList(await fetchHtml(url));
+  return dedupeList(parseList(await fetchHtml(url)));
 }
 
 // Dean Edwards packer unpack (player source is packed in detail page)
@@ -544,7 +579,7 @@ async function loadDetail(link) {
       name = { "uncensored-leak": "无码", "chinese-subtitle": "中文字幕" }[cat[1]] ||
         safeDecode(cat[1].replace(/^search\//, ""));
     }
-    const children = parseList(listHtml);
+    const children = dedupeList(parseList(listHtml));
     // Rex video detail renders relatedItems; childItems alone is only
     // documented for music albumList, so provide both.
     return { id: listId, type: "url", link: link, title: name,
@@ -652,7 +687,7 @@ async function loadDetail(link) {
         if (!avatar) avatar = $a("meta[property='og:image']").attr("content") || "";
         if (avatar) peoples[0].avatar = avatar;
       }
-      relatedItems = parseList(pageHtml).filter(function (it) { return it.id !== slug; }).slice(0, 12);
+      relatedItems = dedupeList(parseList(pageHtml).filter(function (it) { return it.id !== slug; })).slice(0, 12);
       if (relatedItems.length) break;
     } catch (e) { /* degrade: no related */ }
   }
