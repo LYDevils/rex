@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.22",
+  version: "1.4.23",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -406,13 +406,27 @@ async function loadResource(params) {
       if (!versions.length) return [];
       const out = [];
       for (const h of versions) {
-        let st = extractStreams(await fetchHtml(h.it.link));
+        const dHtml = await fetchHtml(h.it.link);
+        let st = extractStreams(dHtml);
+        // Brief synopsis appended to resource name (description must stay
+        // the quality group key); panel then shows more than name+URL.
+        let brief = "";
+        try {
+          const $d = Widget.html.load(dHtml); const inf = parseInfoRows($d);
+          const pk = function(){ for (let i=0;i<arguments.length;i++){ const r=inf[arguments[i]]; if(r&&(r.value||(r.links[0]&&r.links[0].title))) return r.links[0]&&r.links[0].title?r.links[0].title:r.value; } return ""; };
+          const parts = [];
+          const mk = pk("发行商","發行商","厂商","廠商"); if (mk) parts.push("厂商：" + mk);
+          const rd = (pk("发行日期","發行日期")||"").slice(0,10); if (rd) parts.push("发片：" + rd);
+          const dr = pk("导演","導演"); if (dr) parts.push("导演：" + dr);
+          const ac = pk("女优","女優","演员","演員"); if (ac) parts.push(ac);
+          brief = parts.join(" · ");
+        } catch (e) {}
         const pl = st.filter(function(u){return /playlist\.m3u8/.test(u);})[0];
         if (pl) { const vars = await variantsFromPlaylist(pl); if (vars.length) st = vars; }
         if (st.length) { cacheStreams(h.it.link, st); cacheStreamUrls(st); }
         st.filter(function(u){return qualityNum(u)>0;})
           .sort(function(x,y){return qualityNum(y)-qualityNum(x);})
-          .forEach(function(u){ out.push({ name: "MissAV · " + crossCode + " " + h.v.label, url: u,
+          .forEach(function(u){ out.push({ name: "MissAV · " + crossCode + " " + h.v.label + (brief ? "｜" + brief : ""), url: u,
             description: qualityNum(u) + "P",
             customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] } }); });
       }

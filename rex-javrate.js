@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.27",
+  version: "1.4.28",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -676,10 +676,24 @@ async function loadResource(params) {
           const out=[];
           for (const h of versions) {
             try {
-              const info2 = await getStreams(h.it.link);
+              const dHtml = await fetchHtml(h.it.link, b + "/");
+              const info2 = await getStreams(h.it.link, dHtml);
+              // Brief synopsis in resource name; description stays quality.
+              let brief = "";
+              try {
+                const ld2 = parseJsonLd(dHtml); const parts = [];
+                const plain = dHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+                const im = plain.match(/(?:出品廠商|出品厂商|廠商|厂商)[:：]\s*([^\s]{1,30})/);
+                if (im) parts.push("厂商：" + im[1]);
+                const dm = plain.match(/(?:發片日期|发片日期|發行日期|发行日期)[:：]\s*(\d{4}[-年/]\d{1,2}[-月/]\d{1,2})/);
+                const dt = dm ? dm[1] : String(ld2.uploadDate || "").slice(0, 10);
+                if (dt) parts.push("发片：" + dt);
+                if (Array.isArray(ld2.actor) && ld2.actor.length) parts.push(ld2.actor.map(function(a){return a&&a.name;}).filter(Boolean).slice(0,2).join("、"));
+                brief = parts.join(" · ");
+              } catch (e) {}
               const list2 = await expandStreams(info2.streams, info2.referer);
               list2.filter(function(v){return v.height>0;}).forEach(function(v){
-                out.push({ name: "JavRate · " + crossCode + " " + h.v.label, url: v.url,
+                out.push({ name: "JavRate · " + crossCode + " " + h.v.label + (brief ? "｜" + brief : ""), url: v.url,
                   description: v.height + "P",
                   customHeaders: { Referer: info2.referer || h.it.link, "User-Agent": UA } }); });
             } catch(e) {}
