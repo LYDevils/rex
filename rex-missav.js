@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.14",
+  version: "1.4.15",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -664,7 +664,28 @@ async function loadDetail(link) {
   if (durationSec) head.push("时长：" + fmtDuration(durationSec));
   if (origTitle && title.indexOf(origTitle) < 0) head.push("原标题：" + origTitle);
   const description = head.join("\n") + (desc ? "\n\n" + desc : "");
-  // Single episode only; quality variants are playback resources via loadResource.
+  // Trial (2026-12-25): episodeItems same season/episode, one per quality
+  // tier, to see if Rex groups them as media versions like Emby. Guide has
+  // no mediaSources/streamItems field; cross-site loadResource kept for now.
+  let tierUrls = streams.filter(function (u) { return qualityNum(u) > 0; });
+  try {
+    const master = streams.filter(function (u) { return /playlist\.m3u8/i.test(u); })[0];
+    if (master) {
+      const vars = (await variantsFromPlaylist(master)).filter(function (u) { return qualityNum(u) > 0; });
+      if (vars.length > tierUrls.length) tierUrls = vars;
+    }
+  } catch (e) {}
+  tierUrls = tierUrls.sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
+  const episodeItems = (tierUrls.length ? tierUrls : [streams[0]]).map(function (u) {
+    const q = qualityNum(u);
+    return {
+      id: slug + "-1" + (q ? "-" + q : ""), type: "url", link: link,
+      title: q ? "正片 " + q + "P" : "正片",
+      season: 1, episode: 1, videoUrl: u,
+      posterPath: cover, coverUrl: cover,
+      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
+    };
+  });
   return {
     id: slug, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover, backdropPaths: extractStills(html, cover),
@@ -678,11 +699,6 @@ async function loadDetail(link) {
     relatedItems: relatedItems.length ? relatedItems : undefined,
     videoUrl: streams[0],
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
-    episodeItems: [{
-      id: slug + "-1", type: "url", link: link, title: "正片",
-      season: 1, episode: 1, videoUrl: streams[0],
-      posterPath: cover, coverUrl: cover,
-      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
-    }]
+    episodeItems: episodeItems
   };
 }

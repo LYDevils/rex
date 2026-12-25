@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.19",
+  version: "1.4.20",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -840,9 +840,11 @@ async function loadDetail(link) {
   // Default playback = highest actual variant (player page only embeds
   // playlist + 720p/video, so streams[0] was 720 = lowest; master has 1080).
   let defaultUrl = streams[0];
+  let tierVariants = [];
   if (streams.length) {
     try {
       const variants = await expandStreams(streams, info.referer);
+      tierVariants = variants;
       if (variants.length) {
         defaultUrl = variants[0].url;
         cacheVariants(link, variants, info.referer);
@@ -949,6 +951,27 @@ async function loadDetail(link) {
   if (uploadDate) head.push("上架日期：" + uploadDate);
   if (durationSec) head.push("时长：" + fmtDuration(durationSec));
   if (ld.subtitleLanguage) head.push("字幕：" + ld.subtitleLanguage);
+  // Trial (2026-12-25): episodeItems same season/episode per quality tier
+  // (Emby-style versions test); cross-site loadResource kept for now.
+  const subList = (info.subtitles && info.subtitles.length)
+    ? info.subtitles.map(function (sub) {
+        return { url: sub.url, title: sub.title || "中文字幕",
+          language: sub.lang || "zh-hant", isDefault: !!sub.isDefault,
+          customHeaders: { Referer: info.referer || link, "User-Agent": UA } };
+      })
+    : undefined;
+  const episodeItems = (tierVariants.length ? tierVariants : [{ url: defaultUrl, height: 0 }])
+    .map(function (v) {
+      return {
+        id: (selfId || link) + "-1" + (v.height ? "-" + v.height : ""),
+        type: "url", link: link,
+        title: v.height ? "正片 " + v.height + "P" : "正片",
+        season: 1, episode: 1, videoUrl: v.url, playerType: "app",
+        posterPath: cover, coverUrl: cover,
+        customHeaders: streamHeaders(info.referer),
+        externalSubtitles: subList
+      };
+    });
   const cleanDesc = desc.replace(/^【在[綫线]觀看】/, "").trim();
   const description = head.join("\n") + (cleanDesc ? "\n\n" + cleanDesc : "");
   return {
@@ -972,19 +995,6 @@ async function loadDetail(link) {
             customHeaders: { Referer: info.referer || link, "User-Agent": UA } };
         })
       : undefined,
-    // Single episode only; quality variants are playback resources via loadResource.
-    episodeItems: [{
-      id: (selfId || link) + "-1", type: "url", link: link, title: "正片",
-      season: 1, episode: 1, videoUrl: defaultUrl, playerType: "app",
-      posterPath: cover, coverUrl: cover,
-      customHeaders: streamHeaders(info.referer),
-      externalSubtitles: (info.subtitles && info.subtitles.length)
-        ? info.subtitles.map(function (sub) {
-            return { url: sub.url, title: sub.title || "中文字幕",
-              language: sub.lang || "zh-hant", isDefault: !!sub.isDefault,
-              customHeaders: { Referer: info.referer || link, "User-Agent": UA } };
-          })
-        : undefined
-    }]
+    episodeItems: episodeItems
   };
 }
