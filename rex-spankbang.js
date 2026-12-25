@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.spankbang",
   title: "SpankBang",
-  version: "1.0.8",
+  version: "1.0.9",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "SpankBang 公开页面列表、搜索与播放",
@@ -45,21 +45,29 @@ var HEADERS = {
 async function fetchHtml(url) {
   // Verified 2026-12-25 via Loon: Cloudflare 403 "Just a moment" is
   // intermittent per request (same URL may pass on retry); Widget.http
-  // throws on 403 before the body check, so retry both shapes.
+  // throws on 403 before the body check, so retry both shapes. CF also
+  // drops the connection outright on some attempts (terminated / socket
+  // closed / EOF, no HTTP status) -- those are the same interception,
+  // not a parse bug, so retry them too instead of surfacing raw errors.
   let lastErr = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  let sawCf = false;
+  for (let attempt = 0; attempt < 4; attempt++) {
     try {
       const r = await Widget.http.get(url, { headers: HEADERS });
       const html = typeof r.data === "string" ? r.data : String(r.data || "");
-      if (!/<title[^>]*>\s*Just a moment/i.test(html)) return html;
+      if (!/<title[^>]*>\s*Just a moment|challenge-platform|_cf_chl/i.test(html)) return html;
+      sawCf = true;
       lastErr = new Error("SpankBang 被 Cloudflare 拦截，请确认当前网络/代理可访问 spankbang.com");
     } catch (e) {
-      if (!/403|429/.test(String(e && e.message))) throw e;
-      lastErr = new Error("SpankBang 被 Cloudflare 拦截，请确认当前网络/代理可访问 spankbang.com");
+      const msg = String(e && e.message);
+      if (/403|429/.test(msg)) sawCf = true;
+      else if (!/terminated|fetch failed|socket|eof|timeout|timed out|network|connection|reset|aborted|closed|-100[15]\b/i.test(msg)) throw e;
+      lastErr = e;
     }
-    if (attempt < 2) await new Promise(function (resolve) { setTimeout(resolve, 600); });
+    if (attempt < 3) await new Promise(function (resolve) { setTimeout(resolve, 600); });
   }
-  throw lastErr;
+  if (sawCf) throw new Error("SpankBang 被 Cloudflare 拦截，请确认当前网络/代理可访问 spankbang.com");
+  throw new Error("SpankBang 连接被重置（疑似 Cloudflare 拦截），请确认当前网络/代理可访问 spankbang.com 后重试");
 }
 
 function absUrl(u) {

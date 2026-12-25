@@ -33,7 +33,7 @@
       "requiredVersion": "0.0.7",
       "title": "91Porn",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-91porn.js",
-      "version": "1.0.7"
+      "version": "1.0.8"
     },
     {
       "author": "Mia",
@@ -43,7 +43,7 @@
       "requiredVersion": "0.0.7",
       "title": "Jable",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-jable.js",
-      "version": "1.0.11"
+      "version": "1.0.12"
     },
     {
       "author": "Mia",
@@ -83,7 +83,7 @@
       "requiredVersion": "0.0.7",
       "title": "SpankBang",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-spankbang.js",
-      "version": "1.0.8"
+      "version": "1.0.9"
     },
     {
       "author": "Mia",
@@ -143,7 +143,7 @@
       "requiredVersion": "0.0.7",
       "title": "SupJav",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-supjav.js",
-      "version": "1.0.0"
+      "version": "1.0.1"
     },
     {
       "author": "Mia",
@@ -153,7 +153,7 @@
       "requiredVersion": "0.0.7",
       "title": "Eporner",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-eporner.js",
-      "version": "1.0.0"
+      "version": "1.0.1"
     },
     {
       "author": "Mia",
@@ -173,7 +173,7 @@
       "requiredVersion": "0.0.7",
       "title": "iXXX",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-ixxx.js",
-      "version": "1.0.0"
+      "version": "1.0.1"
     },
     {
       "author": "Mia",

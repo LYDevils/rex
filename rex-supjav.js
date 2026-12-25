@@ -9,7 +9,7 @@
 var WidgetMetadata = {
   id: "com.mia.supjav",
   title: "SupJav",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "SupJav 公开页面列表、搜索与播放",
@@ -36,11 +36,26 @@ var HEADERS = {
   "Accept-Language": "zh-CN,zh;q=0.9"
 };
 
+var CF_MSG = "站点触发 Cloudflare 验证：请先在 Rex 内置浏览器打开 supjav.com 过一次验证";
+
 async function fetchHtml(url, referer) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
-  const r = await Widget.http.get(url, { headers: headers });
-  return typeof r.data === "string" ? r.data : String(r.data || "");
+  let r;
+  try {
+    r = await Widget.http.get(url, { headers: headers });
+  } catch (e) {
+    if (/403|429/.test(String(e && e.message))) throw new Error(CF_MSG);
+    throw e;
+  }
+  const html = typeof r.data === "string" ? r.data : String(r.data || "");
+  // Cloudflare interstitial (403 "Just a moment...") otherwise parses as an
+  // empty list with no explanation. Title check only: normal pages also
+  // carry challenge-platform scripts.
+  if (/<title>\s*(Just a moment|Attention Required)/i.test(html.slice(0, 8000))) {
+    throw new Error(CF_MSG);
+  }
+  return html;
 }
 function cleanText(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
 

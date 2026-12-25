@@ -3,7 +3,7 @@
 var WidgetMetadata = {
   id: "com.mia.91porn",
   title: "91Porn",
-  version: "1.0.7",
+  version: "1.0.8",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "91Porn 公开页面列表、搜索与播放（新片游客限看）",
@@ -38,13 +38,15 @@ async function fetchHtml(url, referer) {
   return typeof r.data === "string" ? r.data : String(r.data || "");
 }
 
+// Card links are view_video.php, except the hd category which uses
+// view_video_hd.php; match the common prefix or hd parses as empty.
 function parseList(html) {
   const $ = Widget.html.load(html);
   const items = [];
   const seen = {};
   $("article.vitem").each(function () {
     const card = $(this);
-    const a = card.find("a[href*='view_video.php']").first();
+    const a = card.find("a[href*='view_video']").first();
     const href = (a.attr("href") || "").replace(/&amp;/g, "&");
     const m = href.match(/viewkey=([A-Za-z0-9]+)/);
     if (!m || seen[m[1]]) return;
@@ -65,7 +67,7 @@ function parseList(html) {
   // Search results (search_result.php) use div.well cards, not article.vitem.
   $("div.well.well-sm").each(function () {
     const card = $(this);
-    const a = card.find("a[href*='view_video.php']").first();
+    const a = card.find("a[href*='view_video']").first();
     const href = (a.attr("href") || "").replace(/&amp;/g, "&");
     const m = href.match(/viewkey=([A-Za-z0-9]+)/);
     if (!m || seen[m[1]]) return;
@@ -337,7 +339,7 @@ function parseRelated(html, selfId) {
     const seen = {};
     $("div.well.well-sm").each(function () {
       const card = $(this);
-      const a = card.find("a[href*='view_video.php']").first();
+      const a = card.find("a[href*='view_video']").first();
       const href = (a.attr("href") || "").replace(/&amp;/g, "&");
       const m = href.match(/viewkey=([A-Za-z0-9]+)/);
       if (!m || seen[m[1]]) return;
@@ -426,7 +428,21 @@ async function loadDetail(link) {
   const cover = $("video").first().attr("poster") ||
     $("meta[property='og:image']").attr("content") || "";
   const streams = extractStreams(html);
-  if (!streams.length) throw new Error("未找到播放源（可能需要登录或站点结构已变化）");
+  if (!streams.length) {
+    // view_video_hd.php pages omit the 仅限登录 marker even when guest-
+    // blocked; the plain view_video.php variant of the same link has it.
+    if (link.indexOf("view_video_hd.php") >= 0) {
+      try {
+        const alt = await fetchHtml(link.replace("view_video_hd.php", "view_video.php"), BASE + "/v.php");
+        if (alt.indexOf("仅限登录") >= 0) {
+          throw new Error("该视频仅限登录用户观看，游客只能看 14 天前的视频");
+        }
+      } catch (e) {
+        if (String(e && e.message).indexOf("仅限登录") >= 0) throw e;
+      }
+    }
+    throw new Error("未找到播放源（可能需要登录或站点结构已变化）");
+  }
   const extra = detailExtra(html, $, viewkey);
   // Cache with the full brief so loadResource own/cached/CDN answers
   // carry the synopsis in the resource name, not a bare "91Porn".

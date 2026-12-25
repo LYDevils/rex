@@ -8,7 +8,7 @@
 var WidgetMetadata = {
   id: "com.mia.eporner",
   title: "Eporner",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Eporner 公开页面列表、搜索与播放",
@@ -115,8 +115,30 @@ var HEADERS = {
 };
 
 async function fetchHtml(url) {
-  const r = await Widget.http.get(url, { headers: HEADERS });
-  return typeof r.data === "string" ? r.data : String(r.data || "");
+  // Age-verification gate (2026-12-25 实测): some egress regions get a
+  // 200 "Age verification" page (account + AI age check) instead of the
+  // listing, intermittently per request/backend; parsing it silently
+  // yielded an empty list. Retry a few times, then fail with the real
+  // reason so switching proxy region is the obvious fix. Transient
+  // network errors retry the same way.
+  let lastErr = null;
+  let sawGate = false;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const r = await Widget.http.get(url, { headers: HEADERS });
+      const html = typeof r.data === "string" ? r.data : String(r.data || "");
+      if (!/<title[^>]*>\s*Age verification|agegate-page/i.test(html)) return html;
+      sawGate = true;
+      lastErr = new Error("Eporner 年龄验证拦截（当前出口地区要求账号验龄），请切换代理节点/地区后重试");
+    } catch (e) {
+      const msg = String(e && e.message);
+      if (!/403|429|terminated|fetch failed|socket|eof|timeout|timed out|network|connection|reset|aborted|closed|-100[15]\b/i.test(msg)) throw e;
+      lastErr = e;
+    }
+    if (attempt < 3) await new Promise(function (resolve) { setTimeout(resolve, 600); });
+  }
+  if (sawGate) throw new Error("Eporner 年龄验证拦截（当前出口地区要求账号验龄），请切换代理节点/地区后重试");
+  throw lastErr;
 }
 
 function absUrl(u) {

@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "iXXX 聚合搜索公开页面列表、搜索与播放（外站来源解析直链）",
@@ -212,6 +212,8 @@ async function loadCatalog(params) {
   var items = parseList(await fetchHtml(listUrl(params.path, page)));
   if (!items.length && params.path.indexOf("/c/") === 0)
     items = await searchList(params.path.slice(3).replace(/-/g, " "), page);
+  if (!items.length && page <= 1)
+    throw new Error("iXXX 没有解析到影片（可能被 Cloudflare/年龄确认拦截），请确认当前网络/代理可访问 ixxx.com 后重试");
   return items;
 }
 async function load_rating(params) { return loadCatalog(Object.assign({}, params, { path: "/rating" })); }
@@ -318,8 +320,31 @@ async function fetchText(url, referer) {
   var headers = {};
   for (var k in HEADERS) headers[k] = HEADERS[k];
   if (referer) headers.Referer = referer;
-  var r = await Widget.http.get(url, { headers: headers });
-  return typeof r.data === "string" ? r.data : String(r.data || "");
+  // ixxx.com itself sits behind Cloudflare (2026-12-25 实测: 403
+  // "Just a moment" alternating with dropped connections, intermittent
+  // per request like SpankBang). Retry own-host requests a few times
+  // and fail with the real reason; upstream tube fetches stay single-shot.
+  var ownHost = /^https?:\/\/([a-z0-9-]+\.)?ixxx\.com\//i.test(String(url || ""));
+  var attempts = ownHost ? 4 : 1;
+  var lastErr = null, sawCf = false;
+  for (var attempt = 0; attempt < attempts; attempt++) {
+    try {
+      var r = await Widget.http.get(url, { headers: headers });
+      var text = typeof r.data === "string" ? r.data : String(r.data || "");
+      if (!ownHost || !/<title[^>]*>\s*Just a moment|challenge-platform|_cf_chl/i.test(text)) return text;
+      sawCf = true;
+      lastErr = new Error("iXXX 被 Cloudflare 拦截，请确认当前网络/代理可访问 ixxx.com");
+    } catch (e) {
+      var msg = String(e && e.message);
+      if (ownHost && /403|429/.test(msg)) sawCf = true;
+      else if (!ownHost || !/terminated|fetch failed|socket|eof|timeout|timed out|network|connection|reset|aborted|closed|-100[15]\b/i.test(msg)) throw e;
+      lastErr = e;
+    }
+    if (attempt < attempts - 1) await new Promise(function (resolve) { setTimeout(resolve, 600); });
+  }
+  if (sawCf) throw new Error("iXXX 被 Cloudflare 拦截，请确认当前网络/代理可访问 ixxx.com");
+  if (ownHost) throw new Error("iXXX 连接被重置（疑似 Cloudflare 拦截），请确认当前网络/代理可访问 ixxx.com 后重试");
+  throw lastErr;
 }
 async function fetchHtml(url) { return fetchText(url, BASE + "/"); }
 
