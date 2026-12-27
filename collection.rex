@@ -1,5 +1,5 @@
 {
-  "description": "Rex 模块合集｜MissAV + JavRate + Pornhub + RedTube + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + MissTV + Jable + MissRun + Hanime1 + 麻豆社 + erovi + JAVDay + 肉视频",
+  "description": "Rex 模块合集｜MissAV + JavRate + Pornhub + RedTube + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + MissTV + Jable + MissRun + Hanime1 + 麻豆社 + erovi + JAVDay + RouVideo + iXXX + JavGG + JavMost",
   "icon": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "logo": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "name": "mia-collection",
@@ -184,6 +184,36 @@
       "title": "RouVideo 肉视频",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-rouvideo.js",
       "version": "1.0.3"
+    },
+    {
+      "author": "Mia",
+      "description": "iXXX 聚合搜索公开页面列表、搜索与播放（外站来源解析直链）",
+      "icon": "",
+      "id": "com.mia.ixxx",
+      "requiredVersion": "0.0.7",
+      "title": "iXXX",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-ixxx.js",
+      "version": "1.0.2"
+    },
+    {
+      "author": "Mia",
+      "description": "JavGG 公开页面列表、搜索与播放",
+      "icon": "",
+      "id": "com.mia.javgg",
+      "requiredVersion": "0.0.7",
+      "title": "JavGG",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javgg.js",
+      "version": "1.0.0"
+    },
+    {
+      "author": "Mia",
+      "description": "JavMost 公开页面列表、搜索与播放",
+      "icon": "",
+      "id": "com.mia.javmost",
+      "requiredVersion": "0.0.7",
+      "title": "JavMost",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javmost.js",
+      "version": "1.0.0"
     }
   ]
 }

@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.spankbang",
   title: "SpankBang",
-  version: "1.0.9",
+  version: "1.0.10",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "SpankBang 公开页面列表、搜索与播放",
@@ -357,7 +357,7 @@ async function loadResource(params) {
   if (!briefName) briefName = briefFromParams(params);
   return (streams || []).map(function (s) {
     return { name: briefName || SITE_TITLE, url: s.url,
-      description: s.q ? s.q + "P" : "自动画质",
+      description: s.q ? s.q + "P" : "自动画质", playerType: "app",
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"], "Cookie": HEADERS["Cookie"] } };
   });
 }
@@ -624,7 +624,7 @@ async function loadDetail(link) {
       extra.releaseDate ? "发布日期：" + extra.releaseDate : "",
       extra.views ? "观看：" + extra.views : ""
     ], desc),
-    mediaType: "movie",
+    mediaType: "movie", playerType: "app",
     peoples: extra.peoples.length ? extra.peoples : undefined,
     genreItems: extra.genreItems.length ? extra.genreItems : undefined,
     genreTitle: extra.genreItems.length ? extra.genreItems.map(function (g) { return g.title; }).join(" · ") : undefined,
@@ -642,7 +642,7 @@ async function loadDetail(link) {
         return {
           id: id + "-1" + (s.q ? "-" + s.q : ""), type: "url", link: link,
           title: s.q ? "正片 " + s.q + "P" : "正片",
-          season: i + 1, episode: 1, videoUrl: s.url,
+          season: i + 1, episode: 1, videoUrl: s.url, playerType: "app",
           posterPath: cover, coverUrl: cover,
           customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"], "Cookie": HEADERS["Cookie"] }
         };

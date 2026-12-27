@@ -5,40 +5,42 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.1",
+  version: "1.0.2",
+  detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "iXXX 聚合搜索公开页面列表、搜索与播放（外站来源解析直链）",
   author: "Mia",
   site: "https://www.ixxx.com",
   modules: [
-    { id: "rating", title: "最高评分", functionName: "load_rating", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "home", title: "首页推荐", functionName: "load_home", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "japanese", title: "日本", functionName: "load_japanese", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese", title: "中文", functionName: "load_chinese", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "无码", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "asian", title: "亚洲", functionName: "load_asian", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur", title: "素人", functionName: "load_amateur", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "milf", title: "熟女", functionName: "load_milf", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mature", title: "成熟", functionName: "load_mature", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-tits", title: "巨乳", functionName: "load_big_tits", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-ass", title: "巨臀", functionName: "load_big_ass", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pov", title: "主视角", functionName: "load_pov", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lesbian", title: "女同", functionName: "load_lesbian", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hentai", title: "里番", functionName: "load_hentai", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cartoon", title: "卡通", functionName: "load_cartoon", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cosplay", title: "角色扮演", functionName: "load_cosplay", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "creampie", title: "中出", functionName: "load_creampie", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "compilation", title: "合集", functionName: "load_compilation", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "vintage", title: "复古", functionName: "load_vintage", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "massage", title: "按摩", functionName: "load_massage", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "threesome", title: "三人", functionName: "load_threesome", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "latina", title: "拉丁", functionName: "load_latina", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ebony", title: "黑人", functionName: "load_ebony", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "homemade", title: "自拍", functionName: "load_homemade", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "rating", title: "最高评分", functionName: "load_rating", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "home", title: "首页推荐", functionName: "load_home", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "japanese", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese", title: "中文", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "asian", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "milf", title: "熟女", functionName: "load_milf", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mature", title: "成熟", functionName: "load_mature", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-tits", title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-ass", title: "巨臀", functionName: "load_big_ass", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pov", title: "主视角", functionName: "load_pov", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lesbian", title: "女同", functionName: "load_lesbian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hentai", title: "里番", functionName: "load_hentai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cartoon", title: "卡通", functionName: "load_cartoon", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cosplay", title: "角色扮演", functionName: "load_cosplay", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "creampie", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "compilation", title: "合集", functionName: "load_compilation", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "vintage", title: "复古", functionName: "load_vintage", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "massage", title: "按摩", functionName: "load_massage", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "threesome", title: "三人", functionName: "load_threesome", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "latina", title: "拉丁", functionName: "load_latina", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ebony", title: "黑人", functionName: "load_ebony", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "homemade", title: "自拍", functionName: "load_homemade", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search",
+  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -138,6 +140,10 @@ function parseList(html) {
     items.push({
       id: detailId(link), type: "url", link: link, title: title,
       posterPath: cover, coverUrl: cover,
+      backdropPath: cover || undefined,
+      backdropPaths: cover ? [cover] : undefined,
+      customHeaders: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] },
+      headers: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] },
       durationText: dur || undefined, mediaType: "movie"
     });
   });
@@ -214,6 +220,20 @@ async function loadCatalog(params) {
     items = await searchList(params.path.slice(3).replace(/-/g, " "), page);
   if (!items.length && page <= 1)
     throw new Error("iXXX 没有解析到影片（可能被 Cloudflare/年龄确认拦截），请确认当前网络/代理可访问 ixxx.com 后重试");
+  return items;
+}
+// 河北彩花入口: iXXX has no actress page, so use the site search for
+// "Saika Kawakita" (same POST/GET search as search()). If the search
+// returns nothing (or errors), fall back to the Japanese category so the
+// entry is not empty -- NOTE: that fallback is the generic Japanese
+// category, NOT 河北彩花 herself.
+async function load_kawakita_saika(params) {
+  if (hasFilterParams(params)) return resolveFilterList(params);
+  var page = Number(params.page) || 1;
+  var items = [];
+  try { items = await searchList("Saika Kawakita", page); } catch (e) {}
+  if (!items.length)
+    items = await loadCatalog(Object.assign({}, params, { path: "/c/japanese" }));
   return items;
 }
 async function load_rating(params) { return loadCatalog(Object.assign({}, params, { path: "/rating" })); }
@@ -905,7 +925,7 @@ function cachedEntry(link) {
     var raw = Widget.storage.get(CACHE_NS + link);
     if (!raw) return null;
     var o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
   } catch (e) {}
   return null;
 }
@@ -1052,6 +1072,7 @@ async function buildDetail(link) {
   return {
     id: id, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover,
+    backdropPath: (backdropPaths.length ? backdropPaths[0] : cover) || undefined,
     backdropPaths: backdropPaths.length ? backdropPaths : (cover ? [cover] : []),
     description: descWithMeta([
       author ? "作者：" + author : "",
@@ -1068,15 +1089,19 @@ async function buildDetail(link) {
     rating: mergedExtra.rating,
     duration: duration,
     durationText: fmtDuration(duration) || meta.durationText || undefined,
-    videoUrl: main.url,
+    videoUrl: main.url, playerType: "app",
     customHeaders: { Referer: main.referer || link, "User-Agent": HEADERS["User-Agent"] },
+    headers: { Referer: main.referer || link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: streams.map(function (s, i) {
       return {
         id: id + "-1-" + streamTier(s), type: "url", link: link,
         title: "正片 " + streamTier(s),
-        season: i + 1, episode: 1, videoUrl: s.url,
+        season: i + 1, episode: 1, videoUrl: s.url, playerType: "app",
         posterPath: cover, coverUrl: cover,
-        customHeaders: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] }
+        backdropPath: cover || undefined,
+        backdropPaths: cover ? [cover] : undefined,
+        customHeaders: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] },
+        headers: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] }
       };
     })
   };
@@ -1112,7 +1137,8 @@ async function loadResource(params) {
   }
   return streams.map(function (s) {
     return { name: briefName || SITE_TITLE, url: s.url,
-      description: streamTier(s),
-      customHeaders: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] } };
+      description: streamTier(s), playerType: "app",
+      customHeaders: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] },
+      headers: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] } };
   });
 }

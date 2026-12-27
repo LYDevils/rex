@@ -9,7 +9,7 @@
 var WidgetMetadata = {
   id: "com.mia.supjav",
   title: "SupJav",
-  version: "1.0.1",
+  version: "1.0.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "SupJav 公开页面列表、搜索与播放",
@@ -396,7 +396,7 @@ async function loadResource(params) {
           (qualities.length ? qualities : streams).forEach(function (u) {
             const q = qualityNum(u);
             out.push({ name: briefName, url: u,
-              description: q ? q + "P" : "自动画质",
+              description: q ? q + "P" : "自动画质", playerType: "app",
               customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] } });
           });
         } catch (e) { /* one version failing must not lose the others */ }
@@ -439,7 +439,7 @@ async function loadResource(params) {
   return list.map(function (u) {
     const q = qualityNum(u);
     return { name: briefName || "SupJav", url: u,
-      description: q ? q + "P" : "自动画质",
+      description: q ? q + "P" : "自动画质", playerType: "app",
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
   });
 }
@@ -586,7 +586,7 @@ async function loadDetail(link) {
     id: slug, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover,
     backdropPaths: extra.backdropPaths.length ? extra.backdropPaths : (cover ? [cover] : []),
-    description: description, mediaType: "movie",
+    description: description, mediaType: "movie", playerType: "app",
     videoUrl: streams[0],
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     // One season per quality tier (same season/episode is deduped by Rex).
@@ -601,7 +601,7 @@ async function loadDetail(link) {
         return {
           id: slug + "-1" + (q ? "-" + q : ""), type: "url", link: link,
           title: q ? "正片 " + q + "P" : "正片",
-          season: i + 1, episode: 1, videoUrl: u,
+          season: i + 1, episode: 1, videoUrl: u, playerType: "app",
           posterPath: cover, coverUrl: cover,
           customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
         };
