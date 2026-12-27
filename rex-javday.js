@@ -1,32 +1,34 @@
-// Rex module: JAVDay (javday.tv) - public pages only
-// UNVERIFIED 2026-12-25: javday.tv returns a Cloudflare challenge (403) both
-// direct and via the user's Loon network, so list/detail/playback could not be
-// tested end to end. Categories/search follow the site's WordPress-style URLs;
-// parsing is generic and may need adjustment once the site is reachable.
+// Rex module: JAVDay (javday.app) - public pages only
+// 2026-12-28: javday.tv now redirects to javday.app, which is reachable
+// (no Cloudflare challenge in crawler check). Verified live structure:
+// home sections /category/new-release/, /category/censored/,
+// /category/chinese-av/, /category/aiav/; detail /videos/<CODE>/,
+// actress /search/actor/<name>/ (Hebei Saika has a real list),
+// pagination .../page/<n>/. Player is Artplayer HLS in the detail page;
+// stream extraction is generic m3u8/mp4 + iframe, playback needs device check.
 var WidgetMetadata = {
   id: "com.mia.javday",
   title: "JAVDay",
-  version: "1.0.10",
+  version: "1.0.11",
   requiredVersion: "0.0.7",
   contentType: "video",
-  description: "JAVDay 公开页面列表、搜索与播放（未验证，站点有 Cloudflare 拦截）",
+  detailCacheDuration: 10,
+  description: "JAVDay 公开页面列表、搜索与播放",
   author: "Mia",
-  site: "https://javday.tv",
+  site: "https://javday.app",
   modules: [
-    { id: "latest", title: "最新更新", functionName: "load_latest", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-av", title: "国产AV", functionName: "load_chinese_av", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-leaked", title: "无码流出", functionName: "load_uncensored_leaked", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "无码", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored", title: "有码", functionName: "load_censored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "sex8", title: "杏吧", functionName: "load_sex8", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hongkongdoll", title: "HongKongDoll", functionName: "load_hongkongdoll", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-release", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored", title: "日本中字", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-av", title: "国产AV", functionName: "load_chinese_av", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "aiav", title: "AI短剧", functionName: "load_aiav", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search",
+  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
-var BASE = "https://javday.tv";
+var BASE = "https://javday.app";
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36",
   "Accept-Language": "zh-CN,zh;q=0.9"
@@ -38,7 +40,7 @@ async function fetchHtml(url, referer) {
   const r = await Widget.http.get(url, { headers: headers });
   const html = typeof r.data === "string" ? r.data : String(r.data || "");
   if (/just a moment|challenge-platform/i.test(html.slice(0, 8000))) {
-    throw new Error("被 Cloudflare 拦截，暂时无法访问 javday.tv");
+    throw new Error("被 Cloudflare 拦截，暂时无法访问 javday.app");
   }
   return html;
 }
@@ -58,7 +60,7 @@ function parseList(html) {
   $("a[href]").each(function () {
     const a = $(this);
     const link = absUrl(a.attr("href"));
-    if (!/^https?:\/\/(www\.)?javday\.tv\//i.test(link)) return;
+    if (!/^https?:\/\/(www\.)?javday\.(app|tv)\//i.test(link)) return;
     if (!/\/(video|videos|watch|detail)\/[^\/]+\/?(\?.*)?$/i.test(link)) return;
     const slug = (link.match(/\/(?:video|videos|watch|detail)\/([^\/\?]+)/i) || [])[1];
     if (!slug || seen[slug]) return;
@@ -127,10 +129,13 @@ function resolveFilterUrl(params) {
     f.value.match(/^\/?search\/([^/?#]+)\/?$/i) ||
     f.value.match(/[?&]s=([^&#]+)/);
   if (sm) {
-    return BASE + (page > 1 ? "/page/" + page + "/" : "/") +
-      "?s=" + encodeURIComponent(safeDecode(sm[1].replace(/\/$/, "")));
+    return BASE + "/search/actor/" + encodeURIComponent(safeDecode(sm[1].replace(/\/$/, ""))) +
+      "/" + (page > 1 ? "page/" + page + "/" : "");
   }
   let v = f.value.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
+  if (/^\/(search\/actor|category|tag)\/[^/]+\/?$/i.test(v)) {
+    return BASE + encodeURI(safeDecode(v.replace(/\/?$/, "/"))) + (page > 1 ? "page/" + page + "/" : "");
+  }
   let path = "";
   let m = v.match(/^\/?(actress(?:es)?|model|star|actor|tag|category|directors?)\/([^/]+)\/?$/i);
   if (m) path = "/" + m[1].toLowerCase() + "/" + m[2] + "/";
@@ -148,24 +153,48 @@ async function loadCatalog(params) {
   const path = params.path || "/";
   const page = Number(params.page) || 1;
   const url = BASE + path + (page > 1 ? "page/" + page + "/" : "");
-  return parseList(await fetchHtml(url));
+  const items = parseList(await fetchHtml(url));
+  if (!items.length && page === 1) throw new Error("该分类没有解析到影片：" + url);
+  return items;
 }
 
-async function load_latest(params) { return loadCatalog(Object.assign({}, params, { path: "/" })); }
-async function load_chinese_av(params) { return loadCatalog(Object.assign({}, params, { path: "/category/chinese-av/" })); }
-async function load_uncensored_leaked(params) { return loadCatalog(Object.assign({}, params, { path: "/category/uncensored-leaked/" })); }
-async function load_uncensored(params) { return loadCatalog(Object.assign({}, params, { path: "/category/uncensored/" })); }
+async function load_kawakita_saika(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
+  const page = Number(params.page) || 1;
+  const url = BASE + "/search/actor/" + encodeURIComponent("河北彩花") + "/" + (page > 1 ? "page/" + page + "/" : "");
+  const items = parseList(await fetchHtml(url));
+  if (!items.length && page === 1) throw new Error("河北彩花列表没有解析到影片：" + url);
+  return items;
+}
+async function load_new_release(params) { return loadCatalog(Object.assign({}, params, { path: "/category/new-release/" })); }
 async function load_censored(params) { return loadCatalog(Object.assign({}, params, { path: "/category/censored/" })); }
-async function load_sex8(params) { return loadCatalog(Object.assign({}, params, { path: "/category/sex8/" })); }
-async function load_hongkongdoll(params) { return loadCatalog(Object.assign({}, params, { path: "/category/hongkongdoll/" })); }
+async function load_chinese_av(params) { return loadCatalog(Object.assign({}, params, { path: "/category/chinese-av/" })); }
+async function load_aiav(params) { return loadCatalog(Object.assign({}, params, { path: "/category/aiav/" })); }
 
 async function search(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const kw = String((params && (params.keyword || params.query)) || "").trim();
   if (!kw) return [];
   const page = Math.max(1, Math.floor(Number(params.page)) || 1);
-  const url = BASE + (page > 1 ? "/page/" + page + "/" : "/") + "?s=" + encodeURIComponent(kw);
-  return parseList(await fetchHtml(url));
+  const codeM = kw.match(/^([A-Za-z]{2,10})-?(\d{2,6})$/);
+  if (codeM && page === 1) {
+    const code = (codeM[1] + "-" + codeM[2]).toUpperCase();
+    const slug = (codeM[1] + codeM[2]).toUpperCase();
+    return [{ id: slug, type: "url", link: BASE + "/videos/" + slug + "/",
+      title: code, mediaType: "movie" }];
+  }
+  const urls = [
+    BASE + "/search/actor/" + encodeURIComponent(kw) + "/" + (page > 1 ? "page/" + page + "/" : ""),
+    BASE + "/search/" + encodeURIComponent(kw) + "/" + (page > 1 ? "page/" + page + "/" : "")
+  ];
+  for (let i = 0; i < urls.length; i++) {
+    try {
+      const items = parseList(await fetchHtml(urls[i]));
+      if (items.length) return items;
+    } catch (e) { if (i === urls.length - 1) throw e; }
+  }
+  if (page === 1) throw new Error("没有搜到：" + kw);
+  return [];
 }
 
 function extractStreams(html) {
@@ -188,7 +217,7 @@ function extractStreams(html) {
 }
 
 function qualityNum(u) {
-  const m = u.match(/(2160|1440|1080|720|480|360|240)p/i) || u.match(/\/(2160|1440|1080|720|480|360|240)\//);
+  const m = u.match(/(2160|1440|1080|720|480|360|240)p/i) || u.match(/[\/_-](2160|1440|1080|720|480|360|240)(?:[\/_.-]|$)/);
   return m ? Number(m[1]) : 0;
 }
 
@@ -209,7 +238,7 @@ function cachedEntry(link) {
     const raw = Widget.storage.get("javday:streams:v2:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
   } catch (e) {}
   return null;
 }
@@ -287,7 +316,7 @@ async function resolveStreams(link) {
 
 async function loadResource(params) {
   const link = String((params && params.link) || "");
-  const isDetail = /^https?:\/\/(www\.)?javday\.tv\//i.test(link);
+  const isDetail = /^https?:\/\/(www\.)?javday\.(app|tv)\//i.test(link);
   const entry = cachedEntry(link);
   // Own detail / own cached CDN only; no cross-site 番号 answering
   // (unverified site, conservative -- unlike Jable).
@@ -312,7 +341,7 @@ async function loadResource(params) {
   const list = qualities.length ? qualities : streams;
   return list.map(function (u) {
     const q = qualityNum(u);
-    return { name: briefName || "JAVDay", url: u,
+    return { name: briefName || "JAVDay", url: u, playerType: "app",
       description: q ? q + "P" : "自动画质",
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
   });
@@ -357,19 +386,18 @@ function fmtCount(n) {
   return isFinite(n) && n > 0 ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "";
 }
 
-// NOTE: javday.tv is Cloudflare-gated (unverified), so this is generic
-// WordPress-tube parsing: meta/JSON-LD first, scoped tag/category/actress
-// links second; everything degrades silently if the markup differs.
+// Detail parsing: meta/JSON-LD first, scoped tag/category/actress links
+// second; everything degrades silently if the markup differs.
 function detailExtra(html, $, slug, cover) {
   const extra = { peoples: [], genreItems: [], relatedItems: [], backdropPaths: [], lines: [] };
   try {
     const ld = ldVideo($) || {};
     const seenPeople = {};
-    $("a[href*='/actress'], a[href*='/actresses/'], a[href*='/model/'], a[href*='/star/'], a[href*='/actor/']")
+    $("a[href*='/search/actor/'], a[href*='/actress'], a[href*='/actresses/'], a[href*='/model/'], a[href*='/star/'], a[href*='/actor/']")
       .each(function () {
         const a = $(this);
         if (a.closest("nav, header, footer").length) return;
-        const m = (a.attr("href") || "").match(/\/(actress(?:es)?|model|star|actor)\/([^/?#]+)/i);
+        const m = (a.attr("href") || "").match(/\/(search\/actor|actress(?:es)?|model|star|actor)\/([^/?#]+)/i);
         const name = cleanText(a.text());
         if (!m || !name || name.length > 40 || seenPeople[m[2]]) return;
         seenPeople[m[2]] = 1;
@@ -389,7 +417,7 @@ function detailExtra(html, $, slug, cover) {
       name = cleanText(name);
       if (!name || name.length > 40) return;
       const h = String(href || "");
-      const dm = (!/^https?:\/\//i.test(h) || /javday\.tv/i.test(h)) &&
+      const dm = (!/^https?:\/\//i.test(h) || /javday\.(app|tv)/i.test(h)) &&
         h.match(/\/(directors?)\/([^/?#]+)/i);
       const did = dm ? "/" + dm[1].toLowerCase() + "/" + dm[2] + "/"
                      : "search:" + name;
@@ -528,7 +556,7 @@ async function loadDetail(link) {
     $("video").first().attr("poster") || "");
   const desc = $("meta[property='og:description']").attr("content") || "";
   const streams = resolved.streams;
-  if (!streams.length) throw new Error("未找到播放源（站点未验证，可能被 Cloudflare 拦截或结构已变化）");
+  if (!streams.length) throw new Error("未找到播放源（可能被 Cloudflare 拦截或播放器结构已变化）");
   const extra = detailExtra(resolved.html, $, slug, cover);
   // Cache with the full brief so loadResource own/cached/CDN answers
   // carry the synopsis in the resource name, not a bare "JAVDay".
@@ -544,15 +572,15 @@ async function loadDetail(link) {
     $("meta[name='keywords']").attr("content") || "",
     extra.genreItems.map(function (g) { return g.title; }).join(" ")
   ].join(" "), {
-    uncensored: "/category/uncensored/",
+    uncensored: "search:无码",
     censored: "/category/censored/",
-    subtitle: "search:中文字幕"
+    subtitle: "/category/censored/"
   }).slice(0, 24);
   const detail = {
     id: slug, type: "url", link: link, title: title,
     posterPath: cover, coverUrl: cover,
     backdropPaths: extra.backdropPaths.length ? extra.backdropPaths : (cover ? [cover] : []),
-    description: description, mediaType: "movie",
+    description: description, mediaType: "movie", playerType: "app",
     videoUrl: streams[0],
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: (function () {
@@ -563,7 +591,8 @@ async function loadDetail(link) {
         return {
           id: slug + "-1" + (q ? "-" + q : ""), type: "url", link: link,
           title: q ? "正片 " + q + "P" : "正片",
-          season: i + 1, episode: 1, videoUrl: u,
+          season: i + 1, episode: 1, videoUrl: u, playerType: "app",
+          description: briefName,
           posterPath: cover, coverUrl: cover,
           customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
         };
