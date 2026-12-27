@@ -103,7 +103,7 @@
       "requiredVersion": "0.0.7",
       "title": "Thumbzilla",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-thumbzilla.js",
-      "version": "1.0.6"
+      "version": "1.0.7"
     },
     {
       "author": "Mia",
@@ -153,7 +153,7 @@
       "requiredVersion": "0.0.7",
       "title": "麻豆社",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-madou.js",
-      "version": "1.0.6"
+      "version": "1.0.7"
     }
   ]
 }

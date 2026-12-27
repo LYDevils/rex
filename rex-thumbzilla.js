@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.6",
+  version: "1.0.7",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -14,37 +14,37 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://www.thumbzilla.com",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "newest", title: "最新", functionName: "load_newest", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "most-viewed", title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "longest", title: "最长", functionName: "load_longest", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "gay", title: "Gay", functionName: "load_gay", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "asian", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "japanese", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "milf", title: "熟女", functionName: "load_milf", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mature", title: "成熟", functionName: "load_mature", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-tits", title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-ass", title: "巨臀", functionName: "load_big_ass", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pov", title: "主视角", functionName: "load_pov", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lesbian", title: "女同", functionName: "load_lesbian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hentai", title: "里番", functionName: "load_hentai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cosplay", title: "角色扮演", functionName: "load_cosplay", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "creampie", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hd", title: "高清", functionName: "load_hd", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "anal", title: "肛交", functionName: "load_anal", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ebony", title: "黑人", functionName: "load_ebony", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "bbw", title: "丰满", functionName: "load_bbw", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "threesome", title: "3P", functionName: "load_threesome", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "step-fantasy", title: "继亲剧情", functionName: "load_step_fantasy", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "college", title: "大学", functionName: "load_college", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hardcore", title: "重口", functionName: "load_hardcore", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "webcam", title: "直播录制", functionName: "load_webcam", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "female-orgasm", title: "女性高潮", functionName: "load_female_orgasm", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "popular-with-women", title: "女性热门", functionName: "load_popular_with_women", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v2", title: "河北彩花", functionName: "load_kawakita_saika_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "newest-v2", title: "最新", functionName: "load_newest_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "most-viewed-v2", title: "最多观看", functionName: "load_most_viewed_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "longest-v2", title: "最长", functionName: "load_longest_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "gay-v2", title: "Gay", functionName: "load_gay_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "asian-v2", title: "亚洲", functionName: "load_asian_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "japanese-v2", title: "日本", functionName: "load_japanese_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-v2", title: "素人", functionName: "load_amateur_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "milf-v2", title: "熟女", functionName: "load_milf_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mature-v2", title: "成熟", functionName: "load_mature_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-tits-v2", title: "巨乳", functionName: "load_big_tits_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-ass-v2", title: "巨臀", functionName: "load_big_ass_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pov-v2", title: "主视角", functionName: "load_pov_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lesbian-v2", title: "女同", functionName: "load_lesbian_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hentai-v2", title: "里番", functionName: "load_hentai_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cosplay-v2", title: "角色扮演", functionName: "load_cosplay_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "creampie-v2", title: "中出", functionName: "load_creampie_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hd-v2", title: "高清", functionName: "load_hd_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "anal-v2", title: "肛交", functionName: "load_anal_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ebony-v2", title: "黑人", functionName: "load_ebony_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "bbw-v2", title: "丰满", functionName: "load_bbw_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "threesome-v2", title: "3P", functionName: "load_threesome_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "step-fantasy-v2", title: "继亲剧情", functionName: "load_step_fantasy_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "college-v2", title: "大学", functionName: "load_college_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hardcore-v2", title: "重口", functionName: "load_hardcore_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "webcam-v2", title: "直播录制", functionName: "load_webcam_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "female-orgasm-v2", title: "女性高潮", functionName: "load_female_orgasm_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "popular-with-women-v2", title: "女性热门", functionName: "load_popular_with_women_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
+  search: { id: "search-v2", title: "搜索", functionName: "search", cacheDuration: 10,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -646,3 +646,37 @@ async function loadDetail(link) {
     })()
   };
 }
+
+// Entry ids/functionNames carry a -v2/_v2 suffix (1.0.7) purely to
+// bust Rex list caches keyed by entry: lists fetched under older
+// versions (day-long default cache, expired signed covers, percent
+// titles) otherwise survive module updates until the module is
+// deleted. Logic is unchanged; aliases point at the same loaders.
+var load_kawakita_saika_v2 = load_kawakita_saika;
+var load_newest_v2 = load_newest;
+var load_most_viewed_v2 = load_most_viewed;
+var load_longest_v2 = load_longest;
+var load_gay_v2 = load_gay;
+var load_asian_v2 = load_asian;
+var load_japanese_v2 = load_japanese;
+var load_amateur_v2 = load_amateur;
+var load_milf_v2 = load_milf;
+var load_mature_v2 = load_mature;
+var load_big_tits_v2 = load_big_tits;
+var load_big_ass_v2 = load_big_ass;
+var load_pov_v2 = load_pov;
+var load_lesbian_v2 = load_lesbian;
+var load_hentai_v2 = load_hentai;
+var load_cosplay_v2 = load_cosplay;
+var load_creampie_v2 = load_creampie;
+var load_hd_v2 = load_hd;
+var load_anal_v2 = load_anal;
+var load_ebony_v2 = load_ebony;
+var load_bbw_v2 = load_bbw;
+var load_threesome_v2 = load_threesome;
+var load_step_fantasy_v2 = load_step_fantasy;
+var load_college_v2 = load_college;
+var load_hardcore_v2 = load_hardcore;
+var load_webcam_v2 = load_webcam;
+var load_female_orgasm_v2 = load_female_orgasm;
+var load_popular_with_women_v2 = load_popular_with_women;

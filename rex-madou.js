@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.6",
+  version: "1.0.7",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -13,20 +13,20 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://madou.mrst.one",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "最新发布", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "madou-chuanmei", title: "麻豆传媒", functionName: "load_madou_chuanmei", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "guodong", title: "果冻传媒", functionName: "load_guodong", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jingdong", title: "精东影业", functionName: "load_jingdong", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mitao", title: "蜜桃影像", functionName: "load_mitao", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tianmei", title: "天美传媒", functionName: "load_tianmei", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "huangjia", title: "皇家华人", functionName: "load_huangjia", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingba", title: "杏吧", functionName: "load_xingba", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lebo", title: "乐播传媒", functionName: "load_lebo", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "wuya", title: "乌鸦传媒", functionName: "load_wuya", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v2", title: "河北彩花", functionName: "load_kawakita_saika_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-v2", title: "最新发布", functionName: "load_new_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "madou-chuanmei-v2", title: "麻豆传媒", functionName: "load_madou_chuanmei_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "guodong-v2", title: "果冻传媒", functionName: "load_guodong_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "jingdong-v2", title: "精东影业", functionName: "load_jingdong_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mitao-v2", title: "蜜桃影像", functionName: "load_mitao_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tianmei-v2", title: "天美传媒", functionName: "load_tianmei_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "huangjia-v2", title: "皇家华人", functionName: "load_huangjia_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xingba-v2", title: "杏吧", functionName: "load_xingba_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lebo-v2", title: "乐播传媒", functionName: "load_lebo_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "wuya-v2", title: "乌鸦传媒", functionName: "load_wuya_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
+  search: { id: "search-v2", title: "搜索", functionName: "search", cacheDuration: 10,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -109,7 +109,10 @@ function proxyCover(u) {
   // returns 200 without Referer. weserv cannot proxy this domain
   // (400 "Domain or TLD blocked by policy"), so covers go direct.
   if (!u) return "";
-  return String(u).replace(/\/wp-content\/uploads\//i, "/covers/");
+  // Serve covers from madou.club: same files, but mrst.one
+  // intermittently Cloudflare-403s image requests on-device.
+  return String(u).replace(/\/wp-content\/uploads\//i, "/covers/")
+    .replace(/^https?:\/\/madou\.mrst\.one\//i, "https://madou.club/");
 }
 function coverNearSlug(html, slug) {
   // Card markup unseen in text fetch and cover attrs vary; the cover URL
@@ -189,15 +192,26 @@ function parseList(html) {
       item = { id: slug, type: "url",
         link: /^https?:\/\//i.test(href) ? href : absUrl(path),
         title: "", posterPath: "", coverUrl: "", mediaType: "movie",
-        customHeaders: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] } };
+        customHeaders: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] },
+        headers: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] } };
       bySlug[slug] = item;
       items.push(item);
     }
     if (cover && !item.coverUrl) { item.coverUrl = proxyCover(cover); item.posterPath = item.coverUrl; }
-    if (title && title.length > (item.title || "").length) item.title = title;
+    if (title) {
+      // A percent-encoded slug title is far longer than the Chinese
+      // title; length alone would keep the garbled one.
+      const cur = item.title || "";
+      const tPct = /%[0-9a-f]{2}/i.test(title), cPct = /%[0-9a-f]{2}/i.test(cur);
+      if (!cur || (cPct && !tPct) || (tPct === cPct && title.length > cur.length))
+        item.title = title;
+    }
   });
   items.forEach(function (it) {
-    if (!it.title || /%[0-9a-f]{2}/i.test(it.title)) it.title = titleFromSlug(it.id);
+    if (!it.title || /%[0-9a-f]{2}/i.test(it.title)) {
+      const dec = safeDecode(it.title || "");
+      it.title = dec && !/%[0-9a-f]{2}/i.test(dec) ? dec : titleFromSlug(it.id);
+    }
   });
   return items;
 }
@@ -677,3 +691,20 @@ async function loadDetail(link) {
   if (related.length) detail.relatedItems = related;
   return detail;
 }
+
+// Entry ids/functionNames carry a -v2/_v2 suffix (1.0.7) purely to
+// bust Rex list caches keyed by entry: lists fetched under older
+// versions (day-long default cache, expired signed covers, percent
+// titles) otherwise survive module updates until the module is
+// deleted. Logic is unchanged; aliases point at the same loaders.
+var load_kawakita_saika_v2 = load_kawakita_saika;
+var load_new_v2 = load_new;
+var load_madou_chuanmei_v2 = load_madou_chuanmei;
+var load_guodong_v2 = load_guodong;
+var load_jingdong_v2 = load_jingdong;
+var load_mitao_v2 = load_mitao;
+var load_tianmei_v2 = load_tianmei;
+var load_huangjia_v2 = load_huangjia;
+var load_xingba_v2 = load_xingba;
+var load_lebo_v2 = load_lebo;
+var load_wuya_v2 = load_wuya;
