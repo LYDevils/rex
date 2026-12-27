@@ -1,5 +1,5 @@
 {
-  "description": "Rex 模块合集｜MissAV + JavRate + 91Porn + Pornhub + RedTube + Tube8 + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + TubeSafari",
+  "description": "Rex 模块合集｜MissAV + JavRate + 91Porn + Pornhub + RedTube + Tube8 + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + TubeSafari + MissTV",
   "icon": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "logo": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "name": "mia-collection",
@@ -134,6 +134,16 @@
       "title": "TubeSafari",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-tubesafari.js",
       "version": "1.0.2"
+    },
+    {
+      "author": "Mia",
+      "description": "MissTV 列表、搜索与播放",
+      "icon": "",
+      "id": "com.mia.misstv",
+      "requiredVersion": "0.0.7",
+      "title": "MissTV",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-misstv.js",
+      "version": "1.0.0"
     }
   ]
 }
