@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.8",
+  version: "1.0.9",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -92,6 +92,48 @@ function pickCover(img) {
 function bustCover(cover) {
   if (!cover || cover.indexOf("pix-cdn77") < 0) return cover;
   return cover.split("#")[0] + "#r=" + Math.floor(Date.now() / 60000);
+}
+
+// Some pix-cdn77 frame thumbs are broken upstream: the signed URL itself
+// returns 404 "Source is unreachable" even with Referer (verified
+// 2026-12-27 on watch/212592771, Gay row first item; its og:image,
+// player poster and ld+json thumbnail are the same broken source, and
+// the site's own thumbnail_not_available.jpg fallback also 404s).
+// Rex then shows a white/grey blank. Verify pix covers with a 1-byte
+// Range request and swap broken ones for a placeholder; the check runs
+// on every fetch (10s cache), so the real cover returns by itself once
+// upstream fixes the source.
+var BROKEN_COVER_FALLBACK =
+  "https://ea.ypncdn.com/f3c782293bab1eaa354944d5a0bd4d6c1de0c894/thumbzilla/cdn_assets/images/shared/logo.png";
+async function coverAlive(cover) {
+  try {
+    const r = await Widget.http.get(cover.split("#")[0], {
+      headers: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"],
+        Range: "bytes=0-0" }
+    });
+    const status = Number(r && (r.status || r.statusCode ||
+      (r.response && r.response.status))) || 0;
+    if (status >= 400) return false;
+    const data = r && typeof r.data === "string" ? r.data : "";
+    return !/Source is unreachable/i.test(data);
+  } catch (e) {
+    return !/404|403|unreachable/i.test(String(e && e.message || e));
+  }
+}
+async function fixBrokenCovers(items) {
+  const targets = (items || []).filter(function (it) {
+    return it && it.posterPath && it.posterPath.indexOf("pix-cdn77") >= 0;
+  });
+  for (let i = 0; i < targets.length; i += 8) {
+    await Promise.all(targets.slice(i, i + 8).map(async function (it) {
+      if (await coverAlive(it.posterPath)) return;
+      it.posterPath = BROKEN_COVER_FALLBACK;
+      it.coverUrl = BROKEN_COVER_FALLBACK;
+      it.backdropPath = BROKEN_COVER_FALLBACK;
+      it.backdropPaths = [BROKEN_COVER_FALLBACK];
+    }));
+  }
+  return items;
 }
 
 function parseList(html) {
@@ -185,7 +227,7 @@ async function loadFilterList(params) {
   const url = resolveFilterUrl(params);
   const items = parseList(await fetchHtml(url));
   if (!items.length) throw new Error("该分类/作者页面没有解析到影片：" + url);
-  return items;
+  return fixBrokenCovers(items);
 }
 
 function resolveFilterUrl(params) {
@@ -217,7 +259,7 @@ function resolveFilterUrl(params) {
 async function loadCatalog(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
-  return parseList(await fetchHtml(pageUrl(params.path, page)));
+  return fixBrokenCovers(parseList(await fetchHtml(pageUrl(params.path, page))));
 }
 
 async function load_newest(params) { return loadCatalog(Object.assign({}, params, { path: "/browse/time/" })); }
@@ -275,13 +317,13 @@ async function load_kawakita_saika(params) {
   for (let i = 0; i < keywords.length; i++) {
     try {
       const items = parseList(await fetchHtml(searchUrl(keywords[i], page)));
-      if (items.length) return items;
+      if (items.length) return fixBrokenCovers(items);
     } catch (e) {}
   }
   if (page === 1) {
     try {
       const items = parseList(await fetchHtml(BASE + "/pornstar/saika-kawakita/"));
-      if (items.length) return items;
+      if (items.length) return fixBrokenCovers(items);
     } catch (e) {}
   }
   // Site appears to carry none of her videos; fall back to the Japanese
@@ -294,7 +336,7 @@ async function search(params) {
   const kw = searchKeyword(params);
   if (!kw) return [];
   const page = Number(params.page) || 1;
-  return parseList(await fetchHtml(searchUrl(kw, page)));
+  return fixBrokenCovers(parseList(await fetchHtml(searchUrl(kw, page))));
 }
 
 // --- playback sources: mediaDefinitions in detail page (Aylo player config) ---
@@ -629,12 +671,15 @@ async function loadDetail(link) {
   const $ = Widget.html.load(html);
   const id = detailId(link);
   const title = ($("meta[property='og:title']").attr("content") || $("h1").first().text() || id).trim();
-  const cover = absUrl($("meta[property='og:image']").attr("content") || "");
+  let cover = absUrl($("meta[property='og:image']").attr("content") || "");
+  if (cover.indexOf("pix-cdn77") >= 0 && !(await coverAlive(cover)))
+    cover = BROKEN_COVER_FALLBACK;
   const desc = ($("meta[property='og:description']").attr("content") || "").trim();
   const streams = await resolveStreams(html, link);
   if (!streams.length) throw new Error("未找到播放源（可能需要登录、地区限制或站点结构已变化）");
   const main = pickDefault(streams);
   const extra = detailExtra($, html, id, cover);
+  await fixBrokenCovers(extra.relatedItems);
   const author = extra.peoples.length ? extra.peoples[0].title : "";
   const genreItems = frontGenreItems(
     [title, desc].concat(extra.genreItems.map(function (g) { return g.title; })).join(" "),
