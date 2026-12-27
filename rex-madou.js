@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.1",
+  version: "1.0.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "麻豆社列表、搜索与播放",
@@ -87,6 +87,38 @@ function titleFromSlug(slug) {
   t = t.replace(/^([a-z]{2,10}\d{2,6})\b/i, function (m) { return m.toUpperCase(); });
   return cleanText(t);
 }
+function proxyCover(u) {
+  // Route covers through weserv so hotlink protection / missing Referer
+  // in Rex's image loader cannot black them out.
+  if (!u || u.indexOf("images.weserv.nl") >= 0) return u || "";
+  const m = String(u).match(/^https?:\/\/([^/]+)(\/.*)?$/i);
+  if (!m) return u;
+  return "https://images.weserv.nl/?url=ssl:" + m[1] +
+    encodeURIComponent(m[2] || "/").replace(/%2F/g, "/");
+}
+function coverNearSlug(html, slug) {
+  // Card markup unseen in text fetch and cover attrs vary; the cover URL
+  // sits in the raw HTML near the detail slug. Scan a window around each
+  // slug occurrence for image URLs, preferring cover-like paths.
+  const raw = String(html || "");
+  const esc = String(slug).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(esc, "gi");
+  let m, best = "", bestScore = -1, tries = 0;
+  while ((m = re.exec(raw)) !== null && tries++ < 6) {
+    const win = raw.slice(Math.max(0, m.index - 2500), m.index + 2500)
+      .replace(/\\\//g, "/").replace(/&amp;/g, "&");
+    const urls = win.match(/(?:https?:)?\/\/[^\s'"<>\\]+?\.(?:jpe?g|png|webp|avif)(?:\?[^\s'"<>\\]*)?|\/[^\s'"<>\\]+?\.(?:jpe?g|png|webp|avif)(?:\?[^\s'"<>\\]*)?/gi) || [];
+    for (const u of urls) {
+      if (isPlaceholder(u) || /(^|[-_/])(logo|icon|avatar|favicon|banner|ads?)([-_/.]|$)/i.test(u)) continue;
+      let sc = 0;
+      if (/(cover|poster|thumb|wp-content|uploads)/i.test(u)) sc += 3;
+      if (u.toLowerCase().indexOf(String(slug).toLowerCase().slice(0, 12)) >= 0) sc += 2;
+      if (sc > bestScore) { bestScore = sc; best = u; }
+    }
+    if (bestScore >= 3) break;
+  }
+  return best ? absUrl(best) : "";
+}
 function parseList(html) {
   const $ = Widget.html.load(html);
   const items = [], bySlug = {};
@@ -113,6 +145,18 @@ function parseList(html) {
       const nm = ns.match(/<img[^>]+(?:data-src|data-original|src)\s*=\s*["']([^"']+)["']/i);
       if (nm && !isPlaceholder(nm[1])) cover = absUrl(nm[1]);
     }
+    if (!cover && card.length) {
+      // Any element/attribute in the card holding an image URL
+      // (picture/source, video poster, data-* on wrapper divs).
+      card.find("source, video, [data-bg], [data-background], [data-poster]").each(function () {
+        if (cover) return;
+        const el = $(this);
+        const v = el.attr("poster") || el.attr("data-bg") || el.attr("data-background") ||
+          el.attr("data-poster") || (el.attr("srcset") || el.attr("data-srcset") || "").split(",")[0].trim().split(/\s+/)[0];
+        if (v && !isPlaceholder(v)) cover = absUrl(v);
+      });
+    }
+    if (!cover) cover = coverNearSlug(html, slug);
     let title = cleanText(a.attr("title") || (img.length ? img.attr("alt") : "") || "");
     if (!title && card.length)
       title = cleanText(card.find("h1, h2, h3, h4, .title, .entry-title, .post-title").first().text());
@@ -131,7 +175,7 @@ function parseList(html) {
       bySlug[slug] = item;
       items.push(item);
     }
-    if (cover && !item.coverUrl) { item.coverUrl = cover; item.posterPath = cover; }
+    if (cover && !item.coverUrl) { item.coverUrl = proxyCover(cover); item.posterPath = item.coverUrl; }
     if (title && title.length > (item.title || "").length) item.title = title;
   });
   items.forEach(function (it) {
@@ -487,6 +531,7 @@ async function loadDetail(link) {
     cover = poster && !isPlaceholder(poster) ? absUrl(poster)
       : coverFromImg($("article img, .content img, img").first());
   }
+  cover = proxyCover(cover);
   const desc = cleanText($("[class*='description'] p").first().text());
   const info = detailInfo(html, $);
   const streams = await extractStreams(html, link);
