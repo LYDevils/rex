@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.2",
+  version: "1.0.3",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "麻豆社列表、搜索与播放",
@@ -14,6 +14,15 @@ var WidgetMetadata = {
   modules: [
     { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new", title: "最新发布", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "madou-chuanmei", title: "麻豆传媒", functionName: "load_madou_chuanmei", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "guodong", title: "果冻传媒", functionName: "load_guodong", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "jingdong", title: "精东影业", functionName: "load_jingdong", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mitao", title: "蜜桃影像", functionName: "load_mitao", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tianmei", title: "天美传媒", functionName: "load_tianmei", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "huangjia", title: "皇家华人", functionName: "load_huangjia", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xingba", title: "杏吧", functionName: "load_xingba", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lebo", title: "乐播传媒", functionName: "load_lebo", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "wuya", title: "乌鸦传媒", functionName: "load_wuya", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search",
@@ -224,11 +233,11 @@ async function loadFilterList(params) {
   let url = "";
   let m = v.match(/^\/?search\/(.+?)\/?$/i) || v.match(/^search[:\/](.+)$/i);
   if (m) url = BASE + "/?s=" + encodeURIComponent(safeDecode(m[1]));
-  else if (/^\/?(category\/[^/]+|censored|uncensored|uncensored-leaked|chinese|amateur|hentai|actress\/[^/]+)\/?$/i.test(v))
+  else if (/^\/?((category|tag|author)\/[^/]+|censored|uncensored|uncensored-leaked|chinese|amateur|hentai|actress\/[^/]+)\/?$/i.test(v))
     url = BASE + "/" + v.replace(/^\//, "").replace(/\/$/, "");
   else if (v.charAt(0) !== "/") url = BASE + "/?s=" + encodeURIComponent(safeDecode(v));
   if (!url) throw new Error("无法识别的分类/女优标识：" + raw);
-  if (page > 1) url += "?page=" + page;
+  if (page > 1) url += url.indexOf("?s=") >= 0 ? "&paged=" + page : "/page/" + page;
   const items = labelVersions(parseList(await fetchHtml(url)));
   if (!items.length) throw new Error("该分类/女优页面没有解析到影片：" + url);
   return items;
@@ -256,6 +265,23 @@ async function load_kawakita_saika(params) {
   // （回退内容不是她本人，已告知 Mia）。
   return items.length ? items : load_new(params);
 }
+// Studio entries: site collects these studios (per site description);
+// no verified /category/ slugs, so each entry searches the studio name.
+function studioFn(keyword) {
+  return async function (params) {
+    if (hasFilterParams(params)) return loadFilterList(params);
+    return search(Object.assign({}, params, { keyword: keyword }));
+  };
+}
+var load_madou_chuanmei = studioFn("麻豆传媒");
+var load_guodong = studioFn("果冻传媒");
+var load_jingdong = studioFn("精东影业");
+var load_mitao = studioFn("蜜桃影像");
+var load_tianmei = studioFn("天美传媒");
+var load_huangjia = studioFn("皇家华人");
+var load_xingba = studioFn("杏吧");
+var load_lebo = studioFn("乐播传媒");
+var load_wuya = studioFn("乌鸦传媒");
 async function search(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const kw = String((params && (params.keyword || params.query)) || "").trim();
@@ -403,6 +429,15 @@ function detailInfo(html, $) {
       if (!name || seen[name]) return;
       seen[name] = 1;
       info.peoples.push({ id: "/search/" + name, title: name, role: "女优" });
+    });
+    const gSeen = {};
+    $("a[href*='/category/'], a[href*='/tag/']").each(function () {
+      const href = cleanText($(this).attr("href") || "");
+      const path = href.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0].replace(/\/$/, "");
+      const name = cleanText($(this).text());
+      if (!name || !path || gSeen[path] || info.genreItems.length >= 12) return;
+      gSeen[path] = 1;
+      info.genreItems.push({ id: path, title: name });
     });
     if (info.peoples.length) info.lines.push("女优：" + info.peoples.map(function (x) { return x.title; }).join("、"));
     if (info.releaseDate) info.lines.push("发布日期：" + info.releaseDate);
