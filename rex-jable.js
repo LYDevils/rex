@@ -1,14 +1,17 @@
-// Rex module: Jable (jable.tv) - public pages only
+// Rex module: Jable (jable.space, jable.tv mirror) - public pages only
+// Verified 2026-12-27: jable.space home + /videos/snos-535/ load without
+// Cloudflare interstitial, same /videos/<slug>/ structure as jable.tv.
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.12",
+  version: "1.0.13",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Jable 公开页面列表、搜索与播放",
   author: "Mia",
-  site: "https://jable.tv",
+  site: "https://jable.space",
   modules: [
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "latest-updates", title: "最近更新", functionName: "load_latest", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "hot", title: "热门", functionName: "load_hot", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "chinese-subtitle", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -29,32 +32,40 @@ var WidgetMetadata = {
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
-var BASE = "https://jable.tv";
+var BASE = "https://jable.space";
+var MIRRORS = ["jable.space", "jable.tv"];
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36",
   "Accept-Language": "zh-CN,zh;q=0.9"
 };
 
-var CF_MSG = "站点触发 Cloudflare 验证：请先在 Rex 内置浏览器打开 jable.tv 过一次验证";
+var CF_MSG = "站点触发 Cloudflare 验证：请先在 Rex 内置浏览器打开 jable.space 过一次验证";
 
 async function fetchHtml(url, referer) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
-  let r;
-  try {
-    r = await Widget.http.get(url, { headers: headers });
-  } catch (e) {
-    if (/403|429/.test(String(e && e.message))) throw new Error(CF_MSG);
-    throw e;
+  // Mirror fallback (123AV pattern): jable.space first, jable.tv second;
+  // CF interstitial / 403 / empty page on one mirror tries the next.
+  const hostM = String(url).match(/^https?:\/\/(jable\.space|jable\.tv)(\/.*)?$/i);
+  const tries = hostM
+    ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); })
+    : [url];
+  let lastErr = null;
+  for (const u of tries) {
+    try {
+      const r = await Widget.http.get(u, { headers: headers });
+      const html = typeof r.data === "string" ? r.data : String(r.data || "");
+      if (html.length > 500 &&
+          !/<title>\s*(Just a moment|Attention Required)/i.test(html.slice(0, 8000))) {
+        return html;
+      }
+      lastErr = new Error(CF_MSG);
+    } catch (e) {
+      lastErr = /403|429/.test(String(e && e.message)) ? new Error(CF_MSG) : e;
+      if (/404/.test(String(e && e.message))) throw e;
+    }
   }
-  const html = typeof r.data === "string" ? r.data : String(r.data || "");
-  // Cloudflare interstitial (403 "Just a moment...") otherwise parses as an
-  // empty list with no explanation. Title check only: normal pages also
-  // carry challenge-platform scripts.
-  if (/<title>\s*(Just a moment|Attention Required)/i.test(html.slice(0, 8000))) {
-    throw new Error(CF_MSG);
-  }
-  return html;
+  throw lastErr || new Error(CF_MSG);
 }
 
 function parseList(html) {
@@ -143,6 +154,10 @@ async function loadCatalog(params) {
   return parseList(await fetchHtml(url));
 }
 
+async function load_kawakita_saika(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
+  return search(Object.assign({}, params, { keyword: "河北彩花" }));
+}
 async function load_latest(params) { return loadCatalog(Object.assign({}, params, { path: "/latest-updates/" })); }
 async function load_hot(params) { return loadCatalog(Object.assign({}, params, { path: "/hot/" })); }
 async function load_chinese_subtitle(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/chinese-subtitle/" })); }
@@ -293,7 +308,7 @@ function codeFromParams(params, link) {
 
 async function loadResource(params) {
   const link = String((params && params.link) || "");
-  const isDetail = /^https?:\/\/jable\.tv\//i.test(link);
+  const isDetail = /^https?:\/\/jable\.(space|tv)\//i.test(link);
   const entry = cachedEntry(link);
   // Cross-site 番号 answering (Jable slug is the 番号 and site search is
   // verified, same basis as the detail same-番号 version items): Rex
@@ -339,7 +354,7 @@ async function loadResource(params) {
             const q = qualityNum(u);
             out.push({ name: briefName, url: u,
               description: q ? q + "P" : "自动画质",
-              customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] } });
+              customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" });
           });
         } catch (e) { /* one version failing must not lose the others */ }
       }
@@ -394,7 +409,7 @@ async function loadResource(params) {
     const q = qualityNum(u);
     return { name: briefName || "Jable", url: u,
       description: q ? q + "P" : "自动画质",
-      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
+      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" };
   });
 }
 
@@ -437,7 +452,7 @@ function fmtCount(n) {
   return isFinite(n) && n > 0 ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "";
 }
 
-// NOTE: jable.tv is Cloudflare-gated from this network (needs the user's Loon
+// NOTE: jable.space verified loadable 2026-12-27; detail selectors follow
 // route), so these selectors follow the site's known detail markup
 // (.models a.model, .tags a, .info-header, 上市於 date) and degrade silently.
 function detailExtra(html, $, slug, cover) {
@@ -467,7 +482,7 @@ function detailExtra(html, $, slug, cover) {
       name = cleanText(name);
       if (!name || name.length > 40) return;
       const h = String(href || "");
-      const dm = (!/^https?:\/\//i.test(h) || /jable\.tv/i.test(h)) &&
+      const dm = (!/^https?:\/\//i.test(h) || /jable\.(space|tv)/i.test(h)) &&
         h.match(/\/(directors?)\/([^/?#]+)/i);
       const did = dm ? "/" + dm[1].toLowerCase() + "/" + dm[2] + "/"
                      : "/search/" + name + "/";
@@ -622,7 +637,7 @@ async function loadDetail(link) {
     posterPath: cover, coverUrl: cover,
     backdropPaths: extra.backdropPaths.length ? extra.backdropPaths : (cover ? [cover] : []),
     description: description, mediaType: "movie",
-    videoUrl: streams[0],
+    videoUrl: streams[0], playerType: "app",
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: (function () {
       var seen = {}, tiers = streams.filter(function (u) { var q = qualityNum(u); if (!q || seen[q]) return false; seen[q] = 1; return true; })
@@ -632,7 +647,8 @@ async function loadDetail(link) {
         return {
           id: slug + "-1" + (q ? "-" + q : ""), type: "url", link: link,
           title: q ? "正片 " + q + "P" : "正片",
-          season: i + 1, episode: 1, videoUrl: u,
+          season: i + 1, episode: 1, videoUrl: u, playerType: "app",
+          description: briefName,
           posterPath: cover, coverUrl: cover,
           customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
         };
