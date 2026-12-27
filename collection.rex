@@ -1,5 +1,5 @@
 {
-  "description": "Rex 模块合集｜MissAV + JavRate + Pornhub + RedTube + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + MissTV + Jable + MissRun + Hanime1 + 麻豆社",
+  "description": "Rex 模块合集｜MissAV + JavRate + Pornhub + RedTube + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + MissTV + Jable + MissRun + Hanime1 + 麻豆社 + erovi",
   "icon": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "logo": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "name": "mia-collection",
@@ -154,6 +154,16 @@
       "title": "麻豆社",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-madou.js",
       "version": "1.0.8"
+    },
+    {
+      "author": "Mia",
+      "description": "erovi 目录、搜索与详情，正片跨站聚合",
+      "icon": "",
+      "id": "com.mia.erovi",
+      "requiredVersion": "0.0.7",
+      "title": "erovi",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-erovi.js",
+      "version": "1.0.0"
     }
   ]
 }
