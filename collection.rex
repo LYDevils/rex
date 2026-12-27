@@ -13,7 +13,7 @@
       "requiredVersion": "0.0.7",
       "title": "MissAV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-missav.js",
-      "version": "1.4.29"
+      "version": "1.4.30"
     },
     {
       "author": "Mia",

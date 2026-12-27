@@ -1,13 +1,14 @@
-// Rex module: MissAV (missav.mrst.one) - public pages only
+// Rex module: MissAV (missav.media, missav.mrst.one mirror) - public pages only
+// Verified 2026-12-27: missav.media/cn + /cn/snos-535 same structure.
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.29",
+  version: "1.4.30",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
   author: "Mia",
-  site: "https://missav.mrst.one/cn",
+  site: "https://missav.media/cn",
   modules: [
     { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new", title: "最近更新", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -50,15 +51,30 @@ var WidgetMetadata = {
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
-var BASE = "https://missav.mrst.one/cn";
+var BASE = "https://missav.media/cn";
+var MIRRORS = ["missav.media", "missav.mrst.one"];
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36",
   "Accept-Language": "zh-CN,zh;q=0.9"
 };
 
 async function fetchHtml(url) {
-  const r = await Widget.http.get(url, { headers: HEADERS });
-  return typeof r.data === "string" ? r.data : String(r.data || "");
+  // Mirror fallback (123AV pattern): missav.media first, mrst.one second.
+  const hostM = String(url).match(/^https?:\/\/(missav\.media|missav\.mrst\.one)(\/.*)?$/i);
+  const tries = hostM
+    ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); })
+    : [url];
+  let lastErr = null, lastText = "";
+  for (const u of tries) {
+    try {
+      const r = await Widget.http.get(u, { headers: HEADERS });
+      const text = typeof r.data === "string" ? r.data : String(r.data || "");
+      lastText = text;
+      if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) return text;
+    } catch (e) { lastErr = e; if (/404/.test(String(e && e.message))) throw e; }
+  }
+  if (lastText) return lastText;
+  throw lastErr || new Error("MissAV 页面获取失败");
 }
 
 function parseList(html) {
@@ -187,7 +203,7 @@ async function loadFilterList(params) {
   const path = filterPath(params);
   if (!path) throw new Error("无法识别的分类/人物标识");
   const page = Number(params.page) || 1;
-  const url = "https://missav.mrst.one" + encodeURI(safeDecode(path)) +
+  const url = "https://missav.media" + encodeURI(safeDecode(path)) +
     (page > 1 ? "?page=" + page : "");
   const items = labelVersions(parseList(await fetchHtml(url)));
   if (!items.length) throw new Error("该分类/人物页面没有解析到影片：" + safeDecode(path));
@@ -448,7 +464,7 @@ function codeFromParams(params, link) {
 async function loadResource(params) {
 
   const link = String((params && params.link) || "");
-  const isDetail = /^https?:\/\/missav\.mrst\.one\//i.test(link);
+  const isDetail = /^https?:\/\/missav\.(media|mrst\.one)\//i.test(link);
   // Rex may pass videoUrl (own CDN playlist) as link, not the detail URL.
   const isCdn = /^https?:\/\/[^/]*(surrit|mrstcdn)[^/]*\/[^\s]*\.m3u8(\?|$)/i.test(link);
   // Only own detail/CDN links may use the stream cache. A foreign detail
@@ -678,12 +694,12 @@ async function loadDetail(link) {
   // Foreign detail link (other module's page): never fetch/cache it as
   // MissAV — that poisoned the stream cache with the other site's
   // playlist and a URL-as-番号 brief. Bare own slug is still accepted.
-  if (/^https?:\/\//i.test(link) && !/^https?:\/\/missav\.mrst\.one\//i.test(link)) {
+  if (/^https?:\/\//i.test(link) && !/^https?:\/\/missav\.(media|mrst\.one)\//i.test(link)) {
     throw new Error("不是 MissAV 详情链接");
   }
   if (/^[a-z0-9][a-z0-9_-]*$/i.test(link)) link = BASE + "/" + link.toLowerCase();
   const legacy = resolveIndexPath(link, "");
-  if (legacy) link = "https://missav.mrst.one" + encodeURI(safeDecode(legacy));
+  if (legacy) link = "https://missav.media" + encodeURI(safeDecode(legacy));
   const idx = link.match(/\/cn\/(actresses|genres|makers|directors)\/([^/?#]+)/);
   // Front-tag category/search ids also land here if Rex passes the id as link.
   const cat = link.match(/\/cn\/(uncensored-leak|chinese-subtitle|search\/[^/?#]+)\/?(?:[?#]|$)/);
@@ -851,7 +867,7 @@ async function loadDetail(link) {
   } else if (!isChineseSub && html.indexOf("/cn/" + chineseSlug) >= 0) {
     relatedItems = [{
       id: chineseSlug, type: "url",
-      link: "https://missav.mrst.one/cn/" + chineseSlug,
+      link: "https://missav.media/cn/" + chineseSlug,
       title: code + " 中文字幕版（烧录字幕）",
       posterPath: cover, coverUrl: cover, mediaType: "movie"
     }].concat(relatedItems.filter(function (it) { return it.id !== chineseSlug; }));
