@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.9",
+  version: "1.0.10",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -102,7 +102,12 @@ function bustCover(cover) {
 // Rex then shows a white/grey blank. Verify pix covers with a 1-byte
 // Range request and swap broken ones for a placeholder; the check runs
 // on every fetch (10s cache), so the real cover returns by itself once
-// upstream fixes the source.
+// upstream fixes the source. ONLY an explicit 404 counts as broken:
+// 1.0.9 treated any >=400 (incl. 403) as broken, and on the user's
+// route the check request itself gets 403 while Rex image loading
+// (same Referer+UA) succeeds, so every good pix cover was swapped
+// for the placeholder on device (2026-12-27). 403/timeout/any other
+// failure keeps the original cover.
 var BROKEN_COVER_FALLBACK =
   "https://ea.ypncdn.com/f3c782293bab1eaa354944d5a0bd4d6c1de0c894/thumbzilla/cdn_assets/images/shared/logo.png";
 async function coverAlive(cover) {
@@ -113,11 +118,15 @@ async function coverAlive(cover) {
     });
     const status = Number(r && (r.status || r.statusCode ||
       (r.response && r.response.status))) || 0;
-    if (status >= 400) return false;
+    if (status === 404) return false;
     const data = r && typeof r.data === "string" ? r.data : "";
-    return !/Source is unreachable/i.test(data);
+    if ((status === 0 || status === 404) &&
+        /Source is unreachable/i.test(data)) return false;
+    return true;
   } catch (e) {
-    return !/404|403|unreachable/i.test(String(e && e.message || e));
+    // Explicit 404 only; 403/timeout/network errors keep the cover.
+    return !/\b404\b|Source is unreachable/i.test(
+      String(e && e.message || e));
   }
 }
 async function fixBrokenCovers(items) {
