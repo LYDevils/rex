@@ -1,5 +1,5 @@
 {
-  "description": "Rex 模块合集｜MissAV + JavRate + Pornhub + RedTube + Tube8 + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + TubeSafari + MissTV + Jable + MissRun + Hanime1 + 麻豆社",
+  "description": "Rex 模块合集｜MissAV + JavRate + Pornhub + RedTube + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + MissTV + Jable + MissRun + Hanime1 + 麻豆社",
   "icon": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "logo": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "name": "mia-collection",
@@ -43,16 +43,6 @@
       "requiredVersion": "0.0.7",
       "title": "RedTube",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-redtube.js",
-      "version": "1.0.10"
-    },
-    {
-      "author": "Mia",
-      "description": "Tube8 列表、搜索与播放，画质在播放资源中选择",
-      "icon": "",
-      "id": "com.mia.tube8",
-      "requiredVersion": "0.0.7",
-      "title": "Tube8",
-      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-tube8.js",
       "version": "1.0.10"
     },
     {
@@ -114,16 +104,6 @@
       "title": "Thumbzilla",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-thumbzilla.js",
       "version": "1.0.3"
-    },
-    {
-      "author": "Mia",
-      "description": "TubeSafari 聚合列表、搜索与播放（未实测）",
-      "icon": "",
-      "id": "com.mia.tubesafari",
-      "requiredVersion": "0.0.7",
-      "title": "TubeSafari",
-      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-tubesafari.js",
-      "version": "1.0.2"
     },
     {
       "author": "Mia",
