@@ -1,12 +1,15 @@
 // Rex module: MissRun (run.missav.fans / missrun.mrst.one) - public pages
-// Verified 2026-12-27 via page text: home/search cards link
-// /videos/<slug> (uncensored-leak / chinese-subtitle version slugs),
-// /search/<keyword>, detail 发行日期/番号/演员. Player stream extraction
-// is generic (m3u8/mp4 + iframe follow) and unverified on-device.
+// Verified 2026-12-27: home/search cards link /videos/<slug>
+// (uncensored-leak / chinese-subtitle version slugs), /search/<keyword>.
+// Detail page embeds ~33 preview mp4s (own + related cards, <slug>.mp4
+// on missrun.mrstcdn.store, <1MB trailers); the ONLY full feature is
+// <hash>/<hash>.m3u8 on the same CDN (verified doa-127: 2109 segments,
+// 8433s; snis-519-uncensored-leak / roe-402-chinese-subtitle / ipzz-304
+// same pattern). Never return the preview mp4s.
 var WidgetMetadata = {
   id: "com.mia.missrun",
   title: "MissRun",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissRun 列表、搜索与播放",
@@ -178,6 +181,20 @@ async function variantsFromPlaylist(url, referer) {
   } catch (e) {}
   return [url];
 }
+// Full feature = <hash>/<hash>.m3u8; every <slug>.mp4 on the page is a
+// preview trailer (own title + related cards). Keep only the feature;
+// with no m3u8 return nothing so Rex aggregates cross-site full sources
+// instead of playing a trailer.
+function featureStreams(urls) {
+  const hash = urls.filter(function (u) {
+    const m = String(u).match(/\/([0-9a-f]{16,})\/\1\.m3u8(?:\?|$)/i);
+    return !!m;
+  });
+  if (hash.length) return hash;
+  return urls.filter(function (u) {
+    return /\.m3u8(?:\?|$)/i.test(u) && !/preview|trailer|sample/i.test(u);
+  });
+}
 async function extractStreams(html, referer) {
   const urls = [];
   const collect = function (text, baseUrl) {
@@ -208,7 +225,7 @@ async function extractStreams(html, referer) {
     }
   };
   collect(html, referer);
-  if (!urls.length) {
+  if (!featureStreams(urls).length) {
     // Player iframe may use single quotes / data-src / JS-set src; also
     // construct the known player URL from the slug as a fallback.
     const candidates = [];
@@ -225,18 +242,18 @@ async function extractStreams(html, referer) {
       try {
         const page = await fetchHtml(u, referer);
         collect(page, u);
-        if (!urls.length) {
+        if (!featureStreams(urls).length) {
           const nested = page.match(/<iframe[^>]+(?:src|data-src)\s*=\s*["']([^"']+)["']/i);
           if (nested) {
             try { collect(await fetchHtml(nested[1].replace(/&amp;/g, "&"), u), nested[1]); } catch (e) {}
           }
         }
       } catch (e) {}
-      if (urls.length) break;
+      if (featureStreams(urls).length) break;
     }
   }
   const out = [];
-  for (const u of urls) {
+  for (const u of featureStreams(urls)) {
     if (/\.m3u8/i.test(u)) {
       const vars = await variantsFromPlaylist(u, referer);
       vars.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
@@ -245,12 +262,12 @@ async function extractStreams(html, referer) {
   return out;
 }
 function cacheStreams(link, streams, briefName) {
-  try { Widget.storage.set("missrun:streams:v1:" + link,
+  try { Widget.storage.set("missrun:streams:v2:" + link,
     JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
 }
 function cachedEntry(link) {
   try {
-    const raw = Widget.storage.get("missrun:streams:v1:" + link);
+    const raw = Widget.storage.get("missrun:streams:v2:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
