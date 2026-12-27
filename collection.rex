@@ -103,7 +103,7 @@
       "requiredVersion": "0.0.7",
       "title": "123AV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-123av.js",
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     {
       "author": "Mia",
@@ -143,7 +143,7 @@
       "requiredVersion": "0.0.7",
       "title": "MissTV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-misstv.js",
-      "version": "1.0.0"
+      "version": "1.0.1"
     }
   ]
 }

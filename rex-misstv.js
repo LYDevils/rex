@@ -7,7 +7,7 @@
 var WidgetMetadata = {
   id: "com.mia.misstv",
   title: "MissTV",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissTV 列表、搜索与播放",
@@ -176,17 +176,61 @@ async function variantsFromPlaylist(url, referer) {
 }
 async function extractStreams(html, referer) {
   const urls = [];
-  const collect = function (text) {
-    const t = String(text || "").replace(/\\+\//g, "/").replace(/&amp;/g, "&");
+  const collect = function (text, baseUrl) {
+    let t = String(text || "").replace(/\\+\//g, "/").replace(/&amp;/g, "&")
+      .replace(/\\u002f/gi, "/");
+    // base64 blobs sometimes hide the stream URL in player pages.
+    const b64 = t.match(/[A-Za-z0-9+/=_-]{40,}/g) || [];
+    b64.slice(0, 40).forEach(function (blob) {
+      try {
+        const dec = typeof atob === "function"
+          ? atob(blob.replace(/-/g, "+").replace(/_/g, "/")) : "";
+        if (/\.m3u8|\.mp4/i.test(dec)) t += " " + dec;
+      } catch (e) {}
+    });
     const re = /https?:\/\/[^\s'"<>\\]+\.(?:m3u8|mp4)(?:\?[^\s'"<>\\]*)?/gi;
     let m;
     while ((m = re.exec(t)) !== null) if (urls.indexOf(m[0]) < 0) urls.push(m[0]);
+    if (baseUrl) {
+      const rel = /["']([^"']+\.(?:m3u8|mp4)(?:\?[^"']*)?)["']/gi;
+      while ((m = rel.exec(t)) !== null) {
+        if (/^https?:\/\//i.test(m[1])) continue;
+        const origin = baseUrl.replace(/^(https?:\/\/[^/]+).*$/, "$1");
+        const dir = baseUrl.replace(/[^/]*$/, "");
+        const u = m[1].indexOf("//") === 0 ? "https:" + m[1]
+          : m[1].charAt(0) === "/" ? origin + m[1] : dir + m[1];
+        if (urls.indexOf(u) < 0) urls.push(u);
+      }
+    }
   };
-  collect(html);
+  collect(html, referer);
   if (!urls.length) {
-    const ifr = String(html || "").match(/<iframe[^>]+src="([^"]+)"/i);
-    if (ifr) {
-      try { collect(await fetchHtml(ifr[1].replace(/&amp;/g, "&"), referer)); } catch (e) {}
+    // Player iframe may use single quotes / data-src / JS-set src; also
+    // construct the known player URL from the slug as a fallback.
+    const candidates = [];
+    const ifrRe = /<iframe[^>]+(?:src|data-src)\s*=\s*["']([^"']+)["']/gi;
+    let im;
+    while ((im = ifrRe.exec(String(html || ""))) !== null) candidates.push(im[1]);
+    const anyPlay = String(html || "").match(/https?:\/\/playrandom\.click\/[^\s'"<>\\]+/gi) || [];
+    anyPlay.forEach(function (u) { candidates.push(u); });
+    const slug = (String(referer || "").match(/\/video\/([^/?#]+)/) || [])[1];
+    if (slug) candidates.push("https://playrandom.click/play/index/" + slug);
+    const seenC = {};
+    for (const cand of candidates) {
+      const u = cand.replace(/&amp;/g, "&");
+      if (seenC[u]) continue;
+      seenC[u] = 1;
+      try {
+        const page = await fetchHtml(u, referer);
+        collect(page, u);
+        if (!urls.length) {
+          const nested = page.match(/<iframe[^>]+(?:src|data-src)\s*=\s*["']([^"']+)["']/i);
+          if (nested) {
+            try { collect(await fetchHtml(nested[1].replace(/&amp;/g, "&"), u), nested[1]); } catch (e) {}
+          }
+        }
+      } catch (e) {}
+      if (urls.length) break;
     }
   }
   const out = [];

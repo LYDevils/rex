@@ -1,4 +1,4 @@
-// Rex module: 123AV (123av.com) - public pages only
+// Rex module: 123AV (123av.online / 24av.fans mirrors) - public pages only
 // Verified live 2026-12-25 from public pages: /cn list cards (div.card),
 // /cn/search?keyword=, detail .watch__info rows, player episodes JSON in
 // x-data (embed https://sadie-shop.site/e/<hash>), stream API
@@ -6,12 +6,12 @@
 var WidgetMetadata = {
   id: "com.mia.123av",
   title: "123AV",
-  version: "1.0.2",
+  version: "1.0.3",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "123AV 公开页面列表、搜索与播放",
   author: "Mia",
-  site: "https://123av.com",
+  site: "https://123av.online",
   modules: [
     { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new", title: "新发布", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -47,7 +47,8 @@ var WidgetMetadata = {
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
-var BASE = "https://123av.com/cn";
+var BASE = "https://123av.online/cn";
+var MIRRORS = ["123av.online", "24av.fans", "123av.com"];
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36",
   "Accept-Language": "zh-CN,zh;q=0.9"
@@ -56,8 +57,21 @@ var HEADERS = {
 async function fetchHtml(url, referer) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
-  const r = await Widget.http.get(url, { headers: headers });
-  return typeof r.data === "string" ? r.data : String(r.data || "");
+  const hostM = String(url).match(/^https?:\/\/(123av\.online|24av\.fans|123av\.com)(\/.*)?$/i);
+  const tries = hostM
+    ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); })
+    : [url];
+  let lastErr = null, lastText = "";
+  for (const u of tries) {
+    try {
+      const r = await Widget.http.get(u, { headers: headers });
+      const text = typeof r.data === "string" ? r.data : String(r.data || "");
+      lastText = text;
+      if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) return text;
+    } catch (e) { lastErr = e; }
+  }
+  if (lastText) return lastText;
+  throw lastErr || new Error("123AV 页面获取失败");
 }
 
 function parseList(html) {
@@ -160,7 +174,7 @@ function resolveFilterUrl(params) {
   else if ((m = v.match(/^(?:people|person|actress)[:\/](.+)$/i))) path = "/cn/actresses/" + m[1];
   else if (v.charAt(0) !== "/") path = (f.kind === "people" ? "/cn/actresses/" : "/cn/genres/") + v;
   if (!path) throw new Error("无法识别的分类/女优标识：" + f.value);
-  return "https://123av.com" + encodeURI(safeDecode(path)) + (page > 1 ? "?page=" + page : "");
+  return "https://123av.online" + encodeURI(safeDecode(path)) + (page > 1 ? "?page=" + page : "");
 }
 async function loadFilterList(params) {
   const url = resolveFilterUrl(params);
@@ -436,7 +450,7 @@ function codeFromParams(params, link) {
 
 async function loadResource(params) {
   const link = String((params && params.link) || "");
-  const isDetail = /^https?:\/\/123av\.com\//i.test(link);
+  const isDetail = /^https?:\/\/(123av\.online|24av\.fans|123av\.com)\//i.test(link);
   // Own guard: only own detail links / own cached stream URLs may use the
   // cache; a foreign detail link goes through cross-site 番号 answering.
   const entry = (isDetail || /\.m3u8(\?|$)/i.test(link)) ? cachedEntry(link) : null;
@@ -618,7 +632,7 @@ function prependFrontGenres(genreItems, text, ids) {
 
 async function loadDetail(link) {
   link = String(link || "").trim();
-  if (/^https?:\/\//i.test(link) && !/^https?:\/\/123av\.com\//i.test(link)) {
+  if (/^https?:\/\//i.test(link) && !/^https?:\/\/(123av\.online|24av\.fans|123av\.com)\//i.test(link)) {
     throw new Error("不是 123AV 详情链接");
   }
   if (/^[a-z0-9][a-z0-9_-]*$/i.test(link)) link = BASE + "/v/" + link.toLowerCase();
@@ -631,7 +645,7 @@ async function loadDetail(link) {
     const name = { censored: "有码", uncensored: "无码",
       "uncensored-leaked": "无码泄露" }[seg] || seg;
     return { id: pathOnly, type: "url",
-      link: /^https?:\/\//i.test(link) ? link : "https://123av.com" + pathOnly,
+      link: /^https?:\/\//i.test(link) ? link : "https://123av.online" + pathOnly,
       title: name, mediaType: "movie", description: name + " 的影片列表",
       posterPath: children[0].posterPath, coverUrl: children[0].coverUrl,
       episodeItems: children.map(function (c, i) {
@@ -729,9 +743,9 @@ async function loadDetail(link) {
   // related falls back to the first actress's other films, then maker.
   if (!extra.relatedItems.length) {
     const srcs = [];
-    if (extra.peoples.length) srcs.push("https://123av.com" + extra.peoples[0].id);
+    if (extra.peoples.length) srcs.push("https://123av.online" + extra.peoples[0].id);
     const mk = extra.genreItems.filter(function (g) { return /\/makers\//.test(g.id); })[0];
-    if (mk) srcs.push("https://123av.com" + mk.id);
+    if (mk) srcs.push("https://123av.online" + mk.id);
     for (const src of srcs) {
       try {
         extra.relatedItems = labelVersions(parseList(await fetchHtml(src))
