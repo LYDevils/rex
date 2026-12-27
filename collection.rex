@@ -93,7 +93,7 @@
       "requiredVersion": "0.0.7",
       "title": "123AV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-123av.js",
-      "version": "1.0.3"
+      "version": "1.0.4"
     },
     {
       "author": "Mia",
@@ -113,7 +113,7 @@
       "requiredVersion": "0.0.7",
       "title": "Thumbzilla",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-thumbzilla.js",
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     {
       "author": "Mia",

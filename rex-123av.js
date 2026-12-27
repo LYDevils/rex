@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.123av",
   title: "123AV",
-  version: "1.0.3",
+  version: "1.0.4",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "123AV 公开页面列表、搜索与播放",
@@ -100,6 +100,33 @@ function parseList(html) {
     }
     items.push(item);
   });
+  if (!items.length) {
+    // Mirror domains (123av.online) rename/prefix CSS classes like
+    // jable.space did, so div.card matches nothing and Rex categories
+    // flash then disappear. Fall back to bare /v/ anchors.
+    $("a[href*='/v/']").each(function () {
+      const a = $(this);
+      const href = a.attr("href") || "";
+      const m = href.match(/\/v\/([^/?#]+)/);
+      if (!m || seen[m[1]]) return;
+      const img = a.find("img").first();
+      let cover = img.attr("src") || img.attr("data-src") || "";
+      if (!cover && img.attr("srcset")) cover = img.attr("srcset").split(",")[0].trim().split(/\s+/)[0];
+      let title = cleanText(a.attr("title") || img.attr("alt") || a.text());
+      title = title.replace(/\s*\d{1,2}:\d{2}(:\d{2})?\s*$/, "").trim();
+      if (!title) title = m[1].toUpperCase();
+      seen[m[1]] = 1;
+      const item = {
+        id: m[1], type: "url", link: BASE + "/v/" + m[1],
+        title: title, posterPath: cover, coverUrl: cover, mediaType: "movie"
+      };
+      if (/-uncensored(-leaked)?$/i.test(m[1])) {
+        item.genreItems = [{ id: "/cn/uncensored-leaked", title: "无码" }];
+        item.genreTitle = "无码";
+      }
+      items.push(item);
+    });
+  }
   return items;
 }
 
@@ -189,7 +216,9 @@ async function loadCatalog(params) {
   const page = Number(params.page) || 1;
   const sep = path.indexOf("?") >= 0 ? "&" : "?";
   const url = BASE + path + (page > 1 ? sep + "page=" + page : "");
-  return labelVersions(parseList(await fetchHtml(url)));
+  const items = labelVersions(parseList(await fetchHtml(url)));
+  if (!items.length && page === 1) throw new Error("该分类没有解析到影片：" + url);
+  return items;
 }
 function catalogFn(path) {
   return async function (params) { return loadCatalog(Object.assign({}, params, { path: path })); };

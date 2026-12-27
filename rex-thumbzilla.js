@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.2",
+  version: "1.0.3",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Thumbzilla 公开页面列表、搜索与播放",
@@ -75,7 +75,11 @@ function parseList(html) {
     items.push({
       id: m[1], type: "url", link: BASE + "/watch/" + m[1] + "/",
       title: title, posterPath: cover, coverUrl: cover,
-      durationText: dur || undefined, mediaType: "movie"
+      durationText: dur || undefined, mediaType: "movie",
+      // New covers sit on pix-cdn77.ypncdn.com (signed, hotlink-protected
+      // like Tube8's pix-cdn77): no Referer -> 403 black cover. Rex sends
+      // item customHeaders with poster/image loading.
+      customHeaders: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] }
     });
   }
   $("article.video-box, .video-box").each(function () {
@@ -226,7 +230,26 @@ function searchKeyword(params) {
 // 河北彩花入口: fixed search keyword; genre/people taps still take
 // precedence because search() checks filter params first.
 async function load_kawakita_saika(params) {
-  return search(Object.assign({}, params, { keyword: "Saika Kawakita" }));
+  if (hasFilterParams(params)) return loadFilterList(params);
+  const page = Number(params.page) || 1;
+  // "Saika Kawakita" alone returned empty on device (entry showed
+  // 暂时无法加载): try name orders / pornstar page before giving up.
+  const keywords = ["Saika Kawakita", "Kawakita Saika", "Saika", "河北彩花"];
+  for (let i = 0; i < keywords.length; i++) {
+    try {
+      const items = parseList(await fetchHtml(searchUrl(keywords[i], page)));
+      if (items.length) return items;
+    } catch (e) {}
+  }
+  if (page === 1) {
+    try {
+      const items = parseList(await fetchHtml(BASE + "/pornstar/saika-kawakita/"));
+      if (items.length) return items;
+    } catch (e) {}
+  }
+  // Site appears to carry none of her videos; fall back to the Japanese
+  // category so the entry loads instead of erroring on the home screen.
+  return loadCatalog(Object.assign({}, params, { path: "/category/japanese/" }));
 }
 
 async function search(params) {
