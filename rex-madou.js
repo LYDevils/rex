@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.3",
+  version: "1.0.4",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "麻豆社列表、搜索与播放",
@@ -43,7 +43,10 @@ async function fetchHtml(url, referer) {
   const hostM = String(url).match(/^https?:\/\/(madou\.mrst\.one|madou\.club)(\/.*)?$/i);
   const tries = hostM ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); }) : [url];
   let lastErr = null, lastText = "";
-  for (const u of tries) {
+  // Cloudflare intermittently 403s this host (verified on-device:
+  // same request 403 then 200); retry each mirror before giving up.
+  const attempts = tries.concat(tries, tries);
+  for (const u of attempts) {
     try {
       const r = await Widget.http.get(u, { headers: headers });
       const text = typeof r.data === "string" ? r.data : String(r.data || "");
@@ -97,13 +100,12 @@ function titleFromSlug(slug) {
   return cleanText(t);
 }
 function proxyCover(u) {
-  // Route covers through weserv so hotlink protection / missing Referer
-  // in Rex's image loader cannot black them out.
-  if (!u || u.indexOf("images.weserv.nl") >= 0) return u || "";
-  const m = String(u).match(/^https?:\/\/([^/]+)(\/.*)?$/i);
-  if (!m) return u;
-  return "https://images.weserv.nl/?url=ssl:" + m[1] +
-    encodeURIComponent(m[2] || "/").replace(/%2F/g, "/");
+  // Verified on-device 2026-12-27: card data-src points at
+  // /wp-content/uploads/... which 404s; the same file under /covers/
+  // returns 200 without Referer. weserv cannot proxy this domain
+  // (400 "Domain or TLD blocked by policy"), so covers go direct.
+  if (!u) return "";
+  return String(u).replace(/\/wp-content\/uploads\//i, "/covers/");
 }
 function coverNearSlug(html, slug) {
   // Card markup unseen in text fetch and cover attrs vary; the cover URL
@@ -339,6 +341,14 @@ async function extractStreams(html, referer) {
         if (/\.m3u8|\.mp4/i.test(dec)) t += " " + dec;
       } catch (e) {}
     });
+    const tokM = t.match(/var token\s*=\s*["']([^"']+)["']/);
+    const m3M = t.match(/var m3u8\s*=\s*["']([^"']+\.m3u8)["']/i);
+    if (m3M && baseUrl) {
+      const origin = baseUrl.replace(/^(https?:\/\/[^/]+).*$/, "$1");
+      let u = /^https?:\/\//i.test(m3M[1]) ? m3M[1] : origin + (m3M[1].charAt(0) === "/" ? m3M[1] : "/" + m3M[1]);
+      if (tokM) u += "?token=" + tokM[1];
+      if (urls.indexOf(u) < 0) urls.push(u);
+    }
     const re = /https?:\/\/[^\s'"<>\\]+\.(?:m3u8|mp4)(?:\?[^\s'"<>\\]*)?/gi;
     let m;
     while ((m = re.exec(t)) !== null) if (urls.indexOf(m[0]) < 0) urls.push(m[0]);
@@ -359,10 +369,13 @@ async function extractStreams(html, referer) {
     // Player iframe may use single quotes / data-src / JS-set src; also
     // construct the known player URL from the slug as a fallback.
     const candidates = [];
-    const ifrRe = /<iframe[^>]+(?:src|data-src)\s*=\s*["']([^"']+)["']/gi;
+    // Detail player iframe has UNQUOTED src (verified:
+    // <iframe ... src=https://dash-madou.mrst.one/share/<id> ...>),
+    // so the quoted-only regex never found the player page.
+    const ifrRe = /<iframe[^>]+(?:src|data-src)\s*=\s*(?:["']([^"']+)["']|([^\s>]+))/gi;
     let im;
-    while ((im = ifrRe.exec(String(html || ""))) !== null) candidates.push(im[1]);
-    const anyPlay = String(html || "").match(/https?:\/\/playrandom\.click\/[^\s'"<>\\]+/gi) || [];
+    while ((im = ifrRe.exec(String(html || ""))) !== null) candidates.push(im[1] || im[2]);
+    const anyPlay = String(html || "").match(/https?:\/\/(?:playrandom\.click|dash-madou\.mrst\.one)\/[^\s'"<>\\]+/gi) || [];
     anyPlay.forEach(function (u) { candidates.push(u); });
     const seenC = {};
     for (const cand of candidates) {
@@ -373,17 +386,22 @@ async function extractStreams(html, referer) {
         const page = await fetchHtml(u, referer);
         collect(page, u);
         if (!urls.length) {
-          const nested = page.match(/<iframe[^>]+(?:src|data-src)\s*=\s*["']([^"']+)["']/i);
+          const nested = page.match(/<iframe[^>]+(?:src|data-src)\s*=\s*(?:["']([^"']+)["']|([^\s>]+))/i);
           if (nested) {
-            try { collect(await fetchHtml(nested[1].replace(/&amp;/g, "&"), u), nested[1]); } catch (e) {}
+            const nu = (nested[1] || nested[2]).replace(/&amp;/g, "&");
+            try { collect(await fetchHtml(nu, u), nu); } catch (e) {}
           }
         }
       } catch (e) {}
       if (urls.length) break;
     }
   }
+  const deduped = urls.filter(function (u) {
+    return u.indexOf("?token=") >= 0 ||
+      !urls.some(function (x) { return x.indexOf(u + "?token=") === 0; });
+  });
   const out = [];
-  for (const u of urls) {
+  for (const u of deduped) {
     if (/\.m3u8/i.test(u)) {
       const vars = await variantsFromPlaylist(u, referer);
       vars.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
@@ -392,15 +410,15 @@ async function extractStreams(html, referer) {
   return out;
 }
 function cacheStreams(link, streams, briefName) {
-  try { Widget.storage.set("madou:streams:v1:" + link,
+  try { Widget.storage.set("madou:streams:v2:" + link,
     JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
 }
 function cachedEntry(link) {
   try {
-    const raw = Widget.storage.get("madou:streams:v1:" + link);
+    const raw = Widget.storage.get("madou:streams:v2:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 90000) return o;
   } catch (e) {}
   return null;
 }
