@@ -153,7 +153,7 @@
       "requiredVersion": "0.0.7",
       "title": "麻豆社",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-madou.js",
-      "version": "1.0.4"
+      "version": "1.0.5"
     }
   ]
 }

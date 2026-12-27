@@ -5,32 +5,32 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.4",
+  version: "1.0.5",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "麻豆社列表、搜索与播放",
   author: "Mia",
   site: "https://madou.mrst.one",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "最新发布", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "madou-chuanmei", title: "麻豆传媒", functionName: "load_madou_chuanmei", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "guodong", title: "果冻传媒", functionName: "load_guodong", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jingdong", title: "精东影业", functionName: "load_jingdong", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mitao", title: "蜜桃影像", functionName: "load_mitao", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tianmei", title: "天美传媒", functionName: "load_tianmei", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "huangjia", title: "皇家华人", functionName: "load_huangjia", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingba", title: "杏吧", functionName: "load_xingba", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lebo", title: "乐播传媒", functionName: "load_lebo", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "wuya", title: "乌鸦传媒", functionName: "load_wuya", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new", title: "最新发布", functionName: "load_new", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "madou-chuanmei", title: "麻豆传媒", functionName: "load_madou_chuanmei", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "guodong", title: "果冻传媒", functionName: "load_guodong", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "jingdong", title: "精东影业", functionName: "load_jingdong", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mitao", title: "蜜桃影像", functionName: "load_mitao", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tianmei", title: "天美传媒", functionName: "load_tianmei", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "huangjia", title: "皇家华人", functionName: "load_huangjia", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xingba", title: "杏吧", functionName: "load_xingba", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lebo", title: "乐播传媒", functionName: "load_lebo", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "wuya", title: "乌鸦传媒", functionName: "load_wuya", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search",
+  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 600,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
 var BASE = "https://madou.mrst.one";
-var MIRRORS = ["madou.mrst.one", "madou.club"];
+var MIRRORS = ["madou.club", "madou.mrst.one"];
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
   "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8"
@@ -42,20 +42,23 @@ async function fetchHtml(url, referer) {
   if (referer) headers.Referer = referer;
   const hostM = String(url).match(/^https?:\/\/(madou\.mrst\.one|madou\.club)(\/.*)?$/i);
   const tries = hostM ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); }) : [url];
-  let lastErr = null, lastText = "";
-  // Cloudflare intermittently 403s this host (verified on-device:
-  // same request 403 then 200); retry each mirror before giving up.
-  const attempts = tries.concat(tries, tries);
+  let lastErr = null;
+  // madou.mrst.one intermittently Cloudflare-403s (verified on-device
+  // 2026-12-27: detail 403 "Just a moment" then 200; rapid requests
+  // also 403 the dash key). madou.club serves the same pages without
+  // the challenge, so fetch club first. Keep attempts low: a burst of
+  // retries is what triggers the challenge in the first place.
+  const attempts = tries.concat(tries[0]);
   for (const u of attempts) {
     try {
       const r = await Widget.http.get(u, { headers: headers });
       const text = typeof r.data === "string" ? r.data : String(r.data || "");
-      lastText = text;
       if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) return text;
     } catch (e) { lastErr = e; if (/404/.test(String(e && e.message))) throw e; }
   }
-  if (lastText) return lastText;
-  throw lastErr || new Error("麻豆社页面获取失败");
+  // Never return a Cloudflare challenge page: parsing it produced a
+  // detail with slug title, no cover and no stream (Mia 2026-12-27).
+  throw lastErr || new Error("麻豆社页面获取失败（Cloudflare 拦截，稍后再试）");
 }
 
 function absUrl(u) {
@@ -141,6 +144,9 @@ function parseList(html) {
     const path = href.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
     if (!path || path === "/" ||
         /^\/(page|category|tag|author|search|wp-admin|wp-login|feed)\b/i.test(path)) return;
+    // Detail pages all end .html; nav anchors (/tags /likes /week
+    // /month) otherwise become coverless black cards in the list.
+    if (!/\.html$/i.test(path)) return;
     if (/^https?:\/\//i.test(href) && !/madou\.(mrst\.one|club|living)/i.test(href)) return;
     const slug = path.replace(/\/$/, "").split("/").pop();
     if (!slug) return;
@@ -341,12 +347,14 @@ async function extractStreams(html, referer) {
         if (/\.m3u8|\.mp4/i.test(dec)) t += " " + dec;
       } catch (e) {}
     });
-    const tokM = t.match(/var token\s*=\s*["']([^"']+)["']/);
     const m3M = t.match(/var m3u8\s*=\s*["']([^"']+\.m3u8)["']/i);
     if (m3M && baseUrl) {
-      const origin = baseUrl.replace(/^(https?:\/\/[^/]+).*$/, "$1");
+      // Plain playlist/segment/key all 200 without token (verified
+      // on-device); the share token expires in ~2 min, so appending
+      // it only risks an expired-URL playback failure.
+      const origin = "https://dash-madou.mrst.one";
       let u = /^https?:\/\//i.test(m3M[1]) ? m3M[1] : origin + (m3M[1].charAt(0) === "/" ? m3M[1] : "/" + m3M[1]);
-      if (tokM) u += "?token=" + tokM[1];
+      u = u.replace(/^https?:\/\/dash\.madou\.club/i, origin);
       if (urls.indexOf(u) < 0) urls.push(u);
     }
     const re = /https?:\/\/[^\s'"<>\\]+\.(?:m3u8|mp4)(?:\?[^\s'"<>\\]*)?/gi;
@@ -375,11 +383,14 @@ async function extractStreams(html, referer) {
     const ifrRe = /<iframe[^>]+(?:src|data-src)\s*=\s*(?:["']([^"']+)["']|([^\s>]+))/gi;
     let im;
     while ((im = ifrRe.exec(String(html || ""))) !== null) candidates.push(im[1] || im[2]);
-    const anyPlay = String(html || "").match(/https?:\/\/(?:playrandom\.click|dash-madou\.mrst\.one)\/[^\s'"<>\\]+/gi) || [];
+    const anyPlay = String(html || "").match(/https?:\/\/(?:playrandom\.click|dash-madou\.mrst\.one|dash\.madou\.club)\/[^\s'"<>\\]+/gi) || [];
     anyPlay.forEach(function (u) { candidates.push(u); });
     const seenC = {};
     for (const cand of candidates) {
-      const u = cand.replace(/&amp;/g, "&");
+      // dash.madou.club share page loads but its playlist 404s
+      // "没有权限"; the same share id plays on dash-madou.mrst.one.
+      const u = cand.replace(/&amp;/g, "&")
+        .replace(/^https?:\/\/dash\.madou\.club/i, "https://dash-madou.mrst.one");
       if (seenC[u]) continue;
       seenC[u] = 1;
       try {
@@ -396,13 +407,13 @@ async function extractStreams(html, referer) {
       if (urls.length) break;
     }
   }
-  const deduped = urls.filter(function (u) {
-    return u.indexOf("?token=") >= 0 ||
-      !urls.some(function (x) { return x.indexOf(u + "?token=") === 0; });
-  });
+  const deduped = urls.map(function (u) { return u.split("?token=")[0]; })
+    .filter(function (u, i, a) { return a.indexOf(u) === i; });
   const out = [];
   for (const u of deduped) {
-    if (/\.m3u8/i.test(u)) {
+    if (/\.m3u8/i.test(u) && !/dash-madou\.mrst\.one/i.test(u)) {
+      // dash playlist is a single-tier media playlist; fetching it
+      // again just adds to the request burst that trips Cloudflare.
       const vars = await variantsFromPlaylist(u, referer);
       vars.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
     } else if (out.indexOf(u) < 0) out.push(u);
@@ -410,15 +421,15 @@ async function extractStreams(html, referer) {
   return out;
 }
 function cacheStreams(link, streams, briefName) {
-  try { Widget.storage.set("madou:streams:v2:" + link,
+  try { Widget.storage.set("madou:streams:v3:" + link,
     JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
 }
 function cachedEntry(link) {
   try {
-    const raw = Widget.storage.get("madou:streams:v2:" + link);
+    const raw = Widget.storage.get("madou:streams:v3:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 90000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 1800000) return o;
   } catch (e) {}
   return null;
 }
@@ -496,7 +507,9 @@ function toResources(streams, briefName, referer) {
     const q = qualityNum(u);
     return { name: briefName || "麻豆社", url: u,
       description: q ? q + "P" : "自动画质",
-      customHeaders: { Referer: referer, "User-Agent": HEADERS["User-Agent"] },
+      // No Referer: playlist/segment/key all serve bare requests,
+      // and extra headers only help Cloudflare fingerprint the player.
+      customHeaders: { "User-Agent": HEADERS["User-Agent"] },
       playerType: "app" };
   });
 }
@@ -580,9 +593,15 @@ async function loadDetail(link) {
     html.match(/content=["']([^"']+)["'][^>]*property=["']og:image["']/i);
   let cover = coverM && !isPlaceholder(coverM[1]) ? absUrl(coverM[1]) : "";
   if (!cover) {
+    // No og:image on this site and the first <img> is the site logo
+    // (that was the black detail cover). The share id's poster.jpg
+    // on the dash host is the real cover (verified 200 on-device).
+    const shareM = html.match(/dash(?:-madou\.mrst\.one|\.madou\.club)\/share\/([A-Za-z0-9]+)/i);
+    if (shareM) cover = "https://dash-madou.mrst.one/videos/" + shareM[1] + "/poster.jpg";
+  }
+  if (!cover) {
     const poster = $("video").first().attr("poster") || "";
-    cover = poster && !isPlaceholder(poster) ? absUrl(poster)
-      : coverFromImg($("article img, .content img, img").first());
+    cover = poster && !isPlaceholder(poster) ? absUrl(poster) : "";
   }
   cover = proxyCover(cover);
   const desc = cleanText($("[class*='description'] p").first().text());
@@ -601,7 +620,7 @@ async function loadDetail(link) {
       title: q ? "正片 " + q + "P" : "正片", season: i + 1, episode: 1,
       videoUrl: u, playerType: "app", description: briefName,
       posterPath: cover, coverUrl: cover,
-      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
+      customHeaders: { "User-Agent": HEADERS["User-Agent"] } };
   });
   if (!episodeItems.length) {
     // Player host challenged: keep detail usable so Rex can aggregate
