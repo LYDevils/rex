@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "麻豆社列表、搜索与播放",
@@ -46,25 +46,96 @@ async function fetchHtml(url, referer) {
   throw lastErr || new Error("麻豆社页面获取失败");
 }
 
+function absUrl(u) {
+  u = cleanText(String(u || "").replace(/&amp;/g, "&"));
+  if (!u || /^data:/i.test(u)) return "";
+  if (/^https?:\/\//i.test(u)) return u;
+  if (u.indexOf("//") === 0) return "https:" + u;
+  return BASE + (u.charAt(0) === "/" ? u : "/" + u);
+}
+function isPlaceholder(u) {
+  return !u || /^data:/i.test(u) ||
+    /(placeholder|thumb\.png|blank|loading|spinner|default[-_]?img|no[-_]?image)/i.test(u);
+}
+function coverFromImg(img) {
+  if (!img || !img.length) return "";
+  const attrs = ["data-src", "data-original", "data-lazy-src", "data-lazy",
+    "data-url", "data-image", "data-thumb", "data-poster", "data-echo",
+    "data-img", "data-cover", "data-background", "data-bg", "data-full",
+    "data-large", "data-medium", "data-actualsrc"];
+  for (const k of attrs) {
+    const v = img.attr(k);
+    if (v && !isPlaceholder(v)) return absUrl(v);
+  }
+  const srcset = img.attr("data-srcset") || img.attr("srcset") || "";
+  if (srcset) {
+    const parts = srcset.split(",").map(function (p) { return p.trim().split(/\s+/)[0]; })
+      .filter(function (p) { return p && !isPlaceholder(p); });
+    if (parts.length) return absUrl(parts[parts.length - 1]);
+  }
+  const src = img.attr("src") || "";
+  return isPlaceholder(src) ? "" : absUrl(src);
+}
+function coverFromStyle(el) {
+  if (!el || !el.length) return "";
+  const m = String(el.attr("style") || "").match(/url\(["']?([^"')]+)["']?\)/i);
+  return m && !isPlaceholder(m[1]) ? absUrl(m[1]) : "";
+}
+function titleFromSlug(slug) {
+  let t = safeDecode(String(slug || "")).replace(/\.html?$/i, "")
+    .replace(/[-_]+/g, " ").trim();
+  t = t.replace(/^([a-z]{2,10}\d{2,6})\b/i, function (m) { return m.toUpperCase(); });
+  return cleanText(t);
+}
 function parseList(html) {
   const $ = Widget.html.load(html);
-  const items = [], seen = {};
+  const items = [], bySlug = {};
   $("a[href]").each(function () {
     const a = $(this);
-    let href = a.attr("href") || "";
-    if (!href || href.charAt(0) === "#" || /\/(page|category|tag|author)\//.test(href)) return;
-    const img = a.find("img").first();
-    if (!img.length) return;
-    if (href.indexOf("http") !== 0) href = BASE + (href.charAt(0) === "/" ? href : "/" + href);
-    if (!/madou\.(mrst\.one|club)/i.test(href)) return;
-    const slug = href.replace(/^https?:\/\/[^/]+/i, "").replace(/\/$/, "").split("/").pop();
-    if (!slug || seen[slug]) return;
-    seen[slug] = 1;
-    const cover = img.attr("data-src") || img.attr("src") || "";
-    const title = cleanText(img.attr("alt") || a.attr("title") || a.text() || slug);
-    items.push({ id: slug, type: "url", link: href, title: title,
-      posterPath: cover, coverUrl: cover, mediaType: "movie",
-      customHeaders: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] } });
+    if (a.closest("nav, header, footer").length) return;
+    let href = cleanText(a.attr("href") || "");
+    if (!href || href.charAt(0) === "#" || /^(javascript|mailto):/i.test(href)) return;
+    const path = href.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
+    if (!path || path === "/" ||
+        /^\/(page|category|tag|author|search|wp-admin|wp-login|feed)\b/i.test(path)) return;
+    if (/^https?:\/\//i.test(href) && !/madou\.(mrst\.one|club|living)/i.test(href)) return;
+    const slug = path.replace(/\/$/, "").split("/").pop();
+    if (!slug) return;
+    const card = a.closest("article, li, div");
+    let img = a.find("img").first();
+    if (!img.length && card.length) img = card.find("img").first();
+    let cover = coverFromImg(img) || coverFromStyle(a) ||
+      (img.length ? coverFromStyle(img.parent()) : "") ||
+      (card.length ? coverFromStyle(card) ||
+        coverFromStyle(card.find("[style*='background']").first()) : "");
+    if (!cover && card.length) {
+      const ns = card.find("noscript").first().text() || "";
+      const nm = ns.match(/<img[^>]+(?:data-src|data-original|src)\s*=\s*["']([^"']+)["']/i);
+      if (nm && !isPlaceholder(nm[1])) cover = absUrl(nm[1]);
+    }
+    let title = cleanText(a.attr("title") || (img.length ? img.attr("alt") : "") || "");
+    if (!title && card.length)
+      title = cleanText(card.find("h1, h2, h3, h4, .title, .entry-title, .post-title").first().text());
+    if (!title) title = cleanText(a.text());
+    if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(title) || /^(播放|play)$/i.test(title)) title = "";
+    // Detail cards split image anchor and title anchor: merge by slug so
+    // the title anchor fills the image anchor (and vice versa) instead
+    // of falling back to the percent-encoded slug with a black cover.
+    if (!cover && !title) return;
+    let item = bySlug[slug];
+    if (!item) {
+      item = { id: slug, type: "url",
+        link: /^https?:\/\//i.test(href) ? href : absUrl(path),
+        title: "", posterPath: "", coverUrl: "", mediaType: "movie",
+        customHeaders: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] } };
+      bySlug[slug] = item;
+      items.push(item);
+    }
+    if (cover && !item.coverUrl) { item.coverUrl = cover; item.posterPath = cover; }
+    if (title && title.length > (item.title || "").length) item.title = title;
+  });
+  items.forEach(function (it) {
+    if (!it.title || /%[0-9a-f]{2}/i.test(it.title)) it.title = titleFromSlug(it.id);
   });
   return items;
 }
@@ -136,7 +207,10 @@ async function load_new(params) {
 }
 async function load_kawakita_saika(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
-  return search(Object.assign({}, params, { keyword: "河北彩花" }));
+  const items = await search(Object.assign({}, params, { keyword: "河北彩花" }));
+  // 国产站大概率没有河北彩花的片；搜不到时回退最新发布，保证入口能打开
+  // （回退内容不是她本人，已告知 Mia）。
+  return items.length ? items : load_new(params);
 }
 async function search(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
@@ -403,9 +477,16 @@ async function loadDetail(link) {
   const html = await fetchHtml(link);
   const $ = Widget.html.load(html);
   const slug = (link.replace(/\/$/,"").match(/\/([^/?#]+)$/) || [])[1] || link;
-  const title = cleanText($("h1").first().text() || slug);
-  const coverM = html.match(/og:image" content="([^"]+)"/);
-  const cover = coverM ? coverM[1] : "";
+  const title = cleanText($("h1").first().text()).replace(/[-–|]\s*麻豆社\s*$/, "") ||
+    titleFromSlug(slug);
+  const coverM = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)["']/i) ||
+    html.match(/content=["']([^"']+)["'][^>]*property=["']og:image["']/i);
+  let cover = coverM && !isPlaceholder(coverM[1]) ? absUrl(coverM[1]) : "";
+  if (!cover) {
+    const poster = $("video").first().attr("poster") || "";
+    cover = poster && !isPlaceholder(poster) ? absUrl(poster)
+      : coverFromImg($("article img, .content img, img").first());
+  }
   const desc = cleanText($("[class*='description'] p").first().text());
   const info = detailInfo(html, $);
   const streams = await extractStreams(html, link);
