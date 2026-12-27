@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.7",
+  version: "1.0.8",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -64,6 +64,36 @@ function detailId(link) {
   return m ? m[1] : link;
 }
 
+// Pick the best cover candidate from a card <img>: some cards carry a
+// lazy-load placeholder or an animated .webp/.gif preview in data-src
+// while a still .jpg sits in src/srcset (one Gay-row cover stayed black
+// on device while neighbours loaded). Prefer still images, skip
+// placeholders.
+function pickCover(img) {
+  const raw = [img.attr("data-src"), img.attr("src"), img.attr("data-poster"),
+    img.attr("data-image"),
+    String(img.attr("srcset") || "").split(",")[0].trim().split(/\s+/)[0],
+    String(img.attr("data-srcset") || "").split(",")[0].trim().split(/\s+/)[0]];
+  const cands = [];
+  for (const u of raw) {
+    const a = absUrl(u);
+    if (!a || /placeholder|blank|spacer|loading|1x1/i.test(a)) continue;
+    if (cands.indexOf(a) < 0) cands.push(a);
+  }
+  const still = cands.filter(u => /\.(jpe?g|png)(\?|#|$)/i.test(u));
+  return (still.length ? still : cands)[0] || "";
+}
+
+// Rex image cache can negatively cache a failed cover by exact URL, and
+// the signed pix-cdn77 URL is stable within its ~1h validity, so one
+// failed load stays black across list refreshes. A minute-bucket
+// fragment changes the cache key without reaching the server, so the
+// signature is untouched.
+function bustCover(cover) {
+  if (!cover || cover.indexOf("pix-cdn77") < 0) return cover;
+  return cover.split("#")[0] + "#r=" + Math.floor(Date.now() / 60000);
+}
+
 function parseList(html) {
   const $ = Widget.html.load(html);
   const items = [];
@@ -72,10 +102,11 @@ function parseList(html) {
     const m = String(href || "").match(/\/watch\/(\d+)/i);
     if (!m || seen[m[1]] || !title) return;
     seen[m[1]] = 1;
-    cover = absUrl(cover);
+    cover = bustCover(absUrl(cover));
     items.push({
       id: m[1], type: "url", link: BASE + "/watch/" + m[1] + "/",
       title: title, posterPath: cover, coverUrl: cover,
+      backdropPath: cover, backdropPaths: cover ? [cover] : [],
       durationText: dur || undefined, mediaType: "movie",
       // New covers sit on pix-cdn77.ypncdn.com (signed, hotlink-protected
       // like Tube8's pix-cdn77): no Referer -> 403 black cover. Rex sends
@@ -94,7 +125,7 @@ function parseList(html) {
     const img = card.find("img").first();
     const title = (a.text() || card.attr("aria-label") || img.attr("alt") || "").trim();
     push(a.attr("href") || card.find("a[href*='/watch/']").first().attr("href"), title,
-      img.attr("data-src") || img.attr("data-poster") || img.attr("src"),
+      pickCover(img),
       card.find(".video-duration, .tm_video_duration").first().text().trim());
   });
   if (!items.length) {
@@ -102,7 +133,7 @@ function parseList(html) {
       const a = $(this);
       const img = a.find("img").first();
       push(a.attr("href"), (a.attr("title") || img.attr("alt") || a.text() || "").trim(),
-        img.attr("data-src") || img.attr("src"), "");
+        pickCover(img), "");
     });
   }
   return items;
