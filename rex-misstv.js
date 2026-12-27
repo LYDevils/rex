@@ -7,24 +7,25 @@
 var WidgetMetadata = {
   id: "com.mia.misstv",
   title: "MissTV",
-  version: "1.0.1",
+  version: "1.0.2",
+  detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissTV 列表、搜索与播放",
   author: "Mia",
   site: "https://misstv.mrst.one",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "新发布", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored", title: "有码", functionName: "load_censored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "无码", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-leaked", title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese", title: "中文字幕", functionName: "load_chinese", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur", title: "Amateur", functionName: "load_amateur", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hentai", title: "Hentai", functionName: "load_hentai", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new", title: "新发布", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored", title: "有码", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-leaked", title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese", title: "中文字幕", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hentai", title: "Hentai", functionName: "load_hentai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search",
+  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -251,7 +252,7 @@ function cachedEntry(link) {
     const raw = Widget.storage.get("misstv:streams:v1:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
   } catch (e) {}
   return null;
 }

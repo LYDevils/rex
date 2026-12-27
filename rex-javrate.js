@@ -6,30 +6,31 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.34",
+  version: "1.4.35",
+  detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://www.javrate.com",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "home", title: "首页", functionName: "load_home", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "最新A片", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "best", title: "热门A片", functionName: "load_best", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "无码A片", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored", title: "日本A片", functionName: "load_censored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "demosaic", title: "无码破解", functionName: "load_demosaic", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese", title: "国产AV", functionName: "load_chinese", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "subtitle", title: "中文字幕", functionName: "load_subtitle", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "actors", title: "AV女优", functionName: "load_actors", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "issuers", title: "A片厂商", functionName: "load_issuers", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "keywords", title: "全部标签", functionName: "load_keywords", type: "video", params: [] },
-    { id: "moviesets", title: "全部专辑", functionName: "load_moviesets", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] },
-    { id: "loadSubtitle", title: "字幕", functionName: "loadSubtitle", type: "subtitle", params: [] }
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "home", title: "首页", functionName: "load_home", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new", title: "最新A片", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "best", title: "热门A片", functionName: "load_best", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored", title: "无码A片", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored", title: "日本A片", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "demosaic", title: "无码破解", functionName: "load_demosaic", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese", title: "国产AV", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "subtitle", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "actors", title: "AV女优", functionName: "load_actors", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "issuers", title: "A片厂商", functionName: "load_issuers", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "keywords", title: "全部标签", functionName: "load_keywords", type: "video", cacheDuration: 10, params: [] },
+    { id: "moviesets", title: "全部专辑", functionName: "load_moviesets", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] },
+    { id: "loadSubtitle", title: "字幕", functionName: "loadSubtitle", type: "subtitle", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search",
+  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -479,7 +480,7 @@ function cachedStreams(link) {
     const raw = Widget.storage.get("javrate:streams:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 12000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
   } catch (e) {}
   return null;
 }
@@ -627,7 +628,7 @@ function cachedVariants(link) {
     // Signature TTL ~30s; serve from cache only while safely fresh so
     // loadResource answers instantly (like MissAV's cache hit) instead of
     // refetching detail+player under Rex's resource aggregation.
-    if (o && o.variants && o.variants.length && Date.now() - o.t < 12000) return o;
+    if (o && o.variants && o.variants.length && Date.now() - o.t < 10000) return o;
   } catch (e) {}
   return null;
 }

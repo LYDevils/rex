@@ -9,20 +9,21 @@
 var WidgetMetadata = {
   id: "com.mia.missrun",
   title: "MissRun",
-  version: "1.0.1",
+  version: "1.0.2",
+  detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissRun 列表、搜索与播放",
   author: "Mia",
   site: "https://missrun.mrst.one",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "最近更新", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-leaked", title: "无码流出", functionName: "load_uncensored_leaked", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new", title: "最近更新", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-leaked", title: "无码流出", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search",
+  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -270,7 +271,7 @@ function cachedEntry(link) {
     const raw = Widget.storage.get("missrun:streams:v2:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
   } catch (e) {}
   return null;
 }

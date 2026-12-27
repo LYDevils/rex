@@ -2,33 +2,34 @@
 var WidgetMetadata = {
   id: "com.mia.pornhub",
   title: "Pornhub",
-  version: "1.0.11",
+  version: "1.0.12",
+  detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Pornhub 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://www.pornhub.com",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "最新", functionName: "load_new", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hot", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "most-viewed", title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "top-rated", title: "最高评分", functionName: "load_top_rated", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "asian", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "japanese", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "korean", title: "韩国", functionName: "load_korean", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "milf", title: "熟女", functionName: "load_milf", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-tits", title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-ass", title: "美臀", functionName: "load_big_ass", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pov", title: "主视角", functionName: "load_pov", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lesbian", title: "女同", functionName: "load_lesbian", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cosplay", title: "角色扮演", functionName: "load_cosplay", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "creampie", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cartoon", title: "卡通", functionName: "load_cartoon", type: "video", cacheDuration: 1800, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new", title: "最新", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hot", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "most-viewed", title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "top-rated", title: "最高评分", functionName: "load_top_rated", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "asian", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "japanese", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "korean", title: "韩国", functionName: "load_korean", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "milf", title: "熟女", functionName: "load_milf", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-tits", title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-ass", title: "美臀", functionName: "load_big_ass", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pov", title: "主视角", functionName: "load_pov", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lesbian", title: "女同", functionName: "load_lesbian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cosplay", title: "角色扮演", functionName: "load_cosplay", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "creampie", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cartoon", title: "卡通", functionName: "load_cartoon", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 1800,
+  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -316,7 +317,7 @@ function cachedEntry(link) {
     const raw = Widget.storage.get(CACHE_NS + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
   } catch (e) {}
   return null;
 }

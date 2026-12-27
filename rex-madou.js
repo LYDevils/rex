@@ -5,27 +5,28 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.5",
+  version: "1.0.6",
+  detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "麻豆社列表、搜索与播放",
   author: "Mia",
   site: "https://madou.mrst.one",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "最新发布", functionName: "load_new", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "madou-chuanmei", title: "麻豆传媒", functionName: "load_madou_chuanmei", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "guodong", title: "果冻传媒", functionName: "load_guodong", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jingdong", title: "精东影业", functionName: "load_jingdong", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mitao", title: "蜜桃影像", functionName: "load_mitao", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tianmei", title: "天美传媒", functionName: "load_tianmei", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "huangjia", title: "皇家华人", functionName: "load_huangjia", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingba", title: "杏吧", functionName: "load_xingba", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lebo", title: "乐播传媒", functionName: "load_lebo", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "wuya", title: "乌鸦传媒", functionName: "load_wuya", type: "video", cacheDuration: 600, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new", title: "最新发布", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "madou-chuanmei", title: "麻豆传媒", functionName: "load_madou_chuanmei", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "guodong", title: "果冻传媒", functionName: "load_guodong", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "jingdong", title: "精东影业", functionName: "load_jingdong", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mitao", title: "蜜桃影像", functionName: "load_mitao", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tianmei", title: "天美传媒", functionName: "load_tianmei", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "huangjia", title: "皇家华人", functionName: "load_huangjia", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xingba", title: "杏吧", functionName: "load_xingba", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lebo", title: "乐播传媒", functionName: "load_lebo", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "wuya", title: "乌鸦传媒", functionName: "load_wuya", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 600,
+  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -429,7 +430,7 @@ function cachedEntry(link) {
     const raw = Widget.storage.get("madou:streams:v3:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 1800000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
   } catch (e) {}
   return null;
 }

@@ -6,25 +6,26 @@
 var WidgetMetadata = {
   id: "com.mia.hanime1",
   title: "Hanime1",
-  version: "1.0.0",
+  version: "1.0.1",
+  detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Hanime1 列表、搜索与播放",
   author: "Mia",
   site: "https://hanime1.baby",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "最新上市", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "upload", title: "最新上传", functionName: "load_upload", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ribang", title: "里番", functionName: "load_ribang", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "motion", title: "Motion Anime", functionName: "load_motion", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "3dcg", title: "3DCG", functionName: "load_3dcg", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ai", title: "AI生成", functionName: "load_ai", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mmd", title: "MMD", functionName: "load_mmd", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cosplay", title: "Cosplay", functionName: "load_cosplay", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new", title: "最新上市", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "upload", title: "最新上传", functionName: "load_upload", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ribang", title: "里番", functionName: "load_ribang", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "motion", title: "Motion Anime", functionName: "load_motion", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "3dcg", title: "3DCG", functionName: "load_3dcg", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ai", title: "AI生成", functionName: "load_ai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mmd", title: "MMD", functionName: "load_mmd", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cosplay", title: "Cosplay", functionName: "load_cosplay", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search",
+  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -275,7 +276,7 @@ function cachedEntry(link) {
     const raw = Widget.storage.get("hanime1:streams:v1:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
   } catch (e) {}
   return null;
 }
