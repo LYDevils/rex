@@ -133,7 +133,7 @@
       "requiredVersion": "0.0.7",
       "title": "MissRun",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-missrun.js",
-      "version": "1.0.0"
+      "version": "1.0.1"
     },
     {
       "author": "Mia",
