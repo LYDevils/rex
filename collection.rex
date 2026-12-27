@@ -1,5 +1,5 @@
 {
-  "description": "Rex 模块合集｜MissAV + JavRate + 91Porn + Pornhub + RedTube + Tube8 + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + TubeSafari + MissTV + Jable + MissRun + Hanime1 + 麻豆社",
+  "description": "Rex 模块合集｜MissAV + JavRate + Pornhub + RedTube + Tube8 + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + TubeSafari + MissTV + Jable + MissRun + Hanime1 + 麻豆社",
   "icon": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "logo": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "name": "mia-collection",
@@ -24,16 +24,6 @@
       "title": "JavRate",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javrate.js",
       "version": "1.4.34"
-    },
-    {
-      "author": "Mia",
-      "description": "91Porn 列表、搜索与播放（播放链路未验证通）",
-      "icon": "",
-      "id": "com.mia.91porn",
-      "requiredVersion": "0.0.7",
-      "title": "91Porn",
-      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-91porn.js",
-      "version": "1.0.10"
     },
     {
       "author": "Mia",
