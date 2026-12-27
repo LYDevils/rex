@@ -6,10 +6,15 @@
 // actress /search/actor/<name>/ (Hebei Saika has a real list),
 // pagination .../page/<n>/. Player is Artplayer HLS in the detail page;
 // stream extraction is generic m3u8/mp4 + iframe, playback needs device check.
+// 1.0.12 black covers: list cards have NO <img>; the cover is a
+// background-image on .videoBox-cover (img.javday.app *.webp), so the old
+// img-only parser returned empty posterPath. Cover host also 403s without
+// a browser UA (any UA + Referer returns 200, verified 2026-12-28), so
+// list/detail/episode items carry Referer+UA customHeaders + headers.
 var WidgetMetadata = {
   id: "com.mia.javday",
   title: "JAVDay",
-  version: "1.0.11",
+  version: "1.0.12",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 10,
@@ -17,11 +22,11 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://javday.app",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-release", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored", title: "日本中字", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-av", title: "国产AV", functionName: "load_chinese_av", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "aiav", title: "AI短剧", functionName: "load_aiav", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-release-v2", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored-v2", title: "日本中字", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-av-v2", title: "国产AV", functionName: "load_chinese_av", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "aiav-v2", title: "AI短剧", functionName: "load_aiav", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
@@ -53,6 +58,79 @@ function absUrl(href) {
   return BASE + (h[0] === "/" ? "" : "/") + h;
 }
 
+
+function coverHeaders() {
+  return { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] };
+}
+// Multi-candidate cover pick (Thumbzilla lesson): img lazy attrs/srcset,
+// video poster, data-bg, and CSS background-image (JAVDay cards use
+// .videoBox-cover style="background-image:url(...webp)" with no <img>).
+function pickCover($, a, container) {
+  const raw = [];
+  const add = function (u) { if (u) raw.push(u); };
+  const scopes = [a, container];
+  scopes.forEach(function (scope) {
+    if (!scope || !scope.length) return;
+    scope.find("img").each(function () {
+      const img = $(this);
+      add(img.attr("data-src")); add(img.attr("data-original"));
+      add(img.attr("data-lazy-src")); add(img.attr("data-poster"));
+      add(img.attr("data-image")); add(img.attr("src"));
+      add(String(img.attr("srcset") || "").split(",")[0].trim().split(/\s+/)[0]);
+      add(String(img.attr("data-srcset") || "").split(",")[0].trim().split(/\s+/)[0]);
+    });
+    scope.find("video").each(function () { add($(this).attr("poster")); });
+    scope.find("[data-bg], [data-background], [data-cover]").each(function () {
+      const el = $(this);
+      add(el.attr("data-bg")); add(el.attr("data-background")); add(el.attr("data-cover"));
+    });
+    const styled = scope.find("[style*='background']").add(scope.filter("[style*='background']"));
+    styled.each(function () {
+      const m = String($(this).attr("style") || "").match(/background(?:-image)?\s*:\s*url\(['"]?([^'")]+)['"]?\)/i);
+      if (m) add(m[1]);
+    });
+  });
+  const cands = [];
+  raw.forEach(function (u) {
+    const v = absUrl(u);
+    if (!v || /placeholder|blank|spacer|loading|1x1|logo|favicon/i.test(v)) return;
+    if (cands.indexOf(v) < 0) cands.push(v);
+  });
+  const still = cands.filter(function (u) { return /\.(jpe?g|png|webp)(\?|#|$)/i.test(u); });
+  return (still.length ? still : cands)[0] || "";
+}
+// Only an explicit 404 (probe with same Referer+UA as image loading)
+// swaps in the placeholder; 403/timeout/other keeps the original cover
+// (Thumbzilla 1.0.9 lesson: broad failure rules blank every good cover).
+var BROKEN_COVER_FALLBACK = "https://javday.app/favicon.ico";
+async function coverAlive(cover) {
+  try {
+    const r = await Widget.http.get(cover.split("#")[0], {
+      headers: Object.assign(coverHeaders(), { Range: "bytes=0-0" })
+    });
+    const status = Number(r && (r.status || r.statusCode ||
+      (r.response && r.response.status))) || 0;
+    return status !== 404;
+  } catch (e) {
+    return !/\b404\b/.test(String(e && e.message || e));
+  }
+}
+async function fixBrokenCovers(items) {
+  const targets = (items || []).filter(function (it) {
+    return it && it.posterPath && /img\.javday\.app/i.test(it.posterPath);
+  });
+  for (let i = 0; i < targets.length; i += 8) {
+    await Promise.all(targets.slice(i, i + 8).map(async function (it) {
+      if (await coverAlive(it.posterPath)) return;
+      it.posterPath = BROKEN_COVER_FALLBACK;
+      it.coverUrl = BROKEN_COVER_FALLBACK;
+      it.backdropPath = BROKEN_COVER_FALLBACK;
+      it.backdropPaths = [BROKEN_COVER_FALLBACK];
+    }));
+  }
+  return items;
+}
+
 function parseList(html) {
   const $ = Widget.html.load(html);
   const items = [];
@@ -72,12 +150,13 @@ function parseList(html) {
     title = title.replace(/\b\d{1,2}:\d{2}(:\d{2})?\b/g, " ").replace(/\s+/g, " ").trim();
     if (!title || title.length < 2) return;
     seen[slug] = 1;
-    const cover = absUrl(img.attr("data-src") || img.attr("data-original") ||
-      img.attr("data-lazy-src") || img.attr("src") || "");
+    const cover = pickCover($, a, container);
     const durMatch = container.text().match(/\b\d{1,2}:\d{2}(:\d{2})?\b/);
     items.push({
       id: slug, type: "url", link: link,
       title: title.slice(0, 160), posterPath: cover, coverUrl: cover,
+      backdropPath: cover, backdropPaths: cover ? [cover] : [],
+      customHeaders: coverHeaders(), headers: coverHeaders(),
       durationText: durMatch ? durMatch[0] : undefined, mediaType: "movie"
     });
   });
@@ -112,7 +191,7 @@ function filterValue(params) {
 function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
 async function loadFilterList(params) {
   const url = resolveFilterUrl(params);
-  const items = parseList(await fetchHtml(url));
+  const items = await fixBrokenCovers(parseList(await fetchHtml(url)));
   if (!items.length) throw new Error("该分类/作者页面没有解析到影片：" + url);
   return items;
 }
@@ -153,7 +232,7 @@ async function loadCatalog(params) {
   const path = params.path || "/";
   const page = Number(params.page) || 1;
   const url = BASE + path + (page > 1 ? "page/" + page + "/" : "");
-  const items = parseList(await fetchHtml(url));
+  const items = await fixBrokenCovers(parseList(await fetchHtml(url)));
   if (!items.length && page === 1) throw new Error("该分类没有解析到影片：" + url);
   return items;
 }
@@ -162,7 +241,7 @@ async function load_kawakita_saika(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
   const url = BASE + "/search/actor/" + encodeURIComponent("河北彩花") + "/" + (page > 1 ? "page/" + page + "/" : "");
-  const items = parseList(await fetchHtml(url));
+  const items = await fixBrokenCovers(parseList(await fetchHtml(url)));
   if (!items.length && page === 1) throw new Error("河北彩花列表没有解析到影片：" + url);
   return items;
 }
@@ -189,7 +268,7 @@ async function search(params) {
   ];
   for (let i = 0; i < urls.length; i++) {
     try {
-      const items = parseList(await fetchHtml(urls[i]));
+      const items = await fixBrokenCovers(parseList(await fetchHtml(urls[i])));
       if (items.length) return items;
     } catch (e) { if (i === urls.length - 1) throw e; }
   }
@@ -473,8 +552,7 @@ function detailExtra(html, $, slug, cover) {
     $("article img, main img").each(function () {
       if (extra.backdropPaths.length >= 12) return;
       const img = $(this);
-      const src = absUrl(img.attr("data-src") || img.attr("data-original") ||
-        img.attr("data-lazy-src") || img.attr("src") || "");
+      const src = pickCover($, img, img.parent());
       if (!src || seenImg[src] || /logo|avatar|icon|banner|ads?\b/i.test(src)) return;
       if (img.closest("a[href*='/video'], a[href*='/watch']").length) return;
       seenImg[src] = 1;
@@ -552,8 +630,13 @@ async function loadDetail(link) {
   const slug = (link.match(/\/(?:video|videos|watch|detail)\/([^\/\?]+)/i) || [])[1] || link;
   const title = ($("meta[property='og:title']").attr("content") ||
     $("h1").first().text() || slug).trim();
-  const cover = absUrl($("meta[property='og:image']").attr("content") ||
-    $("video").first().attr("poster") || "");
+  let cover = absUrl($("meta[property='og:image']").attr("content") ||
+    $("meta[name='twitter:image']").attr("content") ||
+    $("video").first().attr("poster") || "") ||
+    pickCover($, $("main, article").first(), $("body"));
+  if (cover && /img\.javday\.app/i.test(cover) && !(await coverAlive(cover))) {
+    cover = BROKEN_COVER_FALLBACK;
+  }
   const desc = $("meta[property='og:description']").attr("content") || "";
   const streams = resolved.streams;
   if (!streams.length) throw new Error("未找到播放源（可能被 Cloudflare 拦截或播放器结构已变化）");
@@ -578,11 +661,12 @@ async function loadDetail(link) {
   }).slice(0, 24);
   const detail = {
     id: slug, type: "url", link: link, title: title,
-    posterPath: cover, coverUrl: cover,
+    posterPath: cover, coverUrl: cover, backdropPath: cover,
     backdropPaths: extra.backdropPaths.length ? extra.backdropPaths : (cover ? [cover] : []),
     description: description, mediaType: "movie", playerType: "app",
     videoUrl: streams[0],
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
+    headers: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: (function () {
       var seen = {}, tiers = streams.filter(function (u) { var q = qualityNum(u); if (!q || seen[q]) return false; seen[q] = 1; return true; })
         .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
@@ -593,8 +677,10 @@ async function loadDetail(link) {
           title: q ? "正片 " + q + "P" : "正片",
           season: i + 1, episode: 1, videoUrl: u, playerType: "app",
           description: briefName,
-          posterPath: cover, coverUrl: cover,
-          customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
+          posterPath: cover, coverUrl: cover, backdropPath: cover,
+          backdropPaths: cover ? [cover] : [],
+          customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
+          headers: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
         };
       });
     })()
@@ -604,7 +690,7 @@ async function loadDetail(link) {
     detail.genreItems = extra.genreItems;
     detail.genreTitle = extra.genreItems.map(function (g) { return g.title; }).join(" · ");
   }
-  if (extra.relatedItems.length) detail.relatedItems = extra.relatedItems;
+  if (extra.relatedItems.length) detail.relatedItems = await fixBrokenCovers(extra.relatedItems);
   if (extra.releaseDate) detail.releaseDate = extra.releaseDate;
   if (extra.rating) detail.rating = extra.rating;
   if (extra.duration) { detail.duration = extra.duration; detail.durationText = secToDurText(extra.duration); }

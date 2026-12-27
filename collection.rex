@@ -173,7 +173,7 @@
       "requiredVersion": "0.0.7",
       "title": "JAVDay",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javday.js",
-      "version": "1.0.11"
+      "version": "1.0.12"
     },
     {
       "author": "Mia",
