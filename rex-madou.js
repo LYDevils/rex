@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.7",
+  version: "1.0.8",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -364,12 +364,19 @@ async function extractStreams(html, referer) {
     });
     const m3M = t.match(/var m3u8\s*=\s*["']([^"']+\.m3u8)["']/i);
     if (m3M && baseUrl) {
-      // Plain playlist/segment/key all 200 without token (verified
-      // on-device); the share token expires in ~2 min, so appending
-      // it only risks an expired-URL playback failure.
-      const origin = "https://dash-madou.mrst.one";
+      // On-device 2026-12-27: dash-madou.mrst.one playlist requests
+      // repeat every few seconds at ~5KB with no segments (Cloudflare
+      // challenge on the phone route), while madou.club pages/covers
+      // load fine. dash.madou.club serves the same playlist but
+      // requires the share token (bare = 404, +token = 200; key and
+      // segments are bare 200). Token lives ~100s; loadResource
+      // re-extracts with 10s cache at play time, so it is fresh.
+      const tokM = t.match(/var token\s*=\s*["']([^"']+)["']/i);
+      const origin = "https://dash.madou.club";
       let u = /^https?:\/\//i.test(m3M[1]) ? m3M[1] : origin + (m3M[1].charAt(0) === "/" ? m3M[1] : "/" + m3M[1]);
-      u = u.replace(/^https?:\/\/dash\.madou\.club/i, origin);
+      u = u.replace(/^https?:\/\/dash-madou\.mrst\.one/i, origin);
+      if (tokM && u.indexOf("token=") < 0)
+        u += (u.indexOf("?") >= 0 ? "&" : "?") + "token=" + tokM[1];
       if (urls.indexOf(u) < 0) urls.push(u);
     }
     const re = /https?:\/\/[^\s'"<>\\]+\.(?:m3u8|mp4)(?:\?[^\s'"<>\\]*)?/gi;
@@ -402,10 +409,10 @@ async function extractStreams(html, referer) {
     anyPlay.forEach(function (u) { candidates.push(u); });
     const seenC = {};
     for (const cand of candidates) {
-      // dash.madou.club share page loads but its playlist 404s
-      // "没有权限"; the same share id plays on dash-madou.mrst.one.
+      // Fetch the club share page: its token unlocks the club
+      // playlist, and club is not Cloudflare-challenged on-device.
       const u = cand.replace(/&amp;/g, "&")
-        .replace(/^https?:\/\/dash\.madou\.club/i, "https://dash-madou.mrst.one");
+        .replace(/^https?:\/\/dash-madou\.mrst\.one/i, "https://dash.madou.club");
       if (seenC[u]) continue;
       seenC[u] = 1;
       try {
@@ -422,11 +429,10 @@ async function extractStreams(html, referer) {
       if (urls.length) break;
     }
   }
-  const deduped = urls.map(function (u) { return u.split("?token=")[0]; })
-    .filter(function (u, i, a) { return a.indexOf(u) === i; });
+  const deduped = urls.filter(function (u, i, a) { return a.indexOf(u) === i; });
   const out = [];
   for (const u of deduped) {
-    if (/\.m3u8/i.test(u) && !/dash-madou\.mrst\.one/i.test(u)) {
+    if (/\.m3u8/i.test(u) && !/dash\.madou\.club|dash-madou\.mrst\.one/i.test(u)) {
       // dash playlist is a single-tier media playlist; fetching it
       // again just adds to the request burst that trips Cloudflare.
       const vars = await variantsFromPlaylist(u, referer);
@@ -612,7 +618,7 @@ async function loadDetail(link) {
     // (that was the black detail cover). The share id's poster.jpg
     // on the dash host is the real cover (verified 200 on-device).
     const shareM = html.match(/dash(?:-madou\.mrst\.one|\.madou\.club)\/share\/([A-Za-z0-9]+)/i);
-    if (shareM) cover = "https://dash-madou.mrst.one/videos/" + shareM[1] + "/poster.jpg";
+    if (shareM) cover = "https://dash.madou.club/videos/" + shareM[1] + "/poster.jpg";
   }
   if (!cover) {
     const poster = $("video").first().attr("poster") || "";
