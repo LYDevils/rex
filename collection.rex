@@ -1,5 +1,5 @@
 {
-  "description": "Rex 模块合集｜MissAV + JavRate + 91Porn + Pornhub + RedTube + Tube8 + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + TubeSafari + MissTV + Jable",
+  "description": "Rex 模块合集｜MissAV + JavRate + 91Porn + Pornhub + RedTube + Tube8 + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + TubeSafari + MissTV + Jable + MissRun + Hanime1 + 麻豆社",
   "icon": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "logo": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "name": "mia-collection",
@@ -154,6 +154,36 @@
       "title": "Jable",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-jable.js",
       "version": "1.0.13"
+    },
+    {
+      "author": "Mia",
+      "description": "MissRun 列表、搜索与播放",
+      "icon": "",
+      "id": "com.mia.missrun",
+      "requiredVersion": "0.0.7",
+      "title": "MissRun",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-missrun.js",
+      "version": "1.0.0"
+    },
+    {
+      "author": "Mia",
+      "description": "Hanime1 列表、搜索与播放",
+      "icon": "",
+      "id": "com.mia.hanime1",
+      "requiredVersion": "0.0.7",
+      "title": "Hanime1",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-hanime1.js",
+      "version": "1.0.0"
+    },
+    {
+      "author": "Mia",
+      "description": "麻豆社 列表、搜索与播放",
+      "icon": "",
+      "id": "com.mia.madou",
+      "requiredVersion": "0.0.7",
+      "title": "麻豆社",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-madou.js",
+      "version": "1.0.0"
     }
   ]
 }

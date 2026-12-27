@@ -1,0 +1,477 @@
+// Rex module: MissRun (run.missav.fans / missrun.mrst.one) - public pages
+// Verified 2026-12-27 via page text: home/search cards link
+// /videos/<slug> (uncensored-leak / chinese-subtitle version slugs),
+// /search/<keyword>, detail 发行日期/番号/演员. Player stream extraction
+// is generic (m3u8/mp4 + iframe follow) and unverified on-device.
+var WidgetMetadata = {
+  id: "com.mia.missrun",
+  title: "MissRun",
+  version: "1.0.0",
+  requiredVersion: "0.0.7",
+  contentType: "video",
+  description: "MissRun 列表、搜索与播放",
+  author: "Mia",
+  site: "https://missrun.mrst.one",
+  modules: [
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new", title: "最近更新", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-leaked", title: "无码流出", functionName: "load_uncensored_leaked", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
+  ],
+  search: { id: "search", title: "搜索", functionName: "search",
+    params: [{ name: "page", title: "页码", type: "page" }] }
+};
+
+var BASE = "https://missrun.mrst.one";
+var MIRRORS = ["missrun.mrst.one", "run.missav.fans"];
+var HEADERS = {
+  "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+  "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8"
+};
+function cleanText(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
+function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+async function fetchHtml(url, referer) {
+  const headers = Object.assign({}, HEADERS);
+  if (referer) headers.Referer = referer;
+  const hostM = String(url).match(/^https?:\/\/(missrun\.mrst\.one|run\.missav\.fans)(\/.*)?$/i);
+  const tries = hostM ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); }) : [url];
+  let lastErr = null, lastText = "";
+  for (const u of tries) {
+    try {
+      const r = await Widget.http.get(u, { headers: headers });
+      const text = typeof r.data === "string" ? r.data : String(r.data || "");
+      lastText = text;
+      if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) return text;
+    } catch (e) { lastErr = e; if (/404/.test(String(e && e.message))) throw e; }
+  }
+  if (lastText) return lastText;
+  throw lastErr || new Error("MissRun 页面获取失败");
+}
+
+function parseList(html) {
+  const $ = Widget.html.load(html);
+  const items = [], seen = {};
+  $("a[href*='/videos/']").each(function () {
+    const a = $(this), href = a.attr("href") || "";
+    const m = href.match(/\/videos\/([^/?#]+)/);
+    if (!m || seen[m[1]]) return;
+    const img = a.find("img").first();
+    let cover = img.attr("data-src") || img.attr("src") || "";
+    if (/placeholder/i.test(cover)) cover = img.attr("data-src") || "";
+    const title = cleanText(img.attr("alt") || a.text() || m[1].toUpperCase());
+    if (!cover && !img.length) return; // detail text link duplicate
+    seen[m[1]] = 1;
+    items.push({ id: m[1], type: "url", link: BASE + "/videos/" + m[1],
+      title: title, posterPath: cover, coverUrl: cover, mediaType: "movie",
+      customHeaders: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] } });
+  });
+  return items;
+}
+function labelVersions(items) {
+  const list = items || [];
+  const baseOf = function (it) {
+    const slug = String(it.id || "").toLowerCase()
+      .replace(/-(uncensored-leaked|uncensored|chinese-subtitle|english-subtitle|sub)$/, "");
+    const cm = slug.match(/^([a-z]{2,10})-?(\d{2,6})$/);
+    return cm ? cm[1] + "-" + cm[2] : slug;
+  };
+  const counts = {};
+  list.forEach(function (it) { const k = baseOf(it); if (k) counts[k] = (counts[k] || 0) + 1; });
+  list.forEach(function (it) {
+    const slug = String(it.id || "").toLowerCase();
+    let label = "";
+    if (/-uncensored(-leaked)?($|-)/.test(slug)) label = "无码版";
+    else if (/-chinese-subtitle($|-)/.test(slug) || /中文字幕/.test(it.title || "")) label = "中文字幕版";
+    else if (/-sub$/.test(slug) || /ENGLISH-SUBTITLE/i.test(it.title || "")) label = "英文字幕版";
+    else if (counts[baseOf(it)] > 1) label = "有码版";
+    if (!label || (it.title || "").indexOf(label) >= 0) return;
+    it.title = /^[A-Za-z]{2,10}-?\d{2,6}\b/.test(it.title || "")
+      ? it.title.replace(/^([A-Za-z]{2,10}-?\d{2,6})\b/, "$1 " + label)
+      : (it.title || "") + " " + label;
+  });
+  return list;
+}
+
+// genre/people click: genreId=/category/<slug> or /censored etc.,
+// peopleId=/search/<name>; never fall back to entry list.
+function hasFilterParams(params) {
+  return !!(params && (params.genreId || params.genre_id || params.genre ||
+    params.peopleId || params.people_id || params.people || params.personId || params.actorId));
+}
+async function loadFilterList(params) {
+  const pick = function (v) { return v && typeof v === "object" ? (v.id || v.title || "") : (v || ""); };
+  const raw = String(pick(params.genreId || params.genre_id || params.genre ||
+    params.peopleId || params.people_id || params.people || params.personId || params.actorId)).trim();
+  if (!raw) throw new Error("无法识别的分类/女优标识");
+  const page = Number(params.page) || 1;
+  let v = raw.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
+  let url = "";
+  let m = v.match(/^\/?search\/(.+?)\/?$/i) || v.match(/^search[:\/](.+)$/i);
+  if (m) url = BASE + "/search/" + encodeURIComponent(safeDecode(m[1]));
+  else if (/^\/?(category\/[^/]+|censored|uncensored|uncensored-leaked|chinese|amateur|hentai|actress\/[^/]+)\/?$/i.test(v))
+    url = BASE + "/" + v.replace(/^\//, "").replace(/\/$/, "");
+  else if (v.charAt(0) !== "/") url = BASE + "/search/" + encodeURIComponent(safeDecode(v));
+  if (!url) throw new Error("无法识别的分类/女优标识：" + raw);
+  if (page > 1) url += "?page=" + page;
+  const items = labelVersions(parseList(await fetchHtml(url)));
+  if (!items.length) throw new Error("该分类/女优页面没有解析到影片：" + url);
+  return items;
+}
+async function loadCatalog(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
+  const path = params.path || "/";
+  const page = Number(params.page) || 1;
+  const url = BASE + path + (page > 1 ? (path.indexOf("?") >= 0 ? "&" : "?") + "page=" + page : "");
+  return labelVersions(parseList(await fetchHtml(url)));
+}
+function catalogFn(path) {
+  return async function (params) { return loadCatalog(Object.assign({}, params, { path: path })); };
+}
+var load_new = catalogFn("/");
+async function load_uncensored_leaked(params) { return search(Object.assign({}, params, { keyword: "无码流出" })); }
+async function load_chinese_subtitle(params) { return search(Object.assign({}, params, { keyword: "中文字幕" })); }
+async function load_kawakita_saika(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
+  return search(Object.assign({}, params, { keyword: "河北彩花" }));
+}
+async function search(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
+  const kw = String((params && (params.keyword || params.query)) || "").trim();
+  if (!kw) return [];
+  const page = Number(params.page) || 1;
+  const url = BASE + "/search/" + encodeURIComponent(kw) + (page > 1 ? "?page=" + page : "");
+  return labelVersions(parseList(await fetchHtml(url)));
+}
+
+// Streams: detail page / player iframe -> m3u8/mp4 in page
+// (generic extraction; variants expanded from master playlist).
+function qualityNum(u) {
+  const m = String(u).match(/(2160|1440|1080|720|480|360|240)p/i) ||
+    String(u).match(/\/(2160|1440|1080|720|480|360|240)\//);
+  return m ? Number(m[1]) : 0;
+}
+async function variantsFromPlaylist(url, referer) {
+  try {
+    const text = await fetchHtml(url, referer);
+    if (text.indexOf("#EXT-X-STREAM-INF") >= 0) {
+      const dir = url.replace(/[^/]*$/, ""), origin = url.replace(/^(https?:\/\/[^/]+).*$/, "$1");
+      const lines = text.split(/\r?\n/), out = [];
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i].trim().indexOf("#EXT-X-STREAM-INF") !== 0) continue;
+        const res = lines[i].match(/RESOLUTION=(\d+)x(\d+)/i);
+        let uri = "";
+        for (let j = i + 1; j < lines.length; j++) {
+          const t = lines[j].trim(); if (!t) continue;
+          if (t.charAt(0) !== "#") uri = t;
+          break;
+        }
+        if (!uri) continue;
+        let u = /^https?:\/\//i.test(uri) ? uri
+          : uri.indexOf("//") === 0 ? "https:" + uri
+          : uri.charAt(0) === "/" ? origin + uri : dir + uri;
+        if (res && !qualityNum(u)) u += (u.indexOf("?") >= 0 ? "&" : "?") + "q=" + res[2] + "p";
+        out.push(u);
+      }
+      if (out.length) return out;
+    }
+  } catch (e) {}
+  return [url];
+}
+async function extractStreams(html, referer) {
+  const urls = [];
+  const collect = function (text, baseUrl) {
+    let t = String(text || "").replace(/\\+\//g, "/").replace(/&amp;/g, "&")
+      .replace(/\\u002f/gi, "/");
+    // base64 blobs sometimes hide the stream URL in player pages.
+    const b64 = t.match(/[A-Za-z0-9+/=_-]{40,}/g) || [];
+    b64.slice(0, 40).forEach(function (blob) {
+      try {
+        const dec = typeof atob === "function"
+          ? atob(blob.replace(/-/g, "+").replace(/_/g, "/")) : "";
+        if (/\.m3u8|\.mp4/i.test(dec)) t += " " + dec;
+      } catch (e) {}
+    });
+    const re = /https?:\/\/[^\s'"<>\\]+\.(?:m3u8|mp4)(?:\?[^\s'"<>\\]*)?/gi;
+    let m;
+    while ((m = re.exec(t)) !== null) if (urls.indexOf(m[0]) < 0) urls.push(m[0]);
+    if (baseUrl) {
+      const rel = /["']([^"']+\.(?:m3u8|mp4)(?:\?[^"']*)?)["']/gi;
+      while ((m = rel.exec(t)) !== null) {
+        if (/^https?:\/\//i.test(m[1])) continue;
+        const origin = baseUrl.replace(/^(https?:\/\/[^/]+).*$/, "$1");
+        const dir = baseUrl.replace(/[^/]*$/, "");
+        const u = m[1].indexOf("//") === 0 ? "https:" + m[1]
+          : m[1].charAt(0) === "/" ? origin + m[1] : dir + m[1];
+        if (urls.indexOf(u) < 0) urls.push(u);
+      }
+    }
+  };
+  collect(html, referer);
+  if (!urls.length) {
+    // Player iframe may use single quotes / data-src / JS-set src; also
+    // construct the known player URL from the slug as a fallback.
+    const candidates = [];
+    const ifrRe = /<iframe[^>]+(?:src|data-src)\s*=\s*["']([^"']+)["']/gi;
+    let im;
+    while ((im = ifrRe.exec(String(html || ""))) !== null) candidates.push(im[1]);
+    const anyPlay = String(html || "").match(/https?:\/\/playrandom\.click\/[^\s'"<>\\]+/gi) || [];
+    anyPlay.forEach(function (u) { candidates.push(u); });
+    const seenC = {};
+    for (const cand of candidates) {
+      const u = cand.replace(/&amp;/g, "&");
+      if (seenC[u]) continue;
+      seenC[u] = 1;
+      try {
+        const page = await fetchHtml(u, referer);
+        collect(page, u);
+        if (!urls.length) {
+          const nested = page.match(/<iframe[^>]+(?:src|data-src)\s*=\s*["']([^"']+)["']/i);
+          if (nested) {
+            try { collect(await fetchHtml(nested[1].replace(/&amp;/g, "&"), u), nested[1]); } catch (e) {}
+          }
+        }
+      } catch (e) {}
+      if (urls.length) break;
+    }
+  }
+  const out = [];
+  for (const u of urls) {
+    if (/\.m3u8/i.test(u)) {
+      const vars = await variantsFromPlaylist(u, referer);
+      vars.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
+    } else if (out.indexOf(u) < 0) out.push(u);
+  }
+  return out;
+}
+function cacheStreams(link, streams, briefName) {
+  try { Widget.storage.set("missrun:streams:v1:" + link,
+    JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
+}
+function cachedEntry(link) {
+  try {
+    const raw = Widget.storage.get("missrun:streams:v1:" + link);
+    if (!raw) return null;
+    const o = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 3600000) return o;
+  } catch (e) {}
+  return null;
+}
+function sanitizeBrief(s) {
+  return String(s || "")
+    .replace(/\b(8K|4K|UHD|2160P|1440P|1080P|720P|480P|360P|240P)\b/gi, "")
+    .replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+}
+function versionLabel(text) {
+  const t = String(text || "");
+  const unc = /無碼|无码|uncensored/i.test(t), sub = /中文字幕|中字|chinese/i.test(t);
+  if (/ENGLISH-SUBTITLE|-sub\b/i.test(t)) return "英文字幕版";
+  return unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版" : "普通版";
+}
+function detailInfo(html, $) {
+  const info = { peoples: [], genreItems: [], lines: [], maker: "", typeText: "" };
+  try {
+    const text = cleanText($("body").text());
+    const date = text.match(/发行日期[:：]\s*(\d{4}-\d{2}-\d{2})/);
+    if (date) info.releaseDate = date[1];
+    const codeM = text.match(/番号[:：]\s*([A-Za-z0-9-]+)/);
+    if (codeM) info.code = codeM[1].toUpperCase().replace(/-(UNCENSORED-LEAK|CHINESE-SUBTITLE)$/, "");
+    const seen = {};
+    $("a[href*='/actors/'], a[href*='/actresses/'], a[href*='/models/']").each(function () {
+      const name = cleanText($(this).text());
+      if (!name || seen[name]) return;
+      seen[name] = 1;
+      info.peoples.push({ id: "/search/" + name, title: name, role: "女优" });
+    });
+    if (info.peoples.length) info.lines.push("女优：" + info.peoples.map(function (x) { return x.title; }).join("、"));
+    if (info.releaseDate) info.lines.push("发布日期：" + info.releaseDate);
+  } catch (e) {}
+  return info;
+}
+function briefFrom(html, slug, label) {
+  try {
+    const $ = Widget.html.load(html);
+    const info = detailInfo(html, $);
+    const title = cleanText($("h1").first().text());
+    const codeM = String(slug || "").replace(/-(uncensored-leaked|uncensored|chinese-subtitle)$/i, "")
+      .match(/^([a-z]{2,10})-(\d{2,6})$/i) || title.match(/\b([A-Za-z]{2,10})-(\d{2,6})(?!\d)/);
+    const code = info.code || (codeM ? (codeM[1] + "-" + codeM[2]).toUpperCase() : "");
+    const ver = label || (code ? versionLabel(info.typeText + " " + slug) : "");
+    const lines = [];
+    if (code) lines.push("番号：" + code + (ver ? "（" + ver + "）" : ""));
+    if (title) lines.push("标题：" + title);
+    lines.push.apply(lines, info.lines);
+    const tags = info.genreItems.map(function (g) { return g.title; });
+    if (tags.length) lines.push("标签：" + tags.slice(0, 24).join("、"));
+    return sanitizeBrief("MissRun" + (code ? " · " + code + (ver ? " " + ver : "") : "") +
+      (lines.length ? "\n" + lines.join("\n") : ""));
+  } catch (e) { return "MissRun"; }
+}
+function codeFromParams(params, link) {
+  const hay = [params && params.seriesName, params && params.episodeName,
+    params && params.id, link].join(" ");
+  const clean = hay.replace(/https?:\/\/\S+/gi, " ")
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, " ");
+  const cm = clean.match(/\b([A-Za-z]{2,10})-(\d{2,6})(?!\d)/);
+  return { code: cm ? (cm[1] + "-" + cm[2]).toUpperCase() : "", hay: hay };
+}
+function toResources(streams, briefName, referer) {
+  const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
+    .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
+  return (qualities.length ? qualities : streams).map(function (u) {
+    const q = qualityNum(u);
+    return { name: briefName || "MissRun", url: u,
+      description: q ? q + "P" : "自动画质",
+      customHeaders: { Referer: referer, "User-Agent": HEADERS["User-Agent"] },
+      playerType: "app" };
+  });
+}
+async function loadResource(params) {
+  const link = String((params && params.link) || "");
+  const isOwn = /^https?:\/\/(missrun\.mrst\.one|run\.missav\.fans)\//i.test(link);
+  const entry = (isOwn || /\.m3u8(\?|$)/i.test(link)) ? cachedEntry(link) : null;
+  if (!isOwn && !entry) {
+    const cp = codeFromParams(params, link);
+    if (!cp.code) return [];
+    try {
+      const items = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(cp.code)));
+      const wantSub = /中文字幕|中文|中字/.test(cp.hay), wantUnc = /無碼|无码|uncensored/i.test(cp.hay);
+      const hits = items.filter(function (it) {
+        return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(cp.code) >= 0;
+      }).map(function (it) {
+        const label = versionLabel((it.title || "") + " " + (it.id || ""));
+        let sc = 0;
+        if (wantUnc && /无码/.test(label)) sc += 6;
+        if (wantSub && /中字|中文字幕/.test(label)) sc += 4;
+        if (wantUnc && !/无码/.test(label)) sc -= 2;
+        if ((it.id || "").toUpperCase() === cp.code) sc += 1;
+        return { it: it, label: label, sc: sc };
+      }).sort(function (a, b) { return b.sc - a.sc; });
+      const seenV = {}, versions = [];
+      hits.forEach(function (h) {
+        if (!seenV[h.label] && versions.length < 3) { seenV[h.label] = 1; versions.push(h); }
+      });
+      const out = [];
+      for (const h of versions) {
+        try {
+          const dHtml = await fetchHtml(h.it.link);
+          const streams = await extractStreams(dHtml, h.it.link);
+          if (!streams.length) continue;
+          const briefName = briefFrom(dHtml, h.it.id, h.label);
+          cacheStreams(h.it.link, streams, briefName);
+          out.push.apply(out, toResources(streams, briefName, h.it.link));
+        } catch (e) {}
+      }
+      return out;
+    } catch (e) { return []; }
+  }
+  let streams = entry ? entry.streams : null;
+  let briefName = sanitizeBrief(entry ? (entry.briefName || "") : "");
+  if (isOwn && (!streams || !briefName)) {
+    try {
+      const dHtml = await fetchHtml(link);
+      if (!streams) streams = await extractStreams(dHtml, link);
+      if (!briefName) briefName = briefFrom(dHtml, (link.match(/\/videos\/([^/?#]+)/) || [])[1] || "");
+      if (streams && streams.length) cacheStreams(link, streams, briefName);
+    } catch (e) { if (!streams) return []; }
+  }
+  return toResources(streams || [], briefName, link);
+}
+
+async function loadDetail(link) {
+  link = String(link || "").trim();
+  if (/^https?:\/\//i.test(link) && !/^https?:\/\/(missrun\.mrst\.one|run\.missav\.fans)\//i.test(link)) {
+    throw new Error("不是 MissRun 详情链接");
+  }
+  if (/^[a-z0-9][a-z0-9_-]*$/i.test(link)) link = BASE + "/videos/" + link.toLowerCase();
+  const pathOnly = link.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
+  if (/^\/(category\/[^/]+|censored|uncensored|uncensored-leaked|chinese|amateur|hentai|search\/[^/]+|actress\/[^/]+)\/?$/i.test(pathOnly)) {
+    const children = await loadFilterList({ genreId: link, page: 1 });
+    const seg = safeDecode(pathOnly.replace(/\/$/, "").split("/").pop() || "");
+    return { id: pathOnly, type: "url",
+      link: /^https?:\/\//i.test(link) ? link : BASE + pathOnly,
+      title: seg, mediaType: "movie", description: seg + " 的影片列表",
+      posterPath: children[0].posterPath, coverUrl: children[0].coverUrl,
+      episodeItems: children.map(function (c, i) {
+        return Object.assign({}, c, { season: 1, episode: i + 1 });
+      }),
+      childItems: children, relatedItems: children };
+  }
+  const html = await fetchHtml(link);
+  const $ = Widget.html.load(html);
+  const slug = (link.match(/\/videos\/([^/?#]+)/) || [])[1] || link;
+  const title = cleanText($("h1").first().text() || slug);
+  const coverM = html.match(/og:image" content="([^"]+)"/);
+  const cover = coverM ? coverM[1] : "";
+  const desc = cleanText($("[class*='description'] p").first().text());
+  const info = detailInfo(html, $);
+  const streams = await extractStreams(html, link);
+  const briefName = briefFrom(html, slug, "");
+  if (streams.length) cacheStreams(link, streams, briefName);
+  const seenQ = {}, tiers = streams.filter(function (u) {
+    const q = qualityNum(u);
+    if (!q || seenQ[q]) return false;
+    seenQ[q] = 1; return true;
+  }).sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
+  const episodeItems = (tiers.length ? tiers : streams.slice(0, 1)).map(function (u, i) {
+    const q = qualityNum(u);
+    return { id: slug + "-1" + (q ? "-" + q : ""), type: "url", link: link,
+      title: q ? "正片 " + q + "P" : "正片", season: i + 1, episode: 1,
+      videoUrl: u, playerType: "app", description: briefName,
+      posterPath: cover, coverUrl: cover,
+      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
+  });
+  if (!episodeItems.length) {
+    // Player host challenged: keep detail usable so Rex can aggregate
+    // cross-site resources by 番号; own source retries in loadResource.
+    episodeItems.push({ id: slug + "-1", type: "url", link: link,
+      title: "正片", season: 1, episode: 1, playerType: "app",
+      description: briefName, posterPath: cover, coverUrl: cover });
+  }
+  const detail = { id: slug, type: "url", link: link, title: title,
+    posterPath: cover, coverUrl: cover,
+    backdropPaths: cover ? [cover] : [],
+    description: [info.lines.join("\n"), desc].filter(Boolean).join("\n\n"),
+    mediaType: "movie", playerType: "app", episodeItems: episodeItems,
+    customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
+  if (streams.length) detail.videoUrl = (tiers[0] || streams[0]);
+  if (!info.genreItems.length) {
+    if (/-uncensored/.test(slug)) info.genreItems.push({ id: "/search/无码流出", title: "无码" });
+    if (/-chinese-subtitle/.test(slug)) info.genreItems.push({ id: "/search/中文字幕", title: "中文字幕" });
+  }
+  if (info.peoples.length) detail.peoples = info.peoples;
+  if (info.genreItems.length) {
+    detail.genreItems = info.genreItems;
+    detail.genreTitle = info.genreItems.map(function (g) { return g.title; }).join(" · ");
+  }
+  if (info.releaseDate) detail.releaseDate = info.releaseDate;
+  if (info.duration) detail.duration = info.duration;
+  let related = labelVersions(parseList(html).filter(function (x) { return x.id !== slug; })).slice(0, 24);
+  const codeM = String(slug).replace(/-(uncensored-leaked|uncensored|chinese-subtitle)$/i, "")
+    .match(/^([A-Za-z]{2,10})-(\d{2,6})$/);
+  if (codeM) {
+    const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
+    try {
+      const found = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(vCode)));
+      const order = { "无码中字版": 0, "无码版": 1, "中文字幕版": 2, "英文字幕版": 3, "普通版": 4 };
+      const seenV = {};
+      const versionItems = found.filter(function (it) {
+        return it.id !== slug &&
+          ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(vCode) >= 0;
+      }).map(function (it) {
+        const label = versionLabel((it.title || "") + " " + (it.id || ""));
+        return Object.assign({}, it, { title: vCode + " " + label, _ord: order[label] });
+      }).filter(function (it) {
+        if (seenV[it.title]) return false;
+        seenV[it.title] = 1; return true;
+      }).sort(function (a, b) { return a._ord - b._ord; }).slice(0, 4)
+        .map(function (it) { delete it._ord; return it; });
+      if (versionItems.length) {
+        const vIds = {}; versionItems.forEach(function (it) { vIds[it.id] = 1; });
+        related = versionItems.concat(related.filter(function (it) { return !vIds[it.id]; }));
+      }
+    } catch (e) {}
+  }
+  if (related.length) detail.relatedItems = related;
+  return detail;
+}
