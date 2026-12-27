@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.2",
+  version: "1.0.3",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -13,9 +13,9 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://www.ixxx.com",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "rating", title: "最高评分", functionName: "load_rating", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "home", title: "首页推荐", functionName: "load_home", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "home-v2", title: "首页推荐", functionName: "load_home", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "japanese", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "chinese", title: "中文", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "uncensored", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
@@ -154,7 +154,7 @@ function parseList(html) {
 // homepage; fall back to the same fields as a GET query, then to treating
 // the keyword as a category slug. Paging reuses ?page= on the result URL.
 async function searchList(kw, page) {
-  var home = await fetchHtml(listUrl("/", 1));
+  var home = ""; try { home = await fetchHtml(listUrl("/", 1)); } catch(e) {}
   var $ = Widget.html.load(home);
   var input = $("form input[name='search_query[query]']").first();
   var form = input.closest("form");
@@ -231,13 +231,30 @@ async function load_kawakita_saika(params) {
   if (hasFilterParams(params)) return resolveFilterList(params);
   var page = Number(params.page) || 1;
   var items = [];
-  try { items = await searchList("Saika Kawakita", page); } catch (e) {}
-  if (!items.length)
+  var kws = ["Saika Kawakita", "Kawakita Saika", "河北彩花"];
+  for (var i=0;i<kws.length && !items.length;i++) {
+    try { items = (await searchList(kws[i], page)).filter(function(it){
+      return /saika|kawakita|河北/i.test(it.title); }); } catch (e) {}
+  }
+  if (!items.length) {
     items = await loadCatalog(Object.assign({}, params, { path: "/c/japanese" }));
+    items.forEach(function(it){ it.title = "【回退日本分类·非河北彩花】" + it.title; });
+  }
   return items;
 }
 async function load_rating(params) { return loadCatalog(Object.assign({}, params, { path: "/rating" })); }
-async function load_home(params) { return loadCatalog(Object.assign({}, params, { path: "/" })); }
+async function load_home(params) {
+  if (hasFilterParams(params)) return resolveFilterList(params);
+  var page = Number(params.page) || 1;
+  var urls = [BASE + "/", listUrl("/", page), listUrl("/popular", page),
+    listUrl("/new", page), listUrl("/trending", page)];
+  for (var i=0;i<urls.length;i++) {
+    try { var items = parseList(await fetchHtml(urls[i])); if (items.length) return items; } catch(e) {}
+  }
+  var fb = await loadCatalog(Object.assign({}, params, { path: "/rating" }));
+  fb.forEach(function(it){ it.title = "【回退最高评分】" + it.title; });
+  return fb;
+}
 async function load_japanese(params) { return loadCatalog(Object.assign({}, params, { path: "/c/japanese" })); }
 async function load_chinese(params) { return loadCatalog(Object.assign({}, params, { path: "/c/chinese" })); }
 async function load_uncensored(params) { return loadCatalog(Object.assign({}, params, { path: "/c/uncensored" })); }

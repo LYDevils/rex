@@ -16,7 +16,7 @@
 var WidgetMetadata = {
   id: "com.mia.javgg",
   title: "JavGG",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 10,
@@ -24,13 +24,13 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://javgg.net",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-post", title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "decensored", title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "english-subtitle", title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle", title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-post-v2", title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-v2", title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "decensored-v2", title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "english-subtitle-v2", title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle-v2", title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-v2", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
@@ -84,9 +84,13 @@ function sitePath(url) {
 function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
 // Detail pages are root-path slugs: /<slug>/ with nothing before it.
 function detailSlugFromLink(link) {
-  const m = sitePath(link).match(/^\/([^/]+)\/?$/);
+  const path = sitePath(link);
+  const lm = path.match(/^\/label\/([^/]+)\/?$/i);
+  if (lm) return safeDecode(lm[1]);
+  const m = path.match(/^\/([^/]+)\/?$/);
   return m ? safeDecode(m[1]) : "";
 }
+function isLabelLink(link){ return /^\/label\/[^/]+\/?$/i.test(sitePath(link)); }
 
 function coverHeaders() {
   return { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] };
@@ -137,7 +141,7 @@ var RESERVED_SLUGS = {
   terms: 1, "terms-of-service": 1, login: 1, register: 1, "wp-admin": 1,
   "wp-login": 1, "wp-content": 1, "wp-includes": 1, "wp-json": 1,
   uncensored: 1, censored: 1, decensored: 1, amateur: 1,
-  "english-subtitle": 1, "chinese-subtitle": 1, "hd-uncensored": 1
+  "english-subtitle": 1, "chinese-subtitle": 1, "hd-uncensored": 1, javhd: 1, jav: 1, star: 1, label: 1, random: 1, trending: 1
 };
 // Slug carries a code: ssis-123-..., ssis123-..., fc2-ppv-123456-...,
 // heyzo-1234-..., or a code segment anywhere in the slug.
@@ -166,9 +170,8 @@ function parseList(html) {
     const img = a.find("img").first();
     // Accept a root slug when it carries a code, or when it sits in an
     // article/card with a cover or heading (generic WP tube markup).
-    const inCard = a.closest("article").length > 0 ||
-      (container.length && container.find("img, video, h2, h3, .title, .entry-title").length > 0);
-    if (!isCodeSlug(slug) && !inCard) return;
+    if (a.closest("aside, .sidebar, #sidebar, .widget").length) return;
+    if (!isLabelLink(link) && !isCodeSlug(slug)) return;
     let title = (a.attr("title") || img.attr("alt") ||
       container.find("h2, h3, .title, .entry-title, .video-title").first().text() ||
       a.text() || "").replace(/\s+/g, " ").trim();
@@ -182,7 +185,7 @@ function parseList(html) {
     // cheerio ("...Title1:58:20"), which has no word boundary.
     const durMatch = container.text().match(/(?:^|\D)(\d{1,2}:\d{2}(?::\d{2})?)(?!\d)/);
     items.push({
-      id: slugKey, type: "url", link: BASE + "/" + slug + "/",
+      id: slugKey, type: "url", link: BASE + "/label/" + slug + "/",
       title: title.slice(0, 160), posterPath: cover, coverUrl: cover,
       backdropPath: cover, backdropPaths: cover ? [cover] : [],
       customHeaders: coverHeaders(), headers: coverHeaders(),
@@ -313,19 +316,19 @@ async function loadCatalog(params, paths, keyword, label) {
 async function load_kawakita_saika(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Math.max(1, Math.floor(Number(params.page)) || 1);
-  // 河北彩花 via site search (?s=Saika Kawakita). If that fails or is
-  // empty, fall back to New Post (home) rather than an empty list; the
-  // fallback items are then latest posts, not her works.
-  let items = await tryUrls([searchUrl("Saika Kawakita", page)]);
-  if (!items.length) items = await tryUrls([pagedPath("/", page)]);
+  let items = await tryUrls([pagedPath("/star/" + encodeURIComponent("河北彩花") + "/", page),
+    pagedPath("/star/saika-kawakita/", page), searchUrl("Saika Kawakita", page),
+    searchUrl("Kawakita Saika", page)]);
+  items = items.filter(function(it){ return /saika|kawakita|河北/i.test(it.title+" "+it.id) || page>1; });
   if (!items.length) {
-    if (page > 1) return [];
-    throw new Error("河北彩花列表没有解析到影片（搜索与 New Post 回退均为空）");
+    items = await tryUrls([pagedPath("/new-post/", page), pagedPath("/jav/", page)]);
+    items.forEach(function(it){ it.title = "【回退最新帖·非河北彩花】" + it.title; });
   }
+  if (!items.length) { if (page > 1) return []; throw new Error("河北彩花列表没有解析到影片"); }
   return items;
 }
 async function load_new_post(params) {
-  return loadCatalog(params, ["/"], "", "New Post");
+  return loadCatalog(params, ["/new-post/", "/jav/", "/"], "", "New Post");
 }
 async function load_uncensored(params) {
   return loadCatalog(params, ["/tag/uncensored/", "/genre/uncensored/"],
@@ -378,7 +381,7 @@ async function search(params) {
     const cands = [code.toLowerCase(), code.toLowerCase().replace(/-/g, "")];
     for (let i = 0; i < cands.length; i++) {
       try {
-        const url = BASE + "/" + cands[i] + "/";
+        const url = BASE + "/label/" + cands[i] + "/";
         const html = await fetchHtml(url);
         const $ = Widget.html.load(html);
         const canon = absUrl($("link[rel='canonical']").attr("href") ||
@@ -392,7 +395,7 @@ async function search(params) {
         if (confirmed && slug) {
           const cover = absUrl($("meta[property='og:image']").attr("content") || "");
           return [{ id: slug.toLowerCase(), type: "url",
-            link: BASE + "/" + slug + "/", title: title || code,
+            link: BASE + "/label/" + slug + "/", title: title || code,
             posterPath: cover, coverUrl: cover, backdropPath: cover,
             backdropPaths: cover ? [cover] : [],
             customHeaders: coverHeaders(), headers: coverHeaders(),
