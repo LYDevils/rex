@@ -143,7 +143,7 @@
       "requiredVersion": "0.0.7",
       "title": "Jable",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-jable.js",
-      "version": "1.0.13"
+      "version": "1.0.14"
     },
     {
       "author": "Mia",

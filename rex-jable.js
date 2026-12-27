@@ -4,7 +4,7 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.13",
+  version: "1.0.14",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Jable 公开页面列表、搜索与播放",
@@ -57,7 +57,11 @@ async function fetchHtml(url, referer) {
       const html = typeof r.data === "string" ? r.data : String(r.data || "");
       if (html.length > 500 &&
           !/<title>\s*(Just a moment|Attention Required)/i.test(html.slice(0, 8000))) {
-        return html;
+        // jable.space prefixes every CSS class with "jable_space-"
+        // (video-img-box -> jable_space-video-img-box), so the jable.tv
+        // selectors match nothing and lists come back empty. Strip the
+        // prefix to normalize both mirrors to the same markup.
+        return html.replace(/jable_space-/g, "");
       }
       lastErr = new Error(CF_MSG);
     } catch (e) {
@@ -151,7 +155,11 @@ async function loadCatalog(params) {
   const path = params.path || "/latest-updates/";
   const page = Number(params.page) || 1;
   const url = BASE + path + (page > 1 ? page + "/" : "");
-  return parseList(await fetchHtml(url));
+  const items = parseList(await fetchHtml(url));
+  // Empty first page = parse failure, not end-of-list: throw so Rex
+  // shows an error instead of flashing the categories then blanking.
+  if (!items.length && page <= 1) throw new Error("该分类没有解析到影片（站点结构可能已变化）：" + url);
+  return items;
 }
 
 async function load_kawakita_saika(params) {
