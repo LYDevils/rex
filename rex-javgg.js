@@ -16,7 +16,7 @@
 var WidgetMetadata = {
   id: "com.mia.javgg",
   title: "JavGG",
-  version: "1.0.1",
+  version: "1.0.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 10,
@@ -24,13 +24,13 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://javgg.net",
   modules: [
-    { id: "kawakita-saika-v2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-post-v2", title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-v2", title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "decensored-v2", title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "english-subtitle-v2", title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle-v2", title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur-v2", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-post-v3", title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-v3", title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "decensored-v3", title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "english-subtitle-v3", title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle-v3", title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-v3", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
@@ -48,7 +48,7 @@ async function fetchHtml(url, referer) {
   if (referer) headers.Referer = referer;
   const r = await Widget.http.get(url, { headers: headers });
   const html = typeof r.data === "string" ? r.data : String(r.data || "");
-  if (/just a moment|challenge-platform/i.test(html.slice(0, 8000))) {
+  if (/just a moment/i.test(html.slice(0, 2000)) && html.length < 30000) {
     throw new Error("被 Cloudflare 拦截，暂时无法访问 javgg.net");
   }
   return html;
@@ -85,10 +85,8 @@ function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { retur
 // Detail pages are root-path slugs: /<slug>/ with nothing before it.
 function detailSlugFromLink(link) {
   const path = sitePath(link);
-  const lm = path.match(/^\/label\/([^/]+)\/?$/i);
-  if (lm) return safeDecode(lm[1]);
-  const m = path.match(/^\/([^/]+)\/?$/);
-  return m ? safeDecode(m[1]) : "";
+  const segs = path.replace(/^\/+|\/+$/g, "").split("/").filter(Boolean);
+  return segs.length ? safeDecode(segs[segs.length - 1]) : "";
 }
 function isLabelLink(link){ return /^\/label\/[^/]+\/?$/i.test(sitePath(link)); }
 
@@ -185,7 +183,7 @@ function parseList(html) {
     // cheerio ("...Title1:58:20"), which has no word boundary.
     const durMatch = container.text().match(/(?:^|\D)(\d{1,2}:\d{2}(?::\d{2})?)(?!\d)/);
     items.push({
-      id: slugKey, type: "url", link: BASE + "/label/" + slug + "/",
+      id: slugKey, type: "url", link: link,
       title: title.slice(0, 160), posterPath: cover, coverUrl: cover,
       backdropPath: cover, backdropPaths: cover ? [cover] : [],
       customHeaders: coverHeaders(), headers: coverHeaders(),
@@ -209,12 +207,10 @@ function searchUrl(kw, page) {
 // Try candidate URLs in order; a fetch failure or an empty parse moves
 // on to the next candidate (category slug guesses must not end empty).
 async function tryUrls(urls) {
-  for (let i = 0; i < urls.length; i++) {
-    try {
-      const items = parseList(await fetchHtml(urls[i]));
-      if (items.length) return items;
-    } catch (e) { /* fall through to next candidate / search */ }
-  }
+  const results = await Promise.all(urls.map(async function (u) {
+    try { return parseList(await fetchHtml(u)); } catch (e) { return []; }
+  }));
+  for (let i = 0; i < results.length; i++) if (results[i].length) return results[i];
   return [];
 }
 
@@ -304,8 +300,8 @@ async function loadCatalog(params, paths, keyword, label) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Math.max(1, Math.floor(Number(params.page)) || 1);
   const urls = paths.map(function (p) { return pagedPath(p, page); });
+  if (keyword) urls.push(searchUrl(keyword, page));
   let items = await tryUrls(urls);
-  if (!items.length && keyword) items = await tryUrls([searchUrl(keyword, page)]);
   if (!items.length) {
     if (page > 1) return [];
     throw new Error(label + " 没有解析到影片：" + urls.join(" , "));
@@ -316,41 +312,40 @@ async function loadCatalog(params, paths, keyword, label) {
 async function load_kawakita_saika(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Math.max(1, Math.floor(Number(params.page)) || 1);
-  let items = await tryUrls([pagedPath("/star/" + encodeURIComponent("河北彩花") + "/", page),
-    pagedPath("/star/saika-kawakita/", page), searchUrl("Saika Kawakita", page),
-    searchUrl("Kawakita Saika", page)]);
-  items = items.filter(function(it){ return /saika|kawakita|河北/i.test(it.title+" "+it.id) || page>1; });
+  let items = await tryUrls([searchUrl("Saika Kawakita", page),
+    pagedPath("/star/saika-kawakita/", page),
+    pagedPath("/actress/saika-kawakita/", page)]);
   if (!items.length) {
-    items = await tryUrls([pagedPath("/new-post/", page), pagedPath("/jav/", page)]);
+    items = await tryUrls([pagedPath("/", page)]);
     items.forEach(function(it){ it.title = "【回退最新帖·非河北彩花】" + it.title; });
   }
   if (!items.length) { if (page > 1) return []; throw new Error("河北彩花列表没有解析到影片"); }
   return items;
 }
 async function load_new_post(params) {
-  return loadCatalog(params, ["/new-post/", "/jav/", "/"], "", "New Post");
+  return loadCatalog(params, ["/", "/new-post/"], "", "New Post");
 }
 async function load_uncensored(params) {
-  return loadCatalog(params, ["/tag/uncensored/", "/genre/uncensored/"],
+  return loadCatalog(params, ["/category/hd-uncensored/", "/category/uncensored-leak/"],
     "Uncensored", "Uncensored");
 }
 async function load_decensored(params) {
-  return loadCatalog(params, ["/tag/decensored/", "/genre/decensored/"],
+  return loadCatalog(params, ["/category/decensored/"],
     "Decensored", "Decensored");
 }
 async function load_english_subtitle(params) {
   return loadCatalog(params,
-    ["/tag/english-subtitle/", "/genre/english-subtitle/"],
+    ["/category/english-subtitle/"],
     "English Subtitle", "English Subtitle");
 }
 async function load_chinese_subtitle(params) {
   return loadCatalog(params,
-    ["/tag/chinese-subtitle/", "/genre/chinese-subtitle/"],
+    ["/category/chinese-subtitle/"],
     "Chinese Subtitle", "Chinese Subtitle");
 }
 async function load_amateur(params) {
   return loadCatalog(params,
-    ["/tag/amateur/", "/genre/amateur-jav/", "/genre/amateur/"],
+    ["/genre/amateurs/", "/category/amateur-jav/"],
     "Amateur", "Amateur");
 }
 

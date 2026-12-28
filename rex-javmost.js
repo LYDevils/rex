@@ -15,7 +15,7 @@
 var WidgetMetadata = {
   id: "com.mia.javmost",
   title: "JavMost",
-  version: "1.0.1",
+  version: "1.0.2",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 10,
@@ -23,11 +23,11 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://www.javmost.ws",
   modules: [
-    { id: "kawakita-saika-v2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-release-v2", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensor-v2", title: "无码", functionName: "load_uncensor", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censor-v2", title: "有码", functionName: "load_censor", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "best-rated-v2", title: "最佳评分", functionName: "load_best_rated", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-release-v3", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensor-v3", title: "无码", functionName: "load_uncensor", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censor-v3", title: "有码", functionName: "load_censor", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "best-rated-v3", title: "最佳评分", functionName: "load_best_rated", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
   search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
@@ -54,7 +54,7 @@ async function fetchHtml(url, referer) {
   if (referer) headers.Referer = referer;
   const r = await Widget.http.get(url, { headers: headers });
   const html = typeof r.data === "string" ? r.data : String(r.data || "");
-  if (/just a moment|challenge-platform/i.test(html.slice(0, 8000))) {
+  if (/just a moment/i.test(html.slice(0, 2000)) && html.length < 30000) {
     throw new Error("被 Cloudflare 拦截，暂时无法访问 www.javmost.ws");
   }
   return html;
@@ -221,14 +221,12 @@ function searchUrls(kw, page) {
 // Try each URL in order; first non-empty list wins. Errors are kept so
 // the caller can report them instead of silently showing nothing.
 async function tryListUrls(urls) {
-  let lastErr = null;
-  for (let i = 0; i < urls.length; i++) {
-    try {
-      const items = parseList(await fetchHtml(urls[i]));
-      if (items.length) return { items: items, url: urls[i] };
-    } catch (e) { lastErr = e; }
-  }
-  return { items: [], url: urls[0] || "", error: lastErr };
+  const results = await Promise.all(urls.map(async function (u) {
+    try { return { items: parseList(await fetchHtml(u)), url: u }; }
+    catch (e) { return { items: [], url: u, error: e }; }
+  }));
+  for (let i = 0; i < results.length; i++) if (results[i].items.length) return results[i];
+  return results[0] || { items: [], url: urls[0] || "" };
 }
 
 // Category entrance: primary path first; on failure/empty, fall back
@@ -238,18 +236,12 @@ async function loadCatalog(params, path, fallbackKw, label) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Math.max(1, Math.floor(Number(params && params.page)) || 1);
   const slug = path.replace(/^\/|\/$/g, "");
-  const cands = slug ? [path, "/category/" + slug + "/", "/tag/" + slug + "/",
-    "/genre/" + slug + "/", "/" + slug + "ed/", "/category/" + slug + "ed/"] : [path];
+  const cands = slug ? [path, "/category/" + slug + "/"] : [path];
   // de-dup preserving order
   const urls = []; cands.forEach(function(c){ const u=pagedUrl(c,page); if(urls.indexOf(u)<0) urls.push(u); });
+  if (fallbackKw) urls.push(searchUrls(fallbackKw, page)[0]);
   let items = (await tryListUrls(urls)).items;
-  if (label === "无码") items = items.filter(function(it){ return /uncensored|leak|无码/i.test(it.title+" "+it.id); });
   if (label === "有码") items = items.filter(function(it){ return !/uncensored|leak/i.test(it.id); });
-  if (!items.length && fallbackKw) {
-    items = (await tryListUrls(searchUrls(fallbackKw, page))).items;
-    if (label === "无码") items = items.filter(function(it){ return /uncensored|leak|无码/i.test(it.title+" "+it.id); });
-    if (label === "有码") items = items.filter(function(it){ return !/uncensored|leak/i.test(it.id); });
-  }
   if (!items.length) {
     if (page === 1) throw new Error(label + "没有解析到影片（分类路径未命中，未回退首页）：" + urls.join(" , "));
     return [];
@@ -266,11 +258,8 @@ async function load_kawakita_saika(params) {
   // never blank -- that last step shows general new releases, NOT her
   // films, and only happens if both her page and search are broken.
   const star = await tryListUrls([pagedUrl("/star/Saika-Kawakita/", page),
-    pagedUrl("/star/saika-kawakita/", page), pagedUrl("/actress/saika-kawakita/", page)]);
+    pagedUrl("/star/kawakita-saika/", page), searchUrls("Saika Kawakita", page)[0]]);
   if (star.items.length) return star.items;
-  let viaSearch = (await tryListUrls(searchUrls("Saika Kawakita", page))).items
-    .filter(function(it){ return /saika|kawakita|河北/i.test(it.title+" "+it.id); });
-  if (viaSearch.length) return viaSearch;
   const home = await tryListUrls([pagedUrl("/", page)]);
   if (home.items.length) { home.items.forEach(function(it){ it.title="【回退新作·非河北彩花】"+it.title; }); return home.items; }
   if (page === 1) {

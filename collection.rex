@@ -203,7 +203,7 @@
       "requiredVersion": "0.0.7",
       "title": "JavGG",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javgg.js",
-      "version": "1.0.1"
+      "version": "1.0.2"
     },
     {
       "author": "Mia",
@@ -213,7 +213,7 @@
       "requiredVersion": "0.0.7",
       "title": "JavMost",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javmost.js",
-      "version": "1.0.1"
+      "version": "1.0.2"
     }
   ]
 }
