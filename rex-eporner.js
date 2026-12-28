@@ -8,7 +8,7 @@
 var WidgetMetadata = {
   id: "com.mia.eporner",
   title: "Eporner",
-  version: "1.0.5",
+  version: "1.0.6",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -17,8 +17,10 @@ var WidgetMetadata = {
   site: "https://www.eporner.com",
   modules: [
     { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "asian", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "japanese", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "east-asian-real", title: "日韩国产", functionName: "load_asian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "japan-jav-real", title: "日本JAV", functionName: "load_japanese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "korea-bj-real", title: "韩国BJ", functionName: "load_korean", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "china-real", title: "国产中文", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "best", title: "精选", functionName: "load_best", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "most-viewed", title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "top-rated", title: "最高评分", functionName: "load_top_rated", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
@@ -221,8 +223,42 @@ async function load_longest(params) { return loadCatalog(Object.assign({}, param
 async function load_all(params) { return loadCatalog(Object.assign({}, params, { path: "post:cat/all" })); }
 async function load_4k(params) { return loadCatalog(Object.assign({}, params, { path: "post:cat/4k-porn" })); }
 async function load_hd(params) { return loadCatalog(Object.assign({}, params, { path: "post:cat/hd-1080p" })); }
-async function load_asian(params) { return loadCatalog(Object.assign({}, params, { path: "post:cat/asian" })); }
-async function load_japanese(params) { return loadCatalog(Object.assign({}, params, { path: "post:cat/japanese" })); }
+
+// 日韩/国产真内容: site "asian/japanese" category pages are polluted with
+// western performers, so search JAV/Korean/Chinese terms instead and rank
+// titles carrying a JAV code or kana/hangul/han first; obvious non-East-Asian
+// markers are dropped.
+function isEastAsianTitle(t) {
+  t = String(t || "");
+  if (/thai|vietnam|filipina|indian|arab|latina|ebony|blonde|african|brazilian/i.test(t)) return false;
+  if (/[\u3040-\u30ff\uac00-\ud7a3\u4e00-\u9fff]/.test(t)) return true;
+  if (/\b[A-Z]{2,6}[- ]\d{3,4}\b/.test(t)) return true;
+  if (/\b(jav|kbj|korean bj|japanese uncensored|uncensored japanese|chinese subtitle|madou)\b/i.test(t)) return true;
+  return false;
+}
+async function loadEastAsian(params, keywords) {
+  const page = Number(params && params.page) || 1;
+  const lists = await Promise.all(keywords.map(function (k) {
+    return search({ keyword: k, page: page }).catch(function () { return []; });
+  }));
+  const seen = {}, strong = [], rest = [];
+  lists.forEach(function (list) {
+    (list || []).forEach(function (it) {
+      const key = it.link || it.id;
+      if (!key || seen[key]) return;
+      seen[key] = 1;
+      if (isEastAsianTitle(it.title)) strong.push(it);
+      else if (!/thai|vietnam|filipina|indian|arab|latina|ebony|blonde|african|brazilian/i.test(it.title || "")) rest.push(it);
+    });
+  });
+  const out = strong.length >= 6 ? strong : strong.concat(rest);
+  if (!out.length && page <= 1) throw new Error("日韩/国产搜索没有解析到影片，请稍后重试");
+  return out;
+}
+async function load_asian(params) { if (hasFilterParams(params)) return loadFilterList(params); return loadEastAsian(params, ["japanese uncensored", "jav uncensored", "korean bj", "国产"]); }
+async function load_korean(params) { if (hasFilterParams(params)) return loadFilterList(params); return loadEastAsian(params, ["korean bj", "kbj", "korean"]); }
+async function load_chinese(params) { if (hasFilterParams(params)) return loadFilterList(params); return loadEastAsian(params, ["国产", "麻豆", "chinese subtitle", "chinese"]); }
+async function load_japanese(params) { if (hasFilterParams(params)) return loadFilterList(params); return loadEastAsian(params, ["jav uncensored", "japanese uncensored", "jav"]); }
 async function load_amateur(params) { return loadCatalog(Object.assign({}, params, { path: "post:cat/amateur" })); }
 async function load_homemade(params) { return loadCatalog(Object.assign({}, params, { path: "post:cat/homemade" })); }
 async function load_milf(params) { return loadCatalog(Object.assign({}, params, { path: "post:cat/milf" })); }
