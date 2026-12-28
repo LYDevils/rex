@@ -8,23 +8,21 @@ WidgetMetadata = {
   id: "rex-erovi",
   title: "erovi",
   version: "1.0.0",
-  detailCacheDuration: 10,
   requiredVersion: "0.0.7",
-  contentType: "video",
   description: "erovi 目录、搜索与详情（正片跨站聚合）",
   author: "Mia",
   site: "https://erovi.jp",
   modules: [
-    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "新着配信", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "巨乳", functionName: "load_kyonyu", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "熟女", functionName: "load_jukujo", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "人妻・主婦", functionName: "load_hitozuma", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "中出し", functionName: "load_nakadashi", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "VR専用", functionName: "load_vr", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "新着配信", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "巨乳", functionName: "load_kyonyu", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "熟女", functionName: "load_jukujo", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "人妻・主婦", functionName: "load_hitozuma", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "中出し", functionName: "load_nakadashi", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "VR専用", functionName: "load_vr", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
   ],
-  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+  search: { title: "搜索", functionName: "search",
     params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 

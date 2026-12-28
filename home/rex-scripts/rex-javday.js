@@ -16,21 +16,19 @@ WidgetMetadata = {
   title: "JAVDay",
   version: "1.0.13",
   requiredVersion: "0.0.7",
-  contentType: "video",
-  detailCacheDuration: 10,
   description: "JAVDay 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://javday.app",
   modules: [
-    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "日本中字", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "国产AV", functionName: "load_chinese_av", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "AI短剧", functionName: "load_aiav", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "无码", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "新作上市", functionName: "load_new_release", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "日本中字", functionName: "load_censored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "国产AV", functionName: "load_chinese_av", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "AI短剧", functionName: "load_aiav", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
   ],
-  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+  search: { title: "搜索", functionName: "search",
     params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 

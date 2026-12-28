@@ -38,6 +38,9 @@ for stem in stems:
         'params: [{ name: "page", title: "页码", type: "page" }] }\n};',
         'params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, '
         '{ name: "page", title: "页码", type: "page" }] }\n};', 1)
+    # align remaining metadata shape with reference package
+    src = re.sub(r'\n\s*(detailCacheDuration: 10,|contentType: "video",)', '', src)
+    src = src.replace(', cacheDuration: 10,', ',')
     open(os.path.join(HOME, "rex-scripts", stem + ".js"), "w", encoding="utf-8").write(src)
 
 with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:

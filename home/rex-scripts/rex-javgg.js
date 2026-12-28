@@ -18,22 +18,20 @@ WidgetMetadata = {
   title: "JavGG",
   version: "1.0.3",
   requiredVersion: "0.0.7",
-  contentType: "video",
-  detailCacheDuration: 10,
   description: "JavGG 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://javgg.net",
   modules: [
-    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "Uncensored", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "Decensored", functionName: "load_decensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "New Post", functionName: "load_new_post", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "English Subtitle", functionName: "load_english_subtitle", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "Amateur", functionName: "load_amateur", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
   ],
-  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+  search: { title: "搜索", functionName: "search",
     params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 

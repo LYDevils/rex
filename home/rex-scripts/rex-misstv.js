@@ -8,24 +8,22 @@ WidgetMetadata = {
   id: "rex-misstv",
   title: "MissTV",
   version: "1.0.4",
-  detailCacheDuration: 10,
   requiredVersion: "0.0.7",
-  contentType: "video",
   description: "MissTV 列表、搜索与播放",
   author: "Mia",
   site: "https://misstv.mrst.one",
   modules: [
-    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "新发布", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "有码", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "中文字幕", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "Hentai", functionName: "load_hentai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "无码", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "新发布", functionName: "load_new", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "有码", functionName: "load_censored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "中文字幕", functionName: "load_chinese", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "Amateur", functionName: "load_amateur", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "Hentai", functionName: "load_hentai", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
   ],
-  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+  search: { title: "搜索", functionName: "search",
     params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 
