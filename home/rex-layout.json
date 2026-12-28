@@ -180,34 +180,16 @@
         "widgetId": "rex-missav",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-missav",
-        "subtitle": "",
+        "subtitle": "MissAV",
         "iconUrl": "",
         "params": [],
-        "title": "MissAV·无码流出",
+        "title": "无码流出",
         "functionId": "df94607bf7acf61341de0ed8e3cb6e5e",
-        "style": "stack"
-      },
-      {
-        "id": "22C91049-4AA9-443C-B063-13FCB0C39F44",
-        "widgetURL": "file:///rex-missav.js",
-        "name": "MissAV",
-        "widgetId": "rex-missav",
-        "count": 0,
-        "gridSize": [
-          3,
-          1.5
-        ],
-        "widgetBundleId": "rex-missav",
-        "subtitle": "",
-        "iconUrl": "",
-        "params": [],
-        "title": "MissAV·中文字幕",
-        "functionId": "97204ed40c52d4b1320de309929df420",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "A6C677E0-7590-4558-9757-E900BCC7EE37",
@@ -216,34 +198,16 @@
         "widgetId": "rex-javrate",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-javrate",
-        "subtitle": "",
+        "subtitle": "JavRate",
         "iconUrl": "",
         "params": [],
-        "title": "JavRate·无码A片",
+        "title": "无码A片",
         "functionId": "dc018a1ef65eda3e674fce83982ac3fd",
-        "style": "stack"
-      },
-      {
-        "id": "A2A776FB-B087-4AC1-963E-B84BBE1FE99B",
-        "widgetURL": "file:///rex-jable.js",
-        "name": "Jable",
-        "widgetId": "rex-jable",
-        "count": 0,
-        "gridSize": [
-          3,
-          1.5
-        ],
-        "widgetBundleId": "rex-jable",
-        "subtitle": "",
-        "iconUrl": "",
-        "params": [],
-        "title": "Jable·中文字幕",
-        "functionId": "97204ed40c52d4b1320de309929df420",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "CF6A4FE8-4985-40C5-B5A0-16F5D9F7DA3E",
@@ -252,16 +216,16 @@
         "widgetId": "rex-missrun",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-missrun",
-        "subtitle": "",
+        "subtitle": "MissRun",
         "iconUrl": "",
         "params": [],
-        "title": "MissRun·无码流出",
+        "title": "无码流出",
         "functionId": "df94607bf7acf61341de0ed8e3cb6e5e",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "6337C623-9057-43A7-B182-CD4D0E6AFF0F",
@@ -270,16 +234,52 @@
         "widgetId": "rex-javmost",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-javmost",
-        "subtitle": "",
+        "subtitle": "JavMost",
         "iconUrl": "",
         "params": [],
-        "title": "JavMost·无码",
+        "title": "无码",
         "functionId": "3573c5f2af37c1c305b03c5c4e08a7fe",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
+      },
+      {
+        "id": "22C91049-4AA9-443C-B063-13FCB0C39F44",
+        "widgetURL": "file:///rex-missav.js",
+        "name": "MissAV",
+        "widgetId": "rex-missav",
+        "count": 0,
+        "gridSize": [
+          -1,
+          1.5
+        ],
+        "widgetBundleId": "rex-missav",
+        "subtitle": "MissAV",
+        "iconUrl": "",
+        "params": [],
+        "title": "中文字幕",
+        "functionId": "97204ed40c52d4b1320de309929df420",
+        "style": "fullWidthBackdrop"
+      },
+      {
+        "id": "A2A776FB-B087-4AC1-963E-B84BBE1FE99B",
+        "widgetURL": "file:///rex-jable.js",
+        "name": "Jable",
+        "widgetId": "rex-jable",
+        "count": 0,
+        "gridSize": [
+          -1,
+          1.5
+        ],
+        "widgetBundleId": "rex-jable",
+        "subtitle": "Jable",
+        "iconUrl": "",
+        "params": [],
+        "title": "中文字幕",
+        "functionId": "97204ed40c52d4b1320de309929df420",
+        "style": "fullWidthBackdrop"
       }
     ],
     "title": "无码 / 中字"
@@ -299,7 +299,7 @@
           1.5
         ],
         "widgetBundleId": "rex-missav",
-        "subtitle": "",
+        "subtitle": "MissAV",
         "iconUrl": "",
         "params": [],
         "title": "最近更新",
@@ -324,7 +324,7 @@
           1.5
         ],
         "widgetBundleId": "rex-javrate",
-        "subtitle": "",
+        "subtitle": "JavRate",
         "iconUrl": "",
         "params": [],
         "title": "最新A片",
@@ -345,16 +345,16 @@
         "widgetId": "rex-123av",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-123av",
-        "subtitle": "",
+        "subtitle": "123AV",
         "iconUrl": "",
         "params": [],
-        "title": "123AV·新发布",
+        "title": "新发布",
         "functionId": "a15a8460df272f7778b0127352854584",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "D9495044-BE6D-458C-87F1-EB1245A1C1BD",
@@ -363,16 +363,16 @@
         "widgetId": "rex-jable",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-jable",
-        "subtitle": "",
+        "subtitle": "Jable",
         "iconUrl": "",
         "params": [],
-        "title": "Jable·最近更新",
+        "title": "最近更新",
         "functionId": "06dc9b387c5415cfd35d0d5f70637a05",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "DFEC03BB-CD1F-404C-92A5-DA29FDF4EDA7",
@@ -381,16 +381,16 @@
         "widgetId": "rex-misstv",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-misstv",
-        "subtitle": "",
+        "subtitle": "MissTV",
         "iconUrl": "",
         "params": [],
-        "title": "MissTV·新发布",
+        "title": "新发布",
         "functionId": "a15a8460df272f7778b0127352854584",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "6D7E3D6C-DDB1-4AD6-B479-CCA4683062A0",
@@ -399,16 +399,16 @@
         "widgetId": "rex-javday",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-javday",
-        "subtitle": "",
+        "subtitle": "JAVDay",
         "iconUrl": "",
         "params": [],
-        "title": "JAVDay·新作上市",
+        "title": "新作上市",
         "functionId": "4c236ad24d8065e11e1362f2d6650eba",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "C2CAD913-48E6-4ACC-881E-00B0B79ACB3A",
@@ -417,16 +417,16 @@
         "widgetId": "rex-javgg",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-javgg",
-        "subtitle": "",
+        "subtitle": "JavGG",
         "iconUrl": "",
         "params": [],
-        "title": "JavGG·New Post",
+        "title": "New Post",
         "functionId": "43eabef16cc9c1702542a370405489ce",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "64380F2F-4F91-458C-BDA8-77E4FC7BB1EE",
@@ -435,16 +435,16 @@
         "widgetId": "rex-javmost",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-javmost",
-        "subtitle": "",
+        "subtitle": "JavMost",
         "iconUrl": "",
         "params": [],
-        "title": "JavMost·新作上市",
+        "title": "新作上市",
         "functionId": "4c236ad24d8065e11e1362f2d6650eba",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       }
     ],
     "title": "日韩新作"
@@ -460,16 +460,16 @@
         "widgetId": "rex-madou",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-madou",
-        "subtitle": "",
+        "subtitle": "麻豆社",
         "iconUrl": "",
         "params": [],
-        "title": "麻豆社·最新发布",
+        "title": "最新发布",
         "functionId": "48569529485c4b446a12ac5f2358e34a",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "9F078AE4-ADEC-4772-AB52-9122629B2A40",
@@ -478,16 +478,16 @@
         "widgetId": "rex-madou",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-madou",
-        "subtitle": "",
+        "subtitle": "麻豆社",
         "iconUrl": "",
         "params": [],
-        "title": "麻豆社·麻豆传媒",
+        "title": "麻豆传媒",
         "functionId": "1a33521058ac0fc16e70da2a0aedae6b",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "77B27495-5BB2-43EA-A575-73C9B09F512B",
@@ -496,16 +496,16 @@
         "widgetId": "rex-rouvideo",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-rouvideo",
-        "subtitle": "",
+        "subtitle": "RouVideo 肉视频",
         "iconUrl": "",
         "params": [],
-        "title": "RouVideo 肉视频·国产AV",
+        "title": "国产AV",
         "functionId": "e2ee89f684ebf61e4f4f0677e892afa8",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "B89985BA-F8C6-4800-85E8-A0B1319D3BD3",
@@ -514,16 +514,16 @@
         "widgetId": "rex-javday",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-javday",
-        "subtitle": "",
+        "subtitle": "JAVDay",
         "iconUrl": "",
         "params": [],
-        "title": "JAVDay·国产AV",
+        "title": "国产AV",
         "functionId": "e2ee89f684ebf61e4f4f0677e892afa8",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "E79D6A47-9484-4F25-86C8-6D20461D7CD6",
@@ -532,16 +532,16 @@
         "widgetId": "rex-hanime1",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-hanime1",
-        "subtitle": "",
+        "subtitle": "Hanime1",
         "iconUrl": "",
         "params": [],
-        "title": "Hanime1·里番",
+        "title": "里番",
         "functionId": "f30784a6deb93c3b149a6291509a6fe6",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "71DF7C23-D480-479F-B85D-051E47CAB95D",
@@ -550,16 +550,16 @@
         "widgetId": "rex-erovi",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-erovi",
-        "subtitle": "",
+        "subtitle": "erovi",
         "iconUrl": "",
         "params": [],
-        "title": "erovi·新着配信",
+        "title": "新着配信",
         "functionId": "6e5a1d0a3219e80ec16e701c5ca97ce8",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       }
     ],
     "title": "国产 / 里番"
@@ -807,16 +807,16 @@
         "widgetId": "rex-missrun",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-missrun",
-        "subtitle": "",
+        "subtitle": "MissRun",
         "iconUrl": "",
         "params": [],
-        "title": "MissRun·最近更新",
+        "title": "最近更新",
         "functionId": "06dc9b387c5415cfd35d0d5f70637a05",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "38537B7D-9EBC-4ABA-BCBF-8A0AD5BED6FE",
@@ -825,16 +825,16 @@
         "widgetId": "rex-hanime1",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-hanime1",
-        "subtitle": "",
+        "subtitle": "Hanime1",
         "iconUrl": "",
         "params": [],
-        "title": "Hanime1·最新上市",
+        "title": "最新上市",
         "functionId": "a7dbeb48c58a7af99152900ad0ea916f",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "8764E76A-DCBC-4CEE-A9DF-B45B36878099",
@@ -843,16 +843,16 @@
         "widgetId": "rex-erovi",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-erovi",
-        "subtitle": "",
+        "subtitle": "erovi",
         "iconUrl": "",
         "params": [],
-        "title": "erovi·巨乳",
+        "title": "巨乳",
         "functionId": "e683c87d46ed77a785e02843fdf5f975",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "CC9C4AFB-2877-457E-AB39-98190DB25498",
@@ -861,16 +861,16 @@
         "widgetId": "rex-rouvideo",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-rouvideo",
-        "subtitle": "",
+        "subtitle": "RouVideo 肉视频",
         "iconUrl": "",
         "params": [],
-        "title": "RouVideo 肉视频·最新",
+        "title": "最新",
         "functionId": "8818d4830dac5e2ade9f9587fc9ba1a4",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       }
     ],
     "title": "更多站点"
@@ -886,16 +886,16 @@
         "widgetId": "rex-pornhub",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-pornhub",
-        "subtitle": "",
+        "subtitle": "Pornhub",
         "iconUrl": "",
         "params": [],
-        "title": "Pornhub·日韩国产",
+        "title": "日韩国产",
         "functionId": "0161086f83060a8be15578faf65356c8",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "B4A0AE3F-B295-4918-8A55-8D845EBE359E",
@@ -904,16 +904,16 @@
         "widgetId": "rex-xvideos",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-xvideos",
-        "subtitle": "",
+        "subtitle": "XVideos",
         "iconUrl": "",
         "params": [],
-        "title": "XVideos·日韩国产",
+        "title": "日韩国产",
         "functionId": "0161086f83060a8be15578faf65356c8",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "577595E1-8163-42B9-B8CB-1FD11E09AF78",
@@ -922,16 +922,16 @@
         "widgetId": "rex-xhamster",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-xhamster",
-        "subtitle": "",
+        "subtitle": "xHamster",
         "iconUrl": "",
         "params": [],
-        "title": "xHamster·日韩国产",
+        "title": "日韩国产",
         "functionId": "0161086f83060a8be15578faf65356c8",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "BBC8F725-C405-48A1-B6E3-81C2AB36AB6A",
@@ -940,16 +940,16 @@
         "widgetId": "rex-redtube",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-redtube",
-        "subtitle": "",
+        "subtitle": "RedTube",
         "iconUrl": "",
         "params": [],
-        "title": "RedTube·日韩国产",
+        "title": "日韩国产",
         "functionId": "0161086f83060a8be15578faf65356c8",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "29C469CA-7CF6-40D5-B7E9-D9FBC4DCD6BB",
@@ -958,16 +958,16 @@
         "widgetId": "rex-youporn",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-youporn",
-        "subtitle": "",
+        "subtitle": "YouPorn",
         "iconUrl": "",
         "params": [],
-        "title": "YouPorn·日韩国产",
+        "title": "日韩国产",
         "functionId": "0161086f83060a8be15578faf65356c8",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "01BAB03A-94F2-4C95-BAC7-E4EAF8872C2A",
@@ -976,16 +976,16 @@
         "widgetId": "rex-eporner",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-eporner",
-        "subtitle": "",
+        "subtitle": "Eporner",
         "iconUrl": "",
         "params": [],
-        "title": "Eporner·日韩国产",
+        "title": "日韩国产",
         "functionId": "0161086f83060a8be15578faf65356c8",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "D4FA8225-6595-4283-84D0-6352985615EE",
@@ -994,16 +994,16 @@
         "widgetId": "rex-thumbzilla",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-thumbzilla",
-        "subtitle": "",
+        "subtitle": "Thumbzilla",
         "iconUrl": "",
         "params": [],
-        "title": "Thumbzilla·日韩国产",
+        "title": "日韩国产",
         "functionId": "0161086f83060a8be15578faf65356c8",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       },
       {
         "id": "19990C67-E48E-4D2F-A5BA-7FA35E3AA600",
@@ -1012,16 +1012,16 @@
         "widgetId": "rex-ixxx",
         "count": 0,
         "gridSize": [
-          3,
+          -1,
           1.5
         ],
         "widgetBundleId": "rex-ixxx",
-        "subtitle": "",
+        "subtitle": "iXXX",
         "iconUrl": "",
         "params": [],
-        "title": "iXXX·日韩国产",
+        "title": "日韩国产",
         "functionId": "0161086f83060a8be15578faf65356c8",
-        "style": "stack"
+        "style": "fullWidthBackdrop"
       }
     ],
     "title": "欧美站 · 日韩国产"
