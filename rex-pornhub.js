@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.pornhub",
   title: "Pornhub",
-  version: "1.0.14",
+  version: "1.0.15",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -11,10 +11,9 @@ var WidgetMetadata = {
   site: "https://www.pornhub.com",
   modules: [
     { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "east-asian-real", title: "日韩国产", functionName: "load_asian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "japan-jav-real", title: "日本JAV", functionName: "load_japanese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "korea-bj-real", title: "韩国BJ", functionName: "load_korean", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "china-real", title: "国产中文", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "asian", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "japanese", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "korean", title: "韩国", functionName: "load_korean", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new", title: "最新", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "hot", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "most-viewed", title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
@@ -172,8 +171,11 @@ async function load_new(params) { return loadCatalog(Object.assign({}, params, {
 async function load_hot(params) { return loadCatalog(Object.assign({}, params, { path: "/video?o=ht" })); }
 async function load_most_viewed(params) { return loadCatalog(Object.assign({}, params, { path: "/video?o=mv" })); }
 async function load_top_rated(params) { return loadCatalog(Object.assign({}, params, { path: "/video?o=tr" })); }
+async function load_asian(params) { return loadCatalog(Object.assign({}, params, { path: "/video?c=1" })); }
+async function load_japanese(params) { return loadCatalog(Object.assign({}, params, { path: "/video?c=111" })); }
+async function load_korean(params) { return loadCatalog(Object.assign({}, params, { path: "/video?c=103" })); }
 
-// 日韩/国产真内容: site "asian/japanese" category pages are polluted with
+// 首页专用日韩国产: site "asian/japanese" category pages are polluted with
 // western performers, so search JAV/Korean/Chinese terms instead and rank
 // titles carrying a JAV code or kana/hangul/han first; obvious non-East-Asian
 // markers are dropped.
@@ -204,10 +206,7 @@ async function loadEastAsian(params, keywords) {
   if (!out.length && page <= 1) throw new Error("日韩/国产搜索没有解析到影片，请稍后重试");
   return out;
 }
-async function load_asian(params) { if (hasFilterParams(params)) return loadFilterList(params); return loadEastAsian(params, ["japanese uncensored", "jav uncensored", "korean bj", "国产"]); }
-async function load_chinese(params) { if (hasFilterParams(params)) return loadFilterList(params); return loadEastAsian(params, ["国产", "麻豆", "chinese subtitle", "chinese"]); }
-async function load_japanese(params) { if (hasFilterParams(params)) return loadFilterList(params); return loadEastAsian(params, ["jav uncensored", "japanese uncensored", "jav"]); }
-async function load_korean(params) { if (hasFilterParams(params)) return loadFilterList(params); return loadEastAsian(params, ["korean bj", "kbj", "korean"]); }
+async function load_east_asian_home(params) { if (hasFilterParams(params)) return loadFilterList(params); return loadEastAsian(params, ["japanese uncensored", "jav uncensored", "korean bj", "国产"]); }
 async function load_amateur(params) { return loadCatalog(Object.assign({}, params, { path: "/video?c=3" })); }
 async function load_milf(params) { return loadCatalog(Object.assign({}, params, { path: "/video?c=29" })); }
 async function load_big_tits(params) { return loadCatalog(Object.assign({}, params, { path: "/video?c=8" })); }

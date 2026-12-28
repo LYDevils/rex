@@ -2,17 +2,17 @@
 WidgetMetadata = {
   id: "rex-xhamster",
   title: "xHamster",
-  version: "1.0.12",
+  version: "1.0.13",
   requiredVersion: "0.0.7",
   description: "xHamster 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://xhamster.com",
   modules: [
     { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "日韩国产", functionName: "load_asian", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "日本JAV", functionName: "load_japanese", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "韩国BJ", functionName: "load_korean", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { title: "国产中文", functionName: "load_chinese", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "日韩国产", functionName: "load_east_asian_home", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "亚洲", functionName: "load_asian", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "日本", functionName: "load_japanese", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "中国", functionName: "load_chinese", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { title: "最新", functionName: "load_newest", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { title: "最佳", functionName: "load_best", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { title: "HD高清", functionName: "load_hd", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
@@ -216,8 +216,11 @@ async function load_4k(params) { return loadCatalog(Object.assign({}, params, { 
 async function load_vr(params) { return loadCatalog(Object.assign({}, params, { path: "/vr/newest" })); }
 async function load_gay(params) { return loadCatalog(Object.assign({}, params, { path: "/gay" })); }
 async function load_shemale(params) { return loadCatalog(Object.assign({}, params, { path: "/shemale" })); }
+async function load_asian(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/asian" })); }
+async function load_japanese(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/japanese" })); }
+async function load_chinese(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/chinese" })); }
 
-// 日韩/国产真内容: site "asian/japanese" category pages are polluted with
+// 首页专用日韩国产: site "asian/japanese" category pages are polluted with
 // western performers, so search JAV/Korean/Chinese terms instead and rank
 // titles carrying a JAV code or kana/hangul/han first; obvious non-East-Asian
 // markers are dropped.
@@ -248,10 +251,7 @@ async function loadEastAsian(params, keywords) {
   if (!out.length && page <= 1) throw new Error("日韩/国产搜索没有解析到影片，请稍后重试");
   return out;
 }
-async function load_asian(params) { if (hasFilterParams(params)) return loadFilterList(params); return loadEastAsian(params, ["japanese uncensored", "jav uncensored", "korean bj", "国产"]); }
-async function load_korean(params) { if (hasFilterParams(params)) return loadFilterList(params); return loadEastAsian(params, ["korean bj", "kbj", "korean"]); }
-async function load_japanese(params) { if (hasFilterParams(params)) return loadFilterList(params); return loadEastAsian(params, ["jav uncensored", "japanese uncensored", "jav"]); }
-async function load_chinese(params) { if (hasFilterParams(params)) return loadFilterList(params); return loadEastAsian(params, ["国产", "麻豆", "chinese subtitle", "chinese"]); }
+async function load_east_asian_home(params) { if (hasFilterParams(params)) return loadFilterList(params); return loadEastAsian(params, ["japanese uncensored", "jav uncensored", "korean bj", "国产"]); }
 async function load_indian(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/indian" })); }
 async function load_arab(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/arab" })); }
 async function load_amateur(params) { return loadCatalog(Object.assign({}, params, { path: "/categories/amateur" })); }

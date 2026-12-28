@@ -33,7 +33,7 @@
       "requiredVersion": "0.0.7",
       "title": "Pornhub",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-pornhub.js",
-      "version": "1.0.14"
+      "version": "1.0.15"
     },
     {
       "author": "Mia",
@@ -43,7 +43,7 @@
       "requiredVersion": "0.0.7",
       "title": "RedTube",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-redtube.js",
-      "version": "1.0.14"
+      "version": "1.0.15"
     },
     {
       "author": "Mia",
@@ -53,7 +53,7 @@
       "requiredVersion": "0.0.7",
       "title": "xHamster",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-xhamster.js",
-      "version": "1.0.12"
+      "version": "1.0.13"
     },
     {
       "author": "Mia",
@@ -63,7 +63,7 @@
       "requiredVersion": "0.0.7",
       "title": "XVideos",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-xvideos.js",
-      "version": "1.0.12"
+      "version": "1.0.13"
     },
     {
       "author": "Mia",
@@ -73,7 +73,7 @@
       "requiredVersion": "0.0.7",
       "title": "YouPorn",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-youporn.js",
-      "version": "1.0.14"
+      "version": "1.0.15"
     },
     {
       "author": "Mia",
@@ -93,7 +93,7 @@
       "requiredVersion": "0.0.7",
       "title": "Eporner",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-eporner.js",
-      "version": "1.0.6"
+      "version": "1.0.7"
     },
     {
       "author": "Mia",
@@ -103,7 +103,7 @@
       "requiredVersion": "0.0.7",
       "title": "Thumbzilla",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-thumbzilla.js",
-      "version": "1.0.12"
+      "version": "1.0.13"
     },
     {
       "author": "Mia",
@@ -193,7 +193,7 @@
       "requiredVersion": "0.0.7",
       "title": "iXXX",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-ixxx.js",
-      "version": "1.0.6"
+      "version": "1.0.7"
     },
     {
       "author": "Mia",

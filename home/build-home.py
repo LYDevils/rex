@@ -8,12 +8,18 @@ home sections all fail to load (verified against Mia's sample package):
 - module entries carry no `id` (except loadResource)
 - search is also a modules[] entry titled 搜索 (layout keyword items bind
   functionId = md5(entry title); top-level `search` alone is not bound)
+- western-site modules keep category entries （亚洲/日本/...); only the home
+  copies get an extra 日韩国产 entry (search + title filter), which the
+  欧美站 · 日韩国产 layout section binds by md5（日韩国产）
 """
 import base64, hashlib, json, os, re, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # github-rex/
 HOME = os.path.join(ROOT, "home")
 OUT = os.path.expanduser("~/workspace/your_files/mia-home.rex")
+
+HOME_EAST_ASIAN = {"rex-pornhub", "rex-redtube", "rex-youporn", "rex-xhamster",
+                   "rex-xvideos", "rex-thumbzilla", "rex-eporner", "rex-ixxx"}
 
 layout = json.load(open(os.path.join(HOME, "rex-layout.json")))
 stems = sorted({it["widgetId"] for sec in layout for it in sec["items"] if it.get("widgetId")})
@@ -41,6 +47,13 @@ for stem in stems:
     # align remaining metadata shape with reference package
     src = re.sub(r'\n\s*(detailCacheDuration: 10,|contentType: "video",)', '', src)
     src = src.replace(', cacheDuration: 10,', ',')
+    # home-only 日韩国产 entry for western sites (modules keep category entries)
+    if stem in HOME_EAST_ASIAN and '{ title: "日韩国产"' not in src:
+        assert 'async function load_east_asian_home(' in src, stem
+        entry = ('    { title: "日韩国产", functionName: "load_east_asian_home", type: "video", '
+                 'params: [{ name: "page", title: "页码", type: "page" }] },\n')
+        src, n = re.subn(r'(\{ title: "河北彩花"[^\n]*\n)', r'\1' + entry, src, count=1)
+        assert n == 1, stem
     open(os.path.join(HOME, "rex-scripts", stem + ".js"), "w", encoding="utf-8").write(src)
 
 with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
