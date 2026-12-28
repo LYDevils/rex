@@ -3,8 +3,8 @@
 //  cards: /movie/detail/<UUID>.html, cover picture.avking.xyz/..._thumbnail.webp, alt=code, title in h3/h5
 //  search: /search/<keyword-lowercase>
 //  detail: player is an iframe embed; streams live inside the iframe page.
-var WidgetMetadata = {
-  id: "com.mia.javrate",
+WidgetMetadata = {
+  id: "rex-javrate",
   title: "JavRate",
   version: "1.4.37",
   detailCacheDuration: 10,
@@ -14,24 +14,24 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://www.javrate.com",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "无码A片", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "demosaic", title: "无码破解", functionName: "load_demosaic", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "home", title: "首页", functionName: "load_home", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "最新A片", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "best", title: "热门A片", functionName: "load_best", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored", title: "日本A片", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese", title: "国产AV", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "subtitle", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "actors", title: "AV女优", functionName: "load_actors", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "issuers", title: "A片厂商", functionName: "load_issuers", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "keywords", title: "全部标签", functionName: "load_keywords", type: "video", cacheDuration: 10, params: [] },
-    { id: "moviesets", title: "全部专辑", functionName: "load_moviesets", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "无码A片", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "无码破解", functionName: "load_demosaic", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "首页", functionName: "load_home", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "最新A片", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "热门A片", functionName: "load_best", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "日本A片", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "国产AV", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "AV女优", functionName: "load_actors", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "A片厂商", functionName: "load_issuers", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "全部标签", functionName: "load_keywords", type: "video", cacheDuration: 10, params: [] },
+    { title: "全部专辑", functionName: "load_moviesets", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] },
-    { id: "loadSubtitle", title: "字幕", functionName: "loadSubtitle", type: "subtitle", cacheDuration: 10, params: [] }
+    { title: "字幕", functionName: "loadSubtitle", type: "subtitle", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
-    params: [{ name: "page", title: "页码", type: "page" }] }
+  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+    params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 
 var UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";

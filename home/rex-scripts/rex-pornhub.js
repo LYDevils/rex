@@ -1,6 +1,6 @@
 // Rex module: Pornhub (https://www.pornhub.com) - public pages only
-var WidgetMetadata = {
-  id: "com.mia.pornhub",
+WidgetMetadata = {
+  id: "rex-pornhub",
   title: "Pornhub",
   version: "1.0.13",
   detailCacheDuration: 10,
@@ -10,27 +10,27 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://www.pornhub.com",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "asian", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "japanese", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "korean", title: "韩国", functionName: "load_korean", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "最新", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hot", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "most-viewed", title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "top-rated", title: "最高评分", functionName: "load_top_rated", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "milf", title: "熟女", functionName: "load_milf", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-tits", title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-ass", title: "美臀", functionName: "load_big_ass", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pov", title: "主视角", functionName: "load_pov", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lesbian", title: "女同", functionName: "load_lesbian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cosplay", title: "角色扮演", functionName: "load_cosplay", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "creampie", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cartoon", title: "卡通", functionName: "load_cartoon", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "韩国", functionName: "load_korean", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "最新", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "热门", functionName: "load_hot", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "最高评分", functionName: "load_top_rated", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "熟女", functionName: "load_milf", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "美臀", functionName: "load_big_ass", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "主视角", functionName: "load_pov", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "女同", functionName: "load_lesbian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "角色扮演", functionName: "load_cosplay", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "卡通", functionName: "load_cartoon", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
-    params: [{ name: "page", title: "页码", type: "page" }] }
+  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+    params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 
 var BASE = "https://www.pornhub.com";
@@ -467,8 +467,8 @@ function frontGenreItems(text, existing) {
   const censored = !uncensored && /有码|有碼|censored/i.test(t);
   const subtitle = /中文字幕|中文|字幕|chinese[\s_-]*subtitle|subtitle[\s_-]*chinese|zh[-_]hant/i.test(t);
   const front = [];
-  if (uncensored) front.push({ id: "/video/search?search=uncensored", title: "无码" });
-  else if (censored) front.push({ id: "/video/search?search=censored", title: "有码" });
+  if (uncensored) front.push({ title: "无码" });
+  else if (censored) front.push({ title: "有码" });
   if (subtitle) front.push({ id: "/video/search?search=" + encodeURIComponent("chinese subtitle"), title: "中文字幕" });
   if (!front.length) return existing || [];
   const rest = (existing || []).filter(function (g) {

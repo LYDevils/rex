@@ -6,8 +6,8 @@
 // <hash>/<hash>.m3u8 on the same CDN (verified doa-127: 2109 segments,
 // 8433s; snis-519-uncensored-leak / roe-402-chinese-subtitle / ipzz-304
 // same pattern). Never return the preview mp4s.
-var WidgetMetadata = {
-  id: "com.mia.missrun",
+WidgetMetadata = {
+  id: "rex-missrun",
   title: "MissRun",
   version: "1.0.4",
   detailCacheDuration: 10,
@@ -17,14 +17,14 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://missrun.mrst.one",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-leaked", title: "无码流出", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "最近更新", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "无码流出", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "最近更新", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
-    params: [{ name: "page", title: "页码", type: "page" }] }
+  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+    params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 
 var BASE = "https://missrun.mrst.one";
@@ -467,8 +467,8 @@ async function loadDetail(link) {
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
   if (streams.length) detail.videoUrl = (tiers[0] || streams[0]);
   if (!info.genreItems.length) {
-    if (/-uncensored/.test(slug)) info.genreItems.push({ id: "/search/无码流出", title: "无码" });
-    if (/-chinese-subtitle/.test(slug)) info.genreItems.push({ id: "/search/中文字幕", title: "中文字幕" });
+    if (/-uncensored/.test(slug)) info.genreItems.push({ title: "无码" });
+    if (/-chinese-subtitle/.test(slug)) info.genreItems.push({ title: "中文字幕" });
   }
   if (info.peoples.length) detail.peoples = info.peoples;
   if (info.genreItems.length) {

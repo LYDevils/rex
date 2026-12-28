@@ -1,8 +1,8 @@
 // Rex module: Jable (jable.space, jable.tv mirror) - public pages only
 // Verified 2026-12-27: jable.space home + /videos/snos-535/ load without
 // Cloudflare interstitial, same /videos/<slug>/ structure as jable.tv.
-var WidgetMetadata = {
-  id: "com.mia.jable",
+WidgetMetadata = {
+  id: "rex-jable",
   title: "Jable",
   version: "1.0.17",
   detailCacheDuration: 10,
@@ -12,25 +12,25 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://jable.space",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "无码解放", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "latest-updates", title: "最近更新", functionName: "load_latest", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hot", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "roleplay", title: "角色剧情", functionName: "load_roleplay", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uniform", title: "制服诱惑", functionName: "load_uniform", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pantyhose", title: "丝袜美腿", functionName: "load_pantyhose", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "bdsm", title: "主奴调教", functionName: "load_bdsm", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "sex-only", title: "直接开啪", functionName: "load_sex_only", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "insult", title: "凌辱快感", functionName: "load_insult", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "private-cam", title: "盗摄偷拍", functionName: "load_private_cam", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pov", title: "男友视角", functionName: "load_pov", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "groupsex", title: "多P群交", functionName: "load_groupsex", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lesbian", title: "女同欢愉", functionName: "load_lesbian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "无码解放", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "最近更新", functionName: "load_latest", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "热门", functionName: "load_hot", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "角色剧情", functionName: "load_roleplay", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "制服诱惑", functionName: "load_uniform", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "丝袜美腿", functionName: "load_pantyhose", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "主奴调教", functionName: "load_bdsm", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "直接开啪", functionName: "load_sex_only", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "凌辱快感", functionName: "load_insult", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "盗摄偷拍", functionName: "load_private_cam", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "男友视角", functionName: "load_pov", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "多P群交", functionName: "load_groupsex", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "女同欢愉", functionName: "load_lesbian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
-    params: [{ name: "page", title: "页码", type: "page" }] }
+  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+    params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 
 var BASE = "https://jable.space";

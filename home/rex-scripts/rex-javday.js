@@ -11,8 +11,8 @@
 // img-only parser returned empty posterPath. Cover host also 403s without
 // a browser UA (any UA + Referer returns 200, verified 2026-12-28), so
 // list/detail/episode items carry Referer+UA customHeaders + headers.
-var WidgetMetadata = {
-  id: "com.mia.javday",
+WidgetMetadata = {
+  id: "rex-javday",
   title: "JAVDay",
   version: "1.0.13",
   requiredVersion: "0.0.7",
@@ -22,16 +22,16 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://javday.app",
   modules: [
-    { id: "kawakita-saika-v2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-v2", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-release-v2", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored-v2", title: "日本中字", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-av-v2", title: "国产AV", functionName: "load_chinese_av", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "aiav-v2", title: "AI短剧", functionName: "load_aiav", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "日本中字", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "国产AV", functionName: "load_chinese_av", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "AI短剧", functionName: "load_aiav", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
-    params: [{ name: "page", title: "页码", type: "page" }] }
+  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+    params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 
 var BASE = "https://javday.app";

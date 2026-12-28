@@ -12,8 +12,8 @@
 // New Release / Code / Best Rated / Director / Maker. The player is an
 // iframe embed on dooplayer.com / mostplayer.com. Version suffixes such
 // as -UNCENSORED-EDIT / -LEAK / -SUB are kept and labelled, never merged.
-var WidgetMetadata = {
-  id: "com.mia.javmost",
+WidgetMetadata = {
+  id: "rex-javmost",
   title: "JavMost",
   version: "1.0.3",
   requiredVersion: "0.0.7",
@@ -23,15 +23,15 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://www.javmost.ws",
   modules: [
-    { id: "kawakita-saika-v3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensor-v3", title: "无码", functionName: "load_uncensor", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-release-v3", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censor-v3", title: "有码", functionName: "load_censor", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "best-rated-v3", title: "最佳评分", functionName: "load_best_rated", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "无码", functionName: "load_uncensor", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "有码", functionName: "load_censor", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "最佳评分", functionName: "load_best_rated", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
-    params: [{ name: "page", title: "页码", type: "page" }] }
+  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+    params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 
 var BASE = "https://www.javmost.ws";

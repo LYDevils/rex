@@ -13,8 +13,8 @@
 // entry falls back to a site search (?s=<keyword>) so a wrong slug does
 // not leave an empty list. No cover probe: covers are kept as parsed
 // (only an explicit-404 probe may swap a placeholder, and it is omitted).
-var WidgetMetadata = {
-  id: "com.mia.javgg",
+WidgetMetadata = {
+  id: "rex-javgg",
   title: "JavGG",
   version: "1.0.3",
   requiredVersion: "0.0.7",
@@ -24,17 +24,17 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://javgg.net",
   modules: [
-    { id: "kawakita-saika-v3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-v3", title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "decensored-v3", title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-post-v3", title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "english-subtitle-v3", title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle-v3", title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur-v3", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
-    params: [{ name: "page", title: "页码", type: "page" }] }
+  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+    params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 
 var BASE = "https://javgg.net";

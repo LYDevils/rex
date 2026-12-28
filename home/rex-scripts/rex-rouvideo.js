@@ -9,8 +9,8 @@
 // needs the Loon plugin "肉视频 PNG-HLS 解包" (rouvideo-unwrap.plugin in
 // LYDevils/LOON) which intercepts rou.video/api/hls* and unwraps playlist
 // + segments. The official videoUrl is returned unchanged.
-var WidgetMetadata = {
-  id: "com.mia.rouvideo",
+WidgetMetadata = {
+  id: "rex-rouvideo",
   title: "RouVideo 肉视频",
   version: "1.0.3",
   requiredVersion: "0.0.7",
@@ -20,36 +20,36 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://rou.video",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "newest", title: "最新", functionName: "load_newest", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "most-viewed", title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "most-liked", title: "最多喜欢", functionName: "load_most_liked", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "guochan", title: "国产AV", functionName: "load_guochan", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "zipai", title: "自拍流出", functionName: "load_zipai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tanhua", title: "探花", functionName: "load_tanhua", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "japan", title: "日本", functionName: "load_japan", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "madou", title: "麻豆传媒", functionName: "load_madou", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "onlyfans", title: "OnlyFans", functionName: "load_onlyfans", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "subtitle", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "shunu", title: "熟女", functionName: "load_shunu", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "juru", title: "巨乳", functionName: "load_juru", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "zhongchu", title: "中出", functionName: "load_zhongchu", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "renqi", title: "人妻", functionName: "load_renqi", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "siwa", title: "丝袜", functionName: "load_siwa", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tangxin", title: "糖心Vlog", functionName: "load_tangxin", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mitao", title: "蜜桃影像", functionName: "load_mitao", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tianmei", title: "天美传媒", functionName: "load_tianmei", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "studio91", title: "91制片厂", functionName: "load_91", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingkong", title: "星空无限", functionName: "load_xingkong", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jingdong", title: "精东影业", functionName: "load_jingdong", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingba", title: "杏吧传媒", functionName: "load_xingba", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ai-drama", title: "AI短剧", functionName: "load_ai_drama", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "modern", title: "现代", functionName: "load_modern", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "city", title: "都市", functionName: "load_city", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "最新", functionName: "load_newest", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "最多喜欢", functionName: "load_most_liked", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "国产AV", functionName: "load_guochan", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "自拍流出", functionName: "load_zipai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "探花", functionName: "load_tanhua", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "日本", functionName: "load_japan", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "麻豆传媒", functionName: "load_madou", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "OnlyFans", functionName: "load_onlyfans", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "熟女", functionName: "load_shunu", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "巨乳", functionName: "load_juru", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "中出", functionName: "load_zhongchu", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "人妻", functionName: "load_renqi", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "丝袜", functionName: "load_siwa", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "糖心Vlog", functionName: "load_tangxin", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "蜜桃影像", functionName: "load_mitao", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "天美传媒", functionName: "load_tianmei", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "91制片厂", functionName: "load_91", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "星空无限", functionName: "load_xingkong", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "精东影业", functionName: "load_jingdong", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "杏吧传媒", functionName: "load_xingba", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "AI短剧", functionName: "load_ai_drama", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "现代", functionName: "load_modern", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "都市", functionName: "load_city", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
-    params: [{ name: "page", title: "页码", type: "page" }] }
+  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+    params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 
 var BASE = "https://rou.video";
@@ -503,9 +503,9 @@ function frontGenreItems(text, existing) {
   const censored = !uncensored && /有码|有碼|censored/i.test(t);
   const subtitle = /中文字幕|中文|字幕|chinese[\s_-]*subtitle|subtitle[\s_-]*chinese|zh[-_]hant/i.test(t);
   const front = [];
-  if (uncensored) front.push({ id: "/search?q=uncensored", title: "无码" });
-  else if (censored) front.push({ id: "/search?q=censored", title: "有码" });
-  if (subtitle) front.push({ id: "/t/中文字幕", title: "中文字幕" });
+  if (uncensored) front.push({ title: "无码" });
+  else if (censored) front.push({ title: "有码" });
+  if (subtitle) front.push({ title: "中文字幕" });
   if (!front.length) return existing || [];
   const rest = (existing || []).filter(function (g) {
     const name = String((g && g.title) || "");

@@ -4,8 +4,8 @@
 // (Code/Actresses/Genres category links/Director=maker), player iframe
 // https://playrandom.click/play/index/<slug>. Player host is Cloudflare-
 // challenged from datacenter IPs; stream extraction runs on-device.
-var WidgetMetadata = {
-  id: "com.mia.misstv",
+WidgetMetadata = {
+  id: "rex-misstv",
   title: "MissTV",
   version: "1.0.4",
   detailCacheDuration: 10,
@@ -15,18 +15,18 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://misstv.mrst.one",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-leaked", title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "新发布", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored", title: "有码", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese", title: "中文字幕", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hentai", title: "Hentai", functionName: "load_hentai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "新发布", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "有码", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "中文字幕", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "Hentai", functionName: "load_hentai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
-    params: [{ name: "page", title: "页码", type: "page" }] }
+  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+    params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 
 var BASE = "https://misstv.mrst.one";
@@ -317,9 +317,9 @@ function detailInfo(html, $) {
     // Front tags 无码/有码/中文字幕 first (detail genre row only).
     const front = [];
     const gt = info.genreItems.map(function (g) { return g.title; }).join(" ");
-    if (/uncensored/i.test(gt) || /uncensored/i.test(info.typeText)) front.push({ id: "/uncensored", title: "无码" });
-    else if (/censored/i.test(gt)) front.push({ id: "/censored", title: "有码" });
-    if (/chinese/i.test(gt)) front.push({ id: "/chinese", title: "中文字幕" });
+    if (/uncensored/i.test(gt) || /uncensored/i.test(info.typeText)) front.push({ title: "无码" });
+    else if (/censored/i.test(gt)) front.push({ title: "有码" });
+    if (/chinese/i.test(gt)) front.push({ title: "中文字幕" });
     const frontIds = {}; front.forEach(function (g) { frontIds[g.id] = 1; });
     info.genreItems = front.concat(info.genreItems.filter(function (g) {
       return !frontIds[g.id] && !/^(un)?censored$/i.test(g.title);

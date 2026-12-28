@@ -3,8 +3,8 @@
 // mp4 (vdownload-hembed.mrstcdn.store/<id>-720p.mp4), /search?query=,
 // /search?genre=, /search?sort=最新上市. List/stream parsing generic,
 // unverified on-device.
-var WidgetMetadata = {
-  id: "com.mia.hanime1",
+WidgetMetadata = {
+  id: "rex-hanime1",
   title: "Hanime1",
   version: "1.0.2",
   detailCacheDuration: 10,
@@ -14,19 +14,19 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://hanime1.baby",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "最新上市", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "upload", title: "最新上传", functionName: "load_upload", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ribang", title: "里番", functionName: "load_ribang", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "motion", title: "Motion Anime", functionName: "load_motion", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "3dcg", title: "3DCG", functionName: "load_3dcg", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ai", title: "AI生成", functionName: "load_ai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mmd", title: "MMD", functionName: "load_mmd", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cosplay", title: "Cosplay", functionName: "load_cosplay", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "最新上市", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "最新上传", functionName: "load_upload", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "里番", functionName: "load_ribang", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "Motion Anime", functionName: "load_motion", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "3DCG", functionName: "load_3dcg", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "AI生成", functionName: "load_ai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "MMD", functionName: "load_mmd", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "Cosplay", functionName: "load_cosplay", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
-    params: [{ name: "page", title: "页码", type: "page" }] }
+  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+    params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 
 var BASE = "https://hanime1.baby";
@@ -459,8 +459,8 @@ async function loadDetail(link) {
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
   if (streams.length) detail.videoUrl = (tiers[0] || streams[0]);
   if (!info.genreItems.length) {
-    if (/-uncensored/.test(slug)) info.genreItems.push({ id: "/search/无码流出", title: "无码" });
-    if (/-chinese-subtitle/.test(slug)) info.genreItems.push({ id: "/search/中文字幕", title: "中文字幕" });
+    if (/-uncensored/.test(slug)) info.genreItems.push({ title: "无码" });
+    if (/-chinese-subtitle/.test(slug)) info.genreItems.push({ title: "中文字幕" });
   }
   if (info.peoples.length) detail.peoples = info.peoples;
   if (info.genreItems.length) {

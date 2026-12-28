@@ -2,8 +2,8 @@
 // Verified 2026-12-27 via page text: home 最新发布 + /page/2 pagination;
 // card/detail markup not visible in text fetch, so parsing is generic
 // (image anchors + m3u8/mp4/iframe extraction), unverified on-device.
-var WidgetMetadata = {
-  id: "com.mia.madou",
+WidgetMetadata = {
+  id: "rex-madou",
   title: "麻豆社",
   version: "1.0.9",
   detailCacheDuration: 10,
@@ -13,21 +13,21 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://madou.mrst.one",
   modules: [
-    { id: "kawakita-saika-v2", title: "河北彩花", functionName: "load_kawakita_saika_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-v2", title: "最新发布", functionName: "load_new_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "madou-chuanmei-v2", title: "麻豆传媒", functionName: "load_madou_chuanmei_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "guodong-v2", title: "果冻传媒", functionName: "load_guodong_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jingdong-v2", title: "精东影业", functionName: "load_jingdong_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mitao-v2", title: "蜜桃影像", functionName: "load_mitao_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tianmei-v2", title: "天美传媒", functionName: "load_tianmei_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "huangjia-v2", title: "皇家华人", functionName: "load_huangjia_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingba-v2", title: "杏吧", functionName: "load_xingba_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lebo-v2", title: "乐播传媒", functionName: "load_lebo_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "wuya-v2", title: "乌鸦传媒", functionName: "load_wuya_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "河北彩花", functionName: "load_kawakita_saika_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "最新发布", functionName: "load_new_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "麻豆传媒", functionName: "load_madou_chuanmei_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "果冻传媒", functionName: "load_guodong_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "精东影业", functionName: "load_jingdong_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "蜜桃影像", functionName: "load_mitao_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "天美传媒", functionName: "load_tianmei_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "皇家华人", functionName: "load_huangjia_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "杏吧", functionName: "load_xingba_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "乐播传媒", functionName: "load_lebo_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "乌鸦传媒", functionName: "load_wuya_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-v2", title: "搜索", functionName: "search", cacheDuration: 10,
-    params: [{ name: "page", title: "页码", type: "page" }] }
+  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+    params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 
 var BASE = "https://madou.mrst.one";
@@ -658,8 +658,8 @@ async function loadDetail(link) {
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
   if (streams.length) detail.videoUrl = (tiers[0] || streams[0]);
   if (!info.genreItems.length) {
-    if (/-uncensored/.test(slug)) info.genreItems.push({ id: "/search/无码流出", title: "无码" });
-    if (/-chinese-subtitle/.test(slug)) info.genreItems.push({ id: "/search/中文字幕", title: "中文字幕" });
+    if (/-uncensored/.test(slug)) info.genreItems.push({ title: "无码" });
+    if (/-chinese-subtitle/.test(slug)) info.genreItems.push({ title: "中文字幕" });
   }
   if (info.peoples.length) detail.peoples = info.peoples;
   if (info.genreItems.length) {

@@ -4,8 +4,8 @@
 // list/detail carry the 番号 so Rex aggregates full sources cross-site
 // (MissAV/JavRate/123AV). Preview mp4 is never returned as 正片.
 // Direct fetch from non-JP IP returns 403 Access Denied; needs JP route.
-var WidgetMetadata = {
-  id: "com.mia.erovi",
+WidgetMetadata = {
+  id: "rex-erovi",
   title: "erovi",
   version: "1.0.0",
   detailCacheDuration: 10,
@@ -15,17 +15,17 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://erovi.jp",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "新着配信", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "kyonyu", title: "巨乳", functionName: "load_kyonyu", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jukujo", title: "熟女", functionName: "load_jukujo", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hitozuma", title: "人妻・主婦", functionName: "load_hitozuma", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "nakadashi", title: "中出し", functionName: "load_nakadashi", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "vr", title: "VR専用", functionName: "load_vr", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "新着配信", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "巨乳", functionName: "load_kyonyu", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "熟女", functionName: "load_jukujo", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "人妻・主婦", functionName: "load_hitozuma", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "中出し", functionName: "load_nakadashi", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { title: "VR専用", functionName: "load_vr", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
-    params: [{ name: "page", title: "页码", type: "page" }] }
+  search: { title: "搜索", functionName: "search", cacheDuration: 10,
+    params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, { name: "page", title: "页码", type: "page" }] }
 };
 
 var BASE = "https://erovi.jp";
