@@ -7,13 +7,13 @@
     "id": "83AE1ACF-B4B8-4D2D-8BC2-6D33F371850F",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      -1,
      3
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -62,13 +62,13 @@
     "id": "27B527F8-52CD-492E-B132-49BD79651BFF",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      -1,
      1.5
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -87,13 +87,13 @@
     "id": "B508C88F-BC4D-49E2-A0AE-6EAB6EB237D9",
     "widgetURL": "file:///rex-javrate.js",
     "name": "JavRate",
-    "widgetId": "com.mia.javrate",
+    "widgetId": "rex-javrate",
     "count": 0,
     "gridSize": [
      -1,
      1.5
     ],
-    "widgetBundleId": "com.mia.javrate",
+    "widgetBundleId": "rex-javrate",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -112,13 +112,13 @@
     "id": "5A4CD8D8-4D14-49B4-97F9-2D7F4A5AE6A7",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -130,13 +130,13 @@
     "id": "86F1D52F-3AFC-4DCE-98FE-46FE760660F1",
     "widgetURL": "file:///rex-javrate.js",
     "name": "JavRate",
-    "widgetId": "com.mia.javrate",
+    "widgetId": "rex-javrate",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.javrate",
+    "widgetBundleId": "rex-javrate",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -148,13 +148,13 @@
     "id": "FBE3A1DD-C726-41A8-8126-E043E117AECB",
     "widgetURL": "file:///rex-123av.js",
     "name": "123AV",
-    "widgetId": "com.mia.123av",
+    "widgetId": "rex-123av",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.123av",
+    "widgetBundleId": "rex-123av",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -166,13 +166,13 @@
     "id": "14720B32-3488-419D-B9F3-854AEC035CBE",
     "widgetURL": "file:///rex-jable.js",
     "name": "Jable",
-    "widgetId": "com.mia.jable",
+    "widgetId": "rex-jable",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.jable",
+    "widgetBundleId": "rex-jable",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -184,13 +184,13 @@
     "id": "1E486977-346C-4309-A7F0-E35A524C11D8",
     "widgetURL": "file:///rex-misstv.js",
     "name": "MissTV",
-    "widgetId": "com.mia.misstv",
+    "widgetId": "rex-misstv",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.misstv",
+    "widgetBundleId": "rex-misstv",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -202,13 +202,13 @@
     "id": "AE6977B1-D44B-466E-96D0-CA620E1C706A",
     "widgetURL": "file:///rex-javday.js",
     "name": "JAVDay",
-    "widgetId": "com.mia.javday",
+    "widgetId": "rex-javday",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.javday",
+    "widgetBundleId": "rex-javday",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -227,13 +227,13 @@
     "id": "CE9DAC02-0118-4878-A0B7-535E65F36E41",
     "widgetURL": "file:///rex-123av.js",
     "name": "123AV",
-    "widgetId": "com.mia.123av",
+    "widgetId": "rex-123av",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.123av",
+    "widgetBundleId": "rex-123av",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -245,13 +245,13 @@
     "id": "D9495044-BE6D-458C-87F1-EB1245A1C1BD",
     "widgetURL": "file:///rex-jable.js",
     "name": "Jable",
-    "widgetId": "com.mia.jable",
+    "widgetId": "rex-jable",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.jable",
+    "widgetBundleId": "rex-jable",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -263,13 +263,13 @@
     "id": "DFEC03BB-CD1F-404C-92A5-DA29FDF4EDA7",
     "widgetURL": "file:///rex-misstv.js",
     "name": "MissTV",
-    "widgetId": "com.mia.misstv",
+    "widgetId": "rex-misstv",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.misstv",
+    "widgetBundleId": "rex-misstv",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -281,13 +281,13 @@
     "id": "6D7E3D6C-DDB1-4AD6-B479-CCA4683062A0",
     "widgetURL": "file:///rex-javday.js",
     "name": "JAVDay",
-    "widgetId": "com.mia.javday",
+    "widgetId": "rex-javday",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.javday",
+    "widgetBundleId": "rex-javday",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -299,13 +299,13 @@
     "id": "C2CAD913-48E6-4ACC-881E-00B0B79ACB3A",
     "widgetURL": "file:///rex-javgg.js",
     "name": "JavGG",
-    "widgetId": "com.mia.javgg",
+    "widgetId": "rex-javgg",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.javgg",
+    "widgetBundleId": "rex-javgg",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -317,13 +317,13 @@
     "id": "64380F2F-4F91-458C-BDA8-77E4FC7BB1EE",
     "widgetURL": "file:///rex-javmost.js",
     "name": "JavMost",
-    "widgetId": "com.mia.javmost",
+    "widgetId": "rex-javmost",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.javmost",
+    "widgetBundleId": "rex-javmost",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -342,13 +342,13 @@
     "id": "8515AF40-46AF-44FF-858A-0812F7C13B65",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -360,13 +360,13 @@
     "id": "22C91049-4AA9-443C-B063-13FCB0C39F44",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -378,13 +378,13 @@
     "id": "A6C677E0-7590-4558-9757-E900BCC7EE37",
     "widgetURL": "file:///rex-javrate.js",
     "name": "JavRate",
-    "widgetId": "com.mia.javrate",
+    "widgetId": "rex-javrate",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.javrate",
+    "widgetBundleId": "rex-javrate",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -396,13 +396,13 @@
     "id": "A2A776FB-B087-4AC1-963E-B84BBE1FE99B",
     "widgetURL": "file:///rex-jable.js",
     "name": "Jable",
-    "widgetId": "com.mia.jable",
+    "widgetId": "rex-jable",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.jable",
+    "widgetBundleId": "rex-jable",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -414,13 +414,13 @@
     "id": "CF6A4FE8-4985-40C5-B5A0-16F5D9F7DA3E",
     "widgetURL": "file:///rex-missrun.js",
     "name": "MissRun",
-    "widgetId": "com.mia.missrun",
+    "widgetId": "rex-missrun",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missrun",
+    "widgetBundleId": "rex-missrun",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -432,13 +432,13 @@
     "id": "6337C623-9057-43A7-B182-CD4D0E6AFF0F",
     "widgetURL": "file:///rex-javmost.js",
     "name": "JavMost",
-    "widgetId": "com.mia.javmost",
+    "widgetId": "rex-javmost",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.javmost",
+    "widgetBundleId": "rex-javmost",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -457,13 +457,13 @@
     "id": "A7FEB059-8644-48E3-B7FA-4B5D7FDEEC3E",
     "widgetURL": "file:///rex-madou.js",
     "name": "麻豆社",
-    "widgetId": "com.mia.madou",
+    "widgetId": "rex-madou",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.madou",
+    "widgetBundleId": "rex-madou",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -475,13 +475,13 @@
     "id": "9F078AE4-ADEC-4772-AB52-9122629B2A40",
     "widgetURL": "file:///rex-madou.js",
     "name": "麻豆社",
-    "widgetId": "com.mia.madou",
+    "widgetId": "rex-madou",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.madou",
+    "widgetBundleId": "rex-madou",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -493,13 +493,13 @@
     "id": "77B27495-5BB2-43EA-A575-73C9B09F512B",
     "widgetURL": "file:///rex-rouvideo.js",
     "name": "RouVideo 肉视频",
-    "widgetId": "com.mia.rouvideo",
+    "widgetId": "rex-rouvideo",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.rouvideo",
+    "widgetBundleId": "rex-rouvideo",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -511,13 +511,13 @@
     "id": "B89985BA-F8C6-4800-85E8-A0B1319D3BD3",
     "widgetURL": "file:///rex-javday.js",
     "name": "JAVDay",
-    "widgetId": "com.mia.javday",
+    "widgetId": "rex-javday",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.javday",
+    "widgetBundleId": "rex-javday",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -529,13 +529,13 @@
     "id": "E79D6A47-9484-4F25-86C8-6D20461D7CD6",
     "widgetURL": "file:///rex-hanime1.js",
     "name": "Hanime1",
-    "widgetId": "com.mia.hanime1",
+    "widgetId": "rex-hanime1",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.hanime1",
+    "widgetBundleId": "rex-hanime1",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -547,13 +547,13 @@
     "id": "71DF7C23-D480-479F-B85D-051E47CAB95D",
     "widgetURL": "file:///rex-erovi.js",
     "name": "erovi",
-    "widgetId": "com.mia.erovi",
+    "widgetId": "rex-erovi",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.erovi",
+    "widgetBundleId": "rex-erovi",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -572,13 +572,13 @@
     "id": "824569D0-556B-4B86-A98A-CB9057EE3327",
     "widgetURL": "file:///rex-pornhub.js",
     "name": "Pornhub",
-    "widgetId": "com.mia.pornhub",
+    "widgetId": "rex-pornhub",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.pornhub",
+    "widgetBundleId": "rex-pornhub",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -590,13 +590,13 @@
     "id": "B4A0AE3F-B295-4918-8A55-8D845EBE359E",
     "widgetURL": "file:///rex-xvideos.js",
     "name": "XVideos",
-    "widgetId": "com.mia.xvideos",
+    "widgetId": "rex-xvideos",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.xvideos",
+    "widgetBundleId": "rex-xvideos",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -608,13 +608,13 @@
     "id": "577595E1-8163-42B9-B8CB-1FD11E09AF78",
     "widgetURL": "file:///rex-xhamster.js",
     "name": "xHamster",
-    "widgetId": "com.mia.xhamster",
+    "widgetId": "rex-xhamster",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.xhamster",
+    "widgetBundleId": "rex-xhamster",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -626,13 +626,13 @@
     "id": "BBC8F725-C405-48A1-B6E3-81C2AB36AB6A",
     "widgetURL": "file:///rex-redtube.js",
     "name": "RedTube",
-    "widgetId": "com.mia.redtube",
+    "widgetId": "rex-redtube",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.redtube",
+    "widgetBundleId": "rex-redtube",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -644,13 +644,13 @@
     "id": "29C469CA-7CF6-40D5-B7E9-D9FBC4DCD6BB",
     "widgetURL": "file:///rex-youporn.js",
     "name": "YouPorn",
-    "widgetId": "com.mia.youporn",
+    "widgetId": "rex-youporn",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.youporn",
+    "widgetBundleId": "rex-youporn",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -662,13 +662,13 @@
     "id": "01BAB03A-94F2-4C95-BAC7-E4EAF8872C2A",
     "widgetURL": "file:///rex-eporner.js",
     "name": "Eporner",
-    "widgetId": "com.mia.eporner",
+    "widgetId": "rex-eporner",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.eporner",
+    "widgetBundleId": "rex-eporner",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -687,13 +687,13 @@
     "id": "D4FA8225-6595-4283-84D0-6352985615EE",
     "widgetURL": "file:///rex-thumbzilla.js",
     "name": "Thumbzilla",
-    "widgetId": "com.mia.thumbzilla",
+    "widgetId": "rex-thumbzilla",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.thumbzilla",
+    "widgetBundleId": "rex-thumbzilla",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -705,13 +705,13 @@
     "id": "898BD550-D256-4840-ADF9-D683F0377329",
     "widgetURL": "file:///rex-missrun.js",
     "name": "MissRun",
-    "widgetId": "com.mia.missrun",
+    "widgetId": "rex-missrun",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missrun",
+    "widgetBundleId": "rex-missrun",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -723,13 +723,13 @@
     "id": "38537B7D-9EBC-4ABA-BCBF-8A0AD5BED6FE",
     "widgetURL": "file:///rex-hanime1.js",
     "name": "Hanime1",
-    "widgetId": "com.mia.hanime1",
+    "widgetId": "rex-hanime1",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.hanime1",
+    "widgetBundleId": "rex-hanime1",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -741,13 +741,13 @@
     "id": "19990C67-E48E-4D2F-A5BA-7FA35E3AA600",
     "widgetURL": "file:///rex-ixxx.js",
     "name": "iXXX",
-    "widgetId": "com.mia.ixxx",
+    "widgetId": "rex-ixxx",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.ixxx",
+    "widgetBundleId": "rex-ixxx",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -759,13 +759,13 @@
     "id": "8764E76A-DCBC-4CEE-A9DF-B45B36878099",
     "widgetURL": "file:///rex-erovi.js",
     "name": "erovi",
-    "widgetId": "com.mia.erovi",
+    "widgetId": "rex-erovi",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.erovi",
+    "widgetBundleId": "rex-erovi",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -777,13 +777,13 @@
     "id": "CC9C4AFB-2877-457E-AB39-98190DB25498",
     "widgetURL": "file:///rex-rouvideo.js",
     "name": "RouVideo 肉视频",
-    "widgetId": "com.mia.rouvideo",
+    "widgetId": "rex-rouvideo",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.rouvideo",
+    "widgetBundleId": "rex-rouvideo",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -802,13 +802,13 @@
     "id": "FB23BBEB-4BA5-456C-AEF5-477971280A5F",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [],
@@ -820,13 +820,13 @@
     "id": "23A1C898-6D08-4217-92FE-940111D1E232",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [
@@ -843,13 +843,13 @@
     "id": "6D7C7EE5-06EF-4970-BB81-76F3830D1923",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [
@@ -866,13 +866,13 @@
     "id": "E828CD28-863D-4BF3-9AED-E1D8BB0143CA",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [
@@ -889,13 +889,13 @@
     "id": "EE3B3F93-F0BF-47CE-8710-6D3DA124EC23",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [
@@ -912,13 +912,13 @@
     "id": "ABFFA043-A215-4AD3-A3DA-7A8C3426453E",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [
@@ -935,13 +935,13 @@
     "id": "BA9B9171-FC08-440B-8624-40D91153AB50",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [
@@ -958,13 +958,13 @@
     "id": "F3E02A98-FA38-4CA6-A909-A7FEF5E89347",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [
@@ -981,13 +981,13 @@
     "id": "9C4DA088-9E5A-4153-881E-E3A36F41547C",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [
@@ -1004,13 +1004,13 @@
     "id": "E7C29247-F031-4632-9C57-5C6F9FCD6F38",
     "widgetURL": "file:///rex-missav.js",
     "name": "MissAV",
-    "widgetId": "com.mia.missav",
+    "widgetId": "rex-missav",
     "count": 0,
     "gridSize": [
      3,
      1.5
     ],
-    "widgetBundleId": "com.mia.missav",
+    "widgetBundleId": "rex-missav",
     "subtitle": "",
     "iconUrl": "",
     "params": [
