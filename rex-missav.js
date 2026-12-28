@@ -3,7 +3,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.31",
+  version: "1.4.32",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -487,7 +487,7 @@ async function loadResource(params) {
     try {
       const items = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(crossCode)));
       const low = crossCode.toLowerCase();
-      const wantSub = /中文字幕|中文|中字/.test(hay), wantUnc = /無碼|无码|uncensored/i.test(hay);
+      const wantSub = /中文字幕|中文|中字/.test(hay), wantUnc = !(/有碼|有码/.test(hay) && !/無碼|无码|uncensored/i.test(hay)) /* default: uncensored first */;
       const verOf = function (it) {
         const t = ((it.id||"") + " " + (it.link||"")).toLowerCase();
         const unc = /uncensored/.test(t), sub = /chinese-subtitle/.test(t);
@@ -500,7 +500,9 @@ async function loadResource(params) {
         if (wantUnc && v.unc) sc += 6;
         if (wantSub && v.sub) sc += 4;
         if (wantUnc && !v.unc) sc -= 2;
-        if ((it.id||"").toLowerCase() === low) sc += 1;
+        if (wantUnc && v.unc && !v.sub) sc += 0.5; // 无码版 before 无码中字版 by default
+        if (wantUnc && !v.unc && v.sub) sc += 0.5; // 中文字幕版 before 有码版
+        if ((it.id||"").toLowerCase() === low) sc += 0.1;
         return sc;
       };
       const hits = items.map(function(it){return {it:it,sc:score(it),v:verOf(it)};})
@@ -516,13 +518,14 @@ async function loadResource(params) {
         // Brief synopsis appended to resource name (description must stay
         // the quality group key); panel then shows more than name+URL.
         const briefName = briefFromHtml(dHtml, h.it.id || h.it.link);
+        const durSec = Number((dHtml.match(/og:video:duration"[^>]*content="(\d+)"/) || dHtml.match(/content="(\d+)"[^>]*og:video:duration/) || [])[1]) || 0;
         const pl = st.filter(function(u){return /playlist\.m3u8/.test(u);})[0];
         if (pl) { const vars = await variantsFromPlaylist(pl); if (vars.length) st = vars; }
         if (st.length) { cacheStreams(h.it.link, st, briefName); cacheStreamUrls(st, briefName); }
         st.filter(function(u){return qualityNum(u)>0;})
           .sort(function(x,y){return qualityNum(y)-qualityNum(x);})
           .forEach(function(u){ out.push({ name: briefName, url: u,
-            description: qualityNum(u) + "P",
+            description: qualityNum(u) + "P", duration: durSec || undefined,
             customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" }); });
       }
       return out;
@@ -549,7 +552,7 @@ async function loadResource(params) {
     if (cp2.code) {
       try {
         const code2 = cp2.code, low2 = code2.toLowerCase();
-        const wantUnc2 = /無碼|无码|uncensored/i.test(cp2.hay), wantSub2 = /中文字幕|中文|中字/.test(cp2.hay);
+        const wantUnc2 = !(/有碼|有码/.test(cp2.hay) && !/無碼|无码|uncensored/i.test(cp2.hay)) /* default: uncensored first */, wantSub2 = /中文字幕|中文|中字/.test(cp2.hay);
         const items2 = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(code2)));
         const hit2 = items2.filter(function (it) { return ((it.id||"")+" "+(it.link||"")).toLowerCase().indexOf(low2) >= 0; })
           .sort(function (a, b) {
@@ -847,7 +850,7 @@ async function loadDetail(link) {
     const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase(), vLow = vCode.toLowerCase();
     try {
       const found = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(vCode)));
-      const order = { "无码中字版": 0, "无码版": 1, "中文字幕版": 2, "普通版": 3 };
+      const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "普通版": 3 };
       const seenV = {};
       versionItems = found.filter(function (it) {
         return ((it.id || "") + " " + (it.link || "")).toLowerCase().indexOf(vLow) >= 0;
@@ -904,7 +907,7 @@ async function loadDetail(link) {
     return {
       id: slug + "-1" + (q ? "-" + q : ""), type: "url", link: link,
       title: q ? "正片 " + q + "P" : "正片",
-      season: i + 1, episode: 1, videoUrl: u, playerType: "app", description: description,
+      season: i + 1, episode: 1, videoUrl: u, playerType: "app", description: description, duration: durationSec || undefined,
       posterPath: cover, coverUrl: cover,
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
     };
@@ -920,7 +923,7 @@ async function loadDetail(link) {
     genreTitle: genreItems.length ? genreItems.map(function (g) { return g.title; }).join(" · ") : undefined,
     peoples: peoples.length ? peoples : undefined,
     relatedItems: relatedItems.length ? relatedItems : undefined,
-    videoUrl: streams[0], playerType: "app",
+    videoUrl: tierUrls[0] || streams[0], playerType: "app",
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: episodeItems
   };

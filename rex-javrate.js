@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.35",
+  version: "1.4.36",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -723,7 +723,7 @@ async function loadResource(params) {
       try {
         const b = base(params);
         const items = parseList(await fetchHtml(b + "/search/" + encodeURIComponent(crossCode.toLowerCase()), b + "/"), b);
-        const wantSub = /中文字幕|中文|中字/.test(hay), wantUnc = /無碼|无码|uncensored/i.test(hay);
+        const wantSub = /中文字幕|中文|中字/.test(hay), wantUnc = !(/有碼|有码/.test(hay) && !/無碼|无码|uncensored/i.test(hay)) /* default: uncensored first */;
         const verOf = function (it) {
           const t = String(it.title || "");
           const unc = /無碼|无码/.test(t), sub = /中文字幕|中字/.test(t);

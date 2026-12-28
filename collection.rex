@@ -13,7 +13,7 @@
       "requiredVersion": "0.0.7",
       "title": "MissAV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-missav.js",
-      "version": "1.4.31"
+      "version": "1.4.32"
     },
     {
       "author": "Mia",
@@ -23,7 +23,7 @@
       "requiredVersion": "0.0.7",
       "title": "JavRate",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javrate.js",
-      "version": "1.4.35"
+      "version": "1.4.36"
     },
     {
       "author": "Mia",
@@ -83,7 +83,7 @@
       "requiredVersion": "0.0.7",
       "title": "123AV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-123av.js",
-      "version": "1.0.5"
+      "version": "1.0.6"
     },
     {
       "author": "Mia",
@@ -113,7 +113,7 @@
       "requiredVersion": "0.0.7",
       "title": "MissTV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-misstv.js",
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     {
       "author": "Mia",
@@ -123,7 +123,7 @@
       "requiredVersion": "0.0.7",
       "title": "Jable",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-jable.js",
-      "version": "1.0.15"
+      "version": "1.0.16"
     },
     {
       "author": "Mia",
@@ -133,7 +133,7 @@
       "requiredVersion": "0.0.7",
       "title": "MissRun",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-missrun.js",
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     {
       "author": "Mia",
@@ -143,7 +143,7 @@
       "requiredVersion": "0.0.7",
       "title": "Hanime1",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-hanime1.js",
-      "version": "1.0.1"
+      "version": "1.0.2"
     },
     {
       "author": "Mia",
@@ -153,7 +153,7 @@
       "requiredVersion": "0.0.7",
       "title": "麻豆社",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-madou.js",
-      "version": "1.0.8"
+      "version": "1.0.9"
     },
     {
       "author": "Mia",

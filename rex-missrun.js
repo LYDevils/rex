@@ -9,7 +9,7 @@
 var WidgetMetadata = {
   id: "com.mia.missrun",
   title: "MissRun",
-  version: "1.0.2",
+  version: "1.0.3",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -353,7 +353,7 @@ async function loadResource(params) {
     if (!cp.code) return [];
     try {
       const items = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(cp.code)));
-      const wantSub = /中文字幕|中文|中字/.test(cp.hay), wantUnc = /無碼|无码|uncensored/i.test(cp.hay);
+      const wantSub = /中文字幕|中文|中字/.test(cp.hay), wantUnc = !(/有碼|有码/.test(cp.hay) && !/無碼|无码|uncensored/i.test(cp.hay)) /* default: uncensored first */;
       const hits = items.filter(function (it) {
         return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(cp.code) >= 0;
       }).map(function (it) {

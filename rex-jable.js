@@ -4,7 +4,7 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.15",
+  version: "1.0.16",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -331,7 +331,7 @@ async function loadResource(params) {
     try {
       const items = parseList(await fetchHtml(BASE + "/search/" +
         encodeURIComponent(cp.code.toLowerCase()) + "/"));
-      const wantSub = /中文字幕|中文|中字/.test(cp.hay), wantUnc = /無碼|无码|uncensored/i.test(cp.hay);
+      const wantSub = /中文字幕|中文|中字/.test(cp.hay), wantUnc = !(/有碼|有码/.test(cp.hay) && !/無碼|无码|uncensored/i.test(cp.hay)) /* default: uncensored first */;
       const hits = items.filter(function (it) {
         return ((it.title || "") + " " + (it.id || "") + " " + (it.link || ""))
           .toUpperCase().indexOf(cp.code) >= 0;
@@ -390,7 +390,7 @@ async function loadResource(params) {
     const cp2 = codeFromParams(params, "");
     if (cp2.code) {
       try {
-        const wantUnc2 = /無碼|无码|uncensored/i.test(cp2.hay);
+        const wantUnc2 = !(/有碼|有码/.test(cp2.hay) && !/無碼|无码|uncensored/i.test(cp2.hay)) /* default: uncensored first */;
         const wantSub2 = /中文字幕|中文|中字/.test(cp2.hay);
         const items2 = parseList(await fetchHtml(BASE + "/search/" +
           encodeURIComponent(cp2.code.toLowerCase()) + "/"));
