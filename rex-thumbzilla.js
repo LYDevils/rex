@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.10",
+  version: "1.0.11",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -15,12 +15,12 @@ var WidgetMetadata = {
   site: "https://www.thumbzilla.com",
   modules: [
     { id: "kawakita-saika-v2", title: "河北彩花", functionName: "load_kawakita_saika_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "asian-v2", title: "亚洲", functionName: "load_asian_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "japanese-v2", title: "日本", functionName: "load_japanese_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "newest-v2", title: "最新", functionName: "load_newest_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "most-viewed-v2", title: "最多观看", functionName: "load_most_viewed_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "longest-v2", title: "最长", functionName: "load_longest_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "gay-v2", title: "Gay", functionName: "load_gay_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "asian-v2", title: "亚洲", functionName: "load_asian_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "japanese-v2", title: "日本", functionName: "load_japanese_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "amateur-v2", title: "素人", functionName: "load_amateur_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "milf-v2", title: "熟女", functionName: "load_milf_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "mature-v2", title: "成熟", functionName: "load_mature_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
