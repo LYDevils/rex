@@ -6,7 +6,7 @@
 WidgetMetadata = {
   id: "rex-thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.13",
+  version: "1.0.14",
   requiredVersion: "0.0.7",
   description: "Thumbzilla 公开页面列表、搜索与播放",
   author: "Mia",
@@ -99,9 +99,16 @@ function bustCover(cover) {
 // player poster and ld+json thumbnail are the same broken source, and
 // the site's own thumbnail_not_available.jpg fallback also 404s).
 // Rex then shows a white/grey blank. Verify pix covers with a 1-byte
-// Range request and swap broken ones for a placeholder; the check runs
-// on every fetch (10s cache), so the real cover returns by itself once
-// upstream fixes the source. ONLY an explicit 404 counts as broken:
+// Range request and swap broken ones for a placeholder. An explicit-
+// 404 verdict is cached in Widget.storage for 1h (key includes the
+// exact signed cover URL, fragment stripped), so list refreshes do
+// not re-probe known-broken covers; after the TTL (or a fresh
+// signature) it re-probes, so the real cover returns by itself once
+// upstream fixes the source. ONLY an explicit 404 counts as broken,
+// and only that verdict is cached: a non-404 result (403/timeout/
+// Source-unreachable body without a 404) is never cached as broken
+// (nor as alive -- a signed URL can expire), it just keeps the cover
+// for this fetch and re-probes next time:
 // 1.0.9 treated any >=400 (incl. 403) as broken, and on the user's
 // route the check request itself gets 403 while Rex image loading
 // (same Referer+UA) succeeds, so every good pix cover was swapped
@@ -109,23 +116,39 @@ function bustCover(cover) {
 // failure keeps the original cover.
 var BROKEN_COVER_FALLBACK =
   "https://ea.ypncdn.com/f3c782293bab1eaa354944d5a0bd4d6c1de0c894/thumbzilla/cdn_assets/images/shared/logo.png";
-async function coverAlive(cover) {
+function cover404Cached(url) {
   try {
-    const r = await Widget.http.get(cover.split("#")[0], {
+    const raw = Widget.storage.get("thumbzilla:cover404:v1:" + url);
+    if (!raw) return false;
+    const o = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return !!(o && o.dead && Date.now() - o.t < 3600000);
+  } catch (e) { return false; }
+}
+function cacheCover404(url) {
+  try { Widget.storage.set("thumbzilla:cover404:v1:" + url,
+    JSON.stringify({ t: Date.now(), dead: 1 })); } catch (e) {}
+}
+async function coverAlive(cover) {
+  const url = cover.split("#")[0];
+  if (cover404Cached(url)) return false;
+  try {
+    const r = await Widget.http.get(url, {
       headers: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"],
         Range: "bytes=0-0" }
     });
     const status = Number(r && (r.status || r.statusCode ||
       (r.response && r.response.status))) || 0;
-    if (status === 404) return false;
+    if (status === 404) { cacheCover404(url); return false; }
     const data = r && typeof r.data === "string" ? r.data : "";
-    if ((status === 0 || status === 404) &&
-        /Source is unreachable/i.test(data)) return false;
+    if (status === 0 && /Source is unreachable/i.test(data)) return false;
     return true;
   } catch (e) {
-    // Explicit 404 only; 403/timeout/network errors keep the cover.
-    return !/\b404\b|Source is unreachable/i.test(
-      String(e && e.message || e));
+    // Explicit 404 only (and only that is cached); 403/timeout/network
+    // errors keep the cover. Source-unreachable without a 404 still
+    // swaps in the placeholder this time but is not cached as broken.
+    const msg = String(e && e.message || e);
+    if (/\b404\b/.test(msg)) { cacheCover404(url); return false; }
+    return !/Source is unreachable/i.test(msg);
   }
 }
 async function fixBrokenCovers(items) {

@@ -5,7 +5,7 @@
 WidgetMetadata = {
   id: "rex-ixxx",
   title: "iXXX",
-  version: "1.0.7",
+  version: "1.0.8",
   requiredVersion: "0.0.7",
   description: "iXXX 聚合搜索公开页面列表、搜索与播放（外站来源解析直链）",
   author: "Mia",

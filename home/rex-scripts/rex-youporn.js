@@ -2,7 +2,7 @@
 WidgetMetadata = {
   id: "rex-youporn",
   title: "YouPorn",
-  version: "1.0.15",
+  version: "1.0.16",
   requiredVersion: "0.0.7",
   description: "YouPorn 公开页面列表、搜索与播放",
   author: "Mia",

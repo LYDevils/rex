@@ -7,7 +7,7 @@
 WidgetMetadata = {
   id: "rex-erovi",
   title: "erovi",
-  version: "1.0.0",
+  version: "1.0.1",
   requiredVersion: "0.0.7",
   description: "erovi 目录、搜索与详情（正片跨站聚合）",
   author: "Mia",

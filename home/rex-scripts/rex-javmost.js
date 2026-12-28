@@ -15,7 +15,7 @@
 WidgetMetadata = {
   id: "rex-javmost",
   title: "JavMost",
-  version: "1.0.3",
+  version: "1.0.4",
   requiredVersion: "0.0.7",
   description: "JavMost 公开页面列表、搜索与播放",
   author: "Mia",
@@ -516,7 +516,7 @@ function cachedEntry(link) {
     const raw = Widget.storage.get("javmost:streams:v1:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 300000) return o;
   } catch (e) {}
   return null;
 }

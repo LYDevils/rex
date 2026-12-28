@@ -4,32 +4,32 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.17",
-  detailCacheDuration: 10,
+  version: "1.0.18",
+  detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Jable 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://jable.space",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "无码解放", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "latest-updates", title: "最近更新", functionName: "load_latest", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hot", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "roleplay", title: "角色剧情", functionName: "load_roleplay", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uniform", title: "制服诱惑", functionName: "load_uniform", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pantyhose", title: "丝袜美腿", functionName: "load_pantyhose", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "bdsm", title: "主奴调教", functionName: "load_bdsm", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "sex-only", title: "直接开啪", functionName: "load_sex_only", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "insult", title: "凌辱快感", functionName: "load_insult", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "private-cam", title: "盗摄偷拍", functionName: "load_private_cam", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pov", title: "男友视角", functionName: "load_pov", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "groupsex", title: "多P群交", functionName: "load_groupsex", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lesbian", title: "女同欢愉", functionName: "load_lesbian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-b1", title: "无码解放", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "latest-updates-b1", title: "最近更新", functionName: "load_latest", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hot-b1", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle-b1", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "roleplay-b1", title: "角色剧情", functionName: "load_roleplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uniform-b1", title: "制服诱惑", functionName: "load_uniform", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pantyhose-b1", title: "丝袜美腿", functionName: "load_pantyhose", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "bdsm-b1", title: "主奴调教", functionName: "load_bdsm", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "sex-only-b1", title: "直接开啪", functionName: "load_sex_only", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "insult-b1", title: "凌辱快感", functionName: "load_insult", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "private-cam-b1", title: "盗摄偷拍", functionName: "load_private_cam", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pov-b1", title: "男友视角", functionName: "load_pov", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "groupsex-b1", title: "多P群交", functionName: "load_groupsex", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lesbian-b1", title: "女同欢愉", functionName: "load_lesbian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
+  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -250,7 +250,7 @@ function cachedEntry(link) {
     const raw = Widget.storage.get("jable:streams:v2:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 300000) return o;
   } catch (e) {}
   return null;
 }
@@ -363,12 +363,15 @@ async function loadResource(params) {
       hits.forEach(function (h) {
         if (!seenV[h.label] && versions.length < 3) { seenV[h.label] = 1; versions.push(h); }
       });
-      const out = [];
-      for (const h of versions) {
+      // Expand versions in parallel (max 3); Promise.all keeps the
+      // versions order (uncensored-first scoring above unchanged), and
+      // one version failing returns [] without losing the others.
+      const expandVersion = async function (h) {
         try {
+          const out = [];
           const dHtml = await fetchHtml(h.it.link);
           const streams = extractStreams(dHtml);
-          if (!streams.length) continue;
+          if (!streams.length) return out;
           const briefName = briefFromHtml(dHtml, h.it.id || h.it.link, h.label);
           cacheStreams(h.it.link, streams, briefName);
           cacheStreamUrls(streams, briefName);
@@ -380,9 +383,11 @@ async function loadResource(params) {
               description: q ? q + "P" : "自动画质",
               customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" });
           });
-        } catch (e) { /* one version failing must not lose the others */ }
-      }
-      return out;
+          return out;
+        } catch (e) { return []; }
+      };
+      const perVersion = await Promise.all(versions.map(expandVersion));
+      return perVersion.reduce(function (acc, arr) { return acc.concat(arr); }, []);
     } catch (e) { return []; }
   }
   let streams = entry ? entry.streams : null;
@@ -399,32 +404,8 @@ async function loadResource(params) {
       }
     } catch (e) { if (!streams) throw e; }
   }
-  if (!briefName) {
-    // CDN/cached answer with no stored brief: recover the synopsis by
-    // 番号 search so the entry is not bare either (MissAV alignment).
-    const cp2 = codeFromParams(params, "");
-    if (cp2.code) {
-      try {
-        const wantUnc2 = !(/有碼|有码/.test(cp2.hay) && !/無碼|无码|uncensored/i.test(cp2.hay)) /* default: uncensored first */;
-        const wantSub2 = /中文字幕|中文|中字/.test(cp2.hay);
-        const items2 = parseList(await fetchHtml(BASE + "/search/" +
-          encodeURIComponent(cp2.code.toLowerCase()) + "/"));
-        const hit2 = items2.filter(function (it) {
-          return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(cp2.code) >= 0;
-        }).sort(function (a, b) {
-          const sc = function (it) {
-            const label = versionLabel((it.title || "") + " " + (it.id || ""));
-            return (wantUnc2 && /无码/.test(label) ? 6 : 0) +
-              (wantSub2 && /中字|中文字幕/.test(label) ? 4 : 0) +
-              (wantUnc2 && !/无码/.test(label) ? -2 : 0);
-          };
-          return sc(b) - sc(a);
-        })[0];
-        if (hit2) briefName = briefFromHtml(await fetchHtml(hit2.link),
-          hit2.id || hit2.link, versionLabel((hit2.title || "") + " " + (hit2.id || "")));
-      } catch (e) {}
-    }
-  }
+  // No 番号-search brief recovery: a missing brief falls back to the
+  // site-name fallback below instead of blocking playback on search.
   if (!streams) streams = [];
   const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
     .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });

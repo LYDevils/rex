@@ -7,25 +7,25 @@
 var WidgetMetadata = {
   id: "com.mia.misstv",
   title: "MissTV",
-  version: "1.0.4",
-  detailCacheDuration: 10,
+  version: "1.0.5",
+  detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissTV 列表、搜索与播放",
   author: "Mia",
   site: "https://misstv.mrst.one",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-leaked", title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "新发布", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored", title: "有码", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese", title: "中文字幕", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hentai", title: "Hentai", functionName: "load_hentai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-b1", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-leaked-b1", title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b1", title: "新发布", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored-b1", title: "有码", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-b1", title: "中文字幕", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-b1", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hentai-b1", title: "Hentai", functionName: "load_hentai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
+  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -265,7 +265,7 @@ function cachedEntry(link) {
     const raw = Widget.storage.get("misstv:streams:v1:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 300000) return o;
   } catch (e) {}
   return null;
 }
@@ -393,17 +393,25 @@ async function loadResource(params) {
       hits.forEach(function (h) {
         if (!seenV[h.label] && versions.length < 3) { seenV[h.label] = 1; versions.push(h); }
       });
-      const out = [];
-      for (const h of versions) {
+      // Expand versions in parallel (max 3; uncensored-first order
+      // already fixed above). Promise.all + flattening in array order
+      // keeps that order; one version failing yields [] for it alone.
+      const perVersion = await Promise.all(versions.map(async function (h) {
         try {
           const dHtml = await fetchHtml(h.it.link);
           const streams = await extractStreams(dHtml, h.it.link);
-          if (!streams.length) continue;
-          const briefName = briefFrom(dHtml, h.it.id, h.label);
+          if (!streams.length) return [];
+          let briefName = briefFrom(dHtml, h.it.id, h.label);
+          // Missing brief: no 番号-search fallback -- 站名·番号
+          // (+version label, versions all kept) directly.
+          if (!briefName || briefName === "MissTV")
+            briefName = sanitizeBrief("MissTV · " + cp.code + " " + h.label);
           cacheStreams(h.it.link, streams, briefName);
-          out.push.apply(out, toResources(streams, briefName, h.it.link));
-        } catch (e) {}
-      }
+          return toResources(streams, briefName, h.it.link);
+        } catch (e) { return []; }
+      }));
+      const out = [];
+      perVersion.forEach(function (rs) { out.push.apply(out, rs); });
       return out;
     } catch (e) { return []; }
   }
@@ -416,6 +424,14 @@ async function loadResource(params) {
       if (!briefName) briefName = briefFrom(dHtml, (link.match(/\/video\/([^/?#]+)/) || [])[1] || "");
       if (streams && streams.length) cacheStreams(link, streams, briefName);
     } catch (e) { if (!streams) return []; }
+  }
+  if (!briefName) {
+    // Missing brief (cached entry without one / own detail refetch
+    // failed): no 番号-search fallback -- 站名·番号 directly.
+    const cpBrief = codeFromParams(params, "");
+    const slugM = link.match(/\/video\/([a-z]{2,10})-(\d{2,6})(?:-|[/?#]|$)/i);
+    const code = cpBrief.code || (slugM ? (slugM[1] + "-" + slugM[2]).toUpperCase() : "");
+    briefName = sanitizeBrief("MissTV" + (code ? " · " + code : ""));
   }
   return toResources(streams || [], briefName, link);
 }
@@ -447,6 +463,34 @@ async function loadDetail(link) {
   const cover = coverM ? coverM[1] : "";
   const desc = cleanText($("[class*='description'] p").first().text());
   const info = detailInfo(html, $);
+  // Version search depends only on the slug code, not on the player
+  // playlist / actress info, so start it now and let it run in
+  // parallel with extractStreams instead of serially after it.
+  // Failure yields [] (related then stays as parsed from this page);
+  // the IIFE catches its own errors, so no unhandled rejection if
+  // extractStreams throws first.
+  const versionPromise = (async function () {
+    const codeM = String(slug).replace(/-(uncensored-leaked|uncensored|chinese-subtitle)$/i, "")
+      .match(/^([A-Za-z]{2,10})-(\d{2,6})$/);
+    if (!codeM) return [];
+    const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
+    try {
+      const found = parseList(await fetchHtml(BASE + "/search?keyword=" + encodeURIComponent(vCode)));
+      const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "英文字幕版": 3, "普通版": 4 };
+      const seenV = {};
+      return found.filter(function (it) {
+        return it.id !== slug &&
+          ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(vCode) >= 0;
+      }).map(function (it) {
+        const label = versionLabel((it.title || "") + " " + (it.id || ""));
+        return Object.assign({}, it, { title: vCode + " " + label, _ord: order[label] });
+      }).filter(function (it) {
+        if (seenV[it.title]) return false;
+        seenV[it.title] = 1; return true;
+      }).sort(function (a, b) { return a._ord - b._ord; }).slice(0, 4)
+        .map(function (it) { delete it._ord; return it; });
+    } catch (e) { return []; }
+  })();
   const streams = await extractStreams(html, link);
   const briefName = briefFrom(html, slug, "");
   if (streams.length) cacheStreams(link, streams, briefName);
@@ -485,30 +529,10 @@ async function loadDetail(link) {
   if (info.releaseDate) detail.releaseDate = info.releaseDate;
   if (info.duration) detail.duration = info.duration;
   let related = labelVersions(parseList(html).filter(function (x) { return x.id !== slug; })).slice(0, 24);
-  const codeM = String(slug).replace(/-(uncensored-leaked|uncensored|chinese-subtitle)$/i, "")
-    .match(/^([A-Za-z]{2,10})-(\d{2,6})$/);
-  if (codeM) {
-    const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
-    try {
-      const found = parseList(await fetchHtml(BASE + "/search?keyword=" + encodeURIComponent(vCode)));
-      const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "英文字幕版": 3, "普通版": 4 };
-      const seenV = {};
-      const versionItems = found.filter(function (it) {
-        return it.id !== slug &&
-          ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(vCode) >= 0;
-      }).map(function (it) {
-        const label = versionLabel((it.title || "") + " " + (it.id || ""));
-        return Object.assign({}, it, { title: vCode + " " + label, _ord: order[label] });
-      }).filter(function (it) {
-        if (seenV[it.title]) return false;
-        seenV[it.title] = 1; return true;
-      }).sort(function (a, b) { return a._ord - b._ord; }).slice(0, 4)
-        .map(function (it) { delete it._ord; return it; });
-      if (versionItems.length) {
-        const vIds = {}; versionItems.forEach(function (it) { vIds[it.id] = 1; });
-        related = versionItems.concat(related.filter(function (it) { return !vIds[it.id]; }));
-      }
-    } catch (e) {}
+  const versionItems = await versionPromise;
+  if (versionItems.length) {
+    const vIds = {}; versionItems.forEach(function (it) { vIds[it.id] = 1; });
+    related = versionItems.concat(related.filter(function (it) { return !vIds[it.id]; }));
   }
   if (related.length) detail.relatedItems = related;
   return detail;

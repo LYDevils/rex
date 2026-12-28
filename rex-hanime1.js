@@ -6,26 +6,26 @@
 var WidgetMetadata = {
   id: "com.mia.hanime1",
   title: "Hanime1",
-  version: "1.0.2",
-  detailCacheDuration: 10,
+  version: "1.0.3",
+  detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Hanime1 列表、搜索与播放",
   author: "Mia",
   site: "https://hanime1.baby",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "最新上市", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "upload", title: "最新上传", functionName: "load_upload", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ribang", title: "里番", functionName: "load_ribang", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "motion", title: "Motion Anime", functionName: "load_motion", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "3dcg", title: "3DCG", functionName: "load_3dcg", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ai", title: "AI生成", functionName: "load_ai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mmd", title: "MMD", functionName: "load_mmd", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cosplay", title: "Cosplay", functionName: "load_cosplay", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b1", title: "最新上市", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "upload-b1", title: "最新上传", functionName: "load_upload", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ribang-b1", title: "里番", functionName: "load_ribang", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "motion-b1", title: "Motion Anime", functionName: "load_motion", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "3dcg-b1", title: "3DCG", functionName: "load_3dcg", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ai-b1", title: "AI生成", functionName: "load_ai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mmd-b1", title: "MMD", functionName: "load_mmd", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cosplay-b1", title: "Cosplay", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
+  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -374,17 +374,25 @@ async function loadResource(params) {
       hits.forEach(function (h) {
         if (!seenV[h.label] && versions.length < 3) { seenV[h.label] = 1; versions.push(h); }
       });
-      const out = [];
-      for (const h of versions) {
+      // Expand versions in parallel (max 3; uncensored-first order
+      // already fixed above). Promise.all + flattening in array order
+      // keeps that order; one version failing yields [] for it alone.
+      const perVersion = await Promise.all(versions.map(async function (h) {
         try {
           const dHtml = await fetchHtml(h.it.link);
           const streams = await extractStreams(dHtml, h.it.link);
-          if (!streams.length) continue;
-          const briefName = briefFrom(dHtml, h.it.id, h.label);
+          if (!streams.length) return [];
+          let briefName = briefFrom(dHtml, h.it.id, h.label);
+          // Missing brief: no 番号-search fallback -- 站名·番号
+          // (+version label, versions all kept) directly.
+          if (!briefName || briefName === "Hanime1")
+            briefName = sanitizeBrief("Hanime1 · " + cp.code + " " + h.label);
           cacheStreams(h.it.link, streams, briefName);
-          out.push.apply(out, toResources(streams, briefName, h.it.link));
-        } catch (e) {}
-      }
+          return toResources(streams, briefName, h.it.link);
+        } catch (e) { return []; }
+      }));
+      const out = [];
+      perVersion.forEach(function (rs) { out.push.apply(out, rs); });
       return out;
     } catch (e) { return []; }
   }
@@ -397,6 +405,13 @@ async function loadResource(params) {
       if (!briefName) briefName = briefFrom(dHtml, (link.match(/\/watch\?v=([^&#]+)/) || [])[1] || "");
       if (streams && streams.length) cacheStreams(link, streams, briefName);
     } catch (e) { if (!streams) return []; }
+  }
+  if (!briefName) {
+    // Missing brief (cached entry without one / own detail refetch
+    // failed): no 番号-search fallback -- 站名·番号 directly.
+    const cpBrief = codeFromParams(params, "");
+    const code = cpBrief.code;
+    briefName = sanitizeBrief("Hanime1" + (code ? " · " + code : ""));
   }
   return toResources(streams || [], briefName, link);
 }
@@ -428,6 +443,34 @@ async function loadDetail(link) {
   const cover = coverM ? coverM[1] : "";
   const desc = cleanText($("[class*='description'] p").first().text());
   const info = detailInfo(html, $);
+  // Version search depends only on the slug code, not on the player
+  // playlist / actress info, so start it now and let it run in
+  // parallel with extractStreams instead of serially after it.
+  // Failure yields [] (related then stays as parsed from this page);
+  // the IIFE catches its own errors, so no unhandled rejection if
+  // extractStreams throws first.
+  const versionPromise = (async function () {
+    const codeM = String(slug).replace(/-(uncensored-leaked|uncensored|chinese-subtitle)$/i, "")
+      .match(/^([A-Za-z]{2,10})-(\d{2,6})$/);
+    if (!codeM) return [];
+    const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
+    try {
+      const found = parseList(await fetchHtml(BASE + "/search?query=" + encodeURIComponent(vCode)));
+      const order = { "无码中字版": 0, "无码版": 1, "中文字幕版": 2, "英文字幕版": 3, "普通版": 4 };
+      const seenV = {};
+      return found.filter(function (it) {
+        return it.id !== slug &&
+          ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(vCode) >= 0;
+      }).map(function (it) {
+        const label = versionLabel((it.title || "") + " " + (it.id || ""));
+        return Object.assign({}, it, { title: vCode + " " + label, _ord: order[label] });
+      }).filter(function (it) {
+        if (seenV[it.title]) return false;
+        seenV[it.title] = 1; return true;
+      }).sort(function (a, b) { return a._ord - b._ord; }).slice(0, 4)
+        .map(function (it) { delete it._ord; return it; });
+    } catch (e) { return []; }
+  })();
   const streams = await extractStreams(html, link);
   const briefName = briefFrom(html, slug, "");
   if (streams.length) cacheStreams(link, streams, briefName);
@@ -470,30 +513,10 @@ async function loadDetail(link) {
   if (info.releaseDate) detail.releaseDate = info.releaseDate;
   if (info.duration) detail.duration = info.duration;
   let related = labelVersions(parseList(html).filter(function (x) { return x.id !== slug; })).slice(0, 24);
-  const codeM = String(slug).replace(/-(uncensored-leaked|uncensored|chinese-subtitle)$/i, "")
-    .match(/^([A-Za-z]{2,10})-(\d{2,6})$/);
-  if (codeM) {
-    const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
-    try {
-      const found = parseList(await fetchHtml(BASE + "/search?query=" + encodeURIComponent(vCode)));
-      const order = { "无码中字版": 0, "无码版": 1, "中文字幕版": 2, "英文字幕版": 3, "普通版": 4 };
-      const seenV = {};
-      const versionItems = found.filter(function (it) {
-        return it.id !== slug &&
-          ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(vCode) >= 0;
-      }).map(function (it) {
-        const label = versionLabel((it.title || "") + " " + (it.id || ""));
-        return Object.assign({}, it, { title: vCode + " " + label, _ord: order[label] });
-      }).filter(function (it) {
-        if (seenV[it.title]) return false;
-        seenV[it.title] = 1; return true;
-      }).sort(function (a, b) { return a._ord - b._ord; }).slice(0, 4)
-        .map(function (it) { delete it._ord; return it; });
-      if (versionItems.length) {
-        const vIds = {}; versionItems.forEach(function (it) { vIds[it.id] = 1; });
-        related = versionItems.concat(related.filter(function (it) { return !vIds[it.id]; }));
-      }
-    } catch (e) {}
+  const versionItems = await versionPromise;
+  if (versionItems.length) {
+    const vIds = {}; versionItems.forEach(function (it) { vIds[it.id] = 1; });
+    related = versionItems.concat(related.filter(function (it) { return !vIds[it.id]; }));
   }
   if (related.length) detail.relatedItems = related;
   return detail;

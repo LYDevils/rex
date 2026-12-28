@@ -45,8 +45,8 @@ for stem in stems:
         'params: [{ name: "keyword", title: "关键词", type: "input", value: "" }, '
         '{ name: "page", title: "页码", type: "page" }] }\n};', 1)
     # align remaining metadata shape with reference package
-    src = re.sub(r'\n\s*(detailCacheDuration: 10,|contentType: "video",)', '', src)
-    src = src.replace(', cacheDuration: 10,', ',')
+    src = re.sub(r'\n\s*(detailCacheDuration: \d+,|contentType: "video",)', '', src)
+    src = re.sub(r', cacheDuration: \d+,', ',', src)
     # home-only 日韩国产 entry for western sites (modules keep category entries)
     if stem in HOME_EAST_ASIAN and '{ title: "日韩国产"' not in src:
         assert 'async function load_east_asian_home(' in src, stem

@@ -16,24 +16,24 @@
 var WidgetMetadata = {
   id: "com.mia.javgg",
   title: "JavGG",
-  version: "1.0.3",
+  version: "1.0.4",
   requiredVersion: "0.0.7",
   contentType: "video",
-  detailCacheDuration: 10,
+  detailCacheDuration: 60,
   description: "JavGG 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://javgg.net",
   modules: [
-    { id: "kawakita-saika-v3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-v3", title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "decensored-v3", title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-post-v3", title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "english-subtitle-v3", title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle-v3", title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur-v3", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v3-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-v3-b1", title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "decensored-v3-b1", title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-post-v3-b1", title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "english-subtitle-v3-b1", title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle-v3-b1", title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-v3-b1", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
+  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -537,7 +537,7 @@ function cachedEntry(link) {
     const raw = Widget.storage.get("javgg:streams:v1:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 300000) return o;
   } catch (e) {}
   return null;
 }

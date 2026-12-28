@@ -2,7 +2,7 @@
 WidgetMetadata = {
   id: "rex-redtube",
   title: "RedTube",
-  version: "1.0.15",
+  version: "1.0.16",
   requiredVersion: "0.0.7",
   description: "RedTube 公开页面列表、搜索与播放",
   author: "Mia",

@@ -6,45 +6,45 @@
 var WidgetMetadata = {
   id: "com.mia.thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.13",
-  detailCacheDuration: 10,
+  version: "1.0.14",
+  detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Thumbzilla 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://www.thumbzilla.com",
   modules: [
-    { id: "kawakita-saika-v2", title: "河北彩花", functionName: "load_kawakita_saika_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "asian-v2", title: "亚洲", functionName: "load_asian_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "japanese-v2", title: "日本", functionName: "load_japanese_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "newest-v2", title: "最新", functionName: "load_newest_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "most-viewed-v2", title: "最多观看", functionName: "load_most_viewed_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "longest-v2", title: "最长", functionName: "load_longest_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "gay-v2", title: "Gay", functionName: "load_gay_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur-v2", title: "素人", functionName: "load_amateur_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "milf-v2", title: "熟女", functionName: "load_milf_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mature-v2", title: "成熟", functionName: "load_mature_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-tits-v2", title: "巨乳", functionName: "load_big_tits_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-ass-v2", title: "巨臀", functionName: "load_big_ass_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pov-v2", title: "主视角", functionName: "load_pov_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lesbian-v2", title: "女同", functionName: "load_lesbian_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hentai-v2", title: "里番", functionName: "load_hentai_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cosplay-v2", title: "角色扮演", functionName: "load_cosplay_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "creampie-v2", title: "中出", functionName: "load_creampie_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hd-v2", title: "高清", functionName: "load_hd_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "anal-v2", title: "肛交", functionName: "load_anal_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ebony-v2", title: "黑人", functionName: "load_ebony_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "bbw-v2", title: "丰满", functionName: "load_bbw_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "threesome-v2", title: "3P", functionName: "load_threesome_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "step-fantasy-v2", title: "继亲剧情", functionName: "load_step_fantasy_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "college-v2", title: "大学", functionName: "load_college_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hardcore-v2", title: "重口", functionName: "load_hardcore_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "webcam-v2", title: "直播录制", functionName: "load_webcam_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "female-orgasm-v2", title: "女性高潮", functionName: "load_female_orgasm_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "popular-with-women-v2", title: "女性热门", functionName: "load_popular_with_women_v2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v2-b1", title: "河北彩花", functionName: "load_kawakita_saika_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "asian-v2-b1", title: "亚洲", functionName: "load_asian_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "japanese-v2-b1", title: "日本", functionName: "load_japanese_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "newest-v2-b1", title: "最新", functionName: "load_newest_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "most-viewed-v2-b1", title: "最多观看", functionName: "load_most_viewed_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "longest-v2-b1", title: "最长", functionName: "load_longest_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "gay-v2-b1", title: "Gay", functionName: "load_gay_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-v2-b1", title: "素人", functionName: "load_amateur_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "milf-v2-b1", title: "熟女", functionName: "load_milf_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mature-v2-b1", title: "成熟", functionName: "load_mature_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-tits-v2-b1", title: "巨乳", functionName: "load_big_tits_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-ass-v2-b1", title: "巨臀", functionName: "load_big_ass_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pov-v2-b1", title: "主视角", functionName: "load_pov_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lesbian-v2-b1", title: "女同", functionName: "load_lesbian_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hentai-v2-b1", title: "里番", functionName: "load_hentai_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cosplay-v2-b1", title: "角色扮演", functionName: "load_cosplay_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "creampie-v2-b1", title: "中出", functionName: "load_creampie_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hd-v2-b1", title: "高清", functionName: "load_hd_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "anal-v2-b1", title: "肛交", functionName: "load_anal_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ebony-v2-b1", title: "黑人", functionName: "load_ebony_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "bbw-v2-b1", title: "丰满", functionName: "load_bbw_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "threesome-v2-b1", title: "3P", functionName: "load_threesome_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "step-fantasy-v2-b1", title: "继亲剧情", functionName: "load_step_fantasy_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "college-v2-b1", title: "大学", functionName: "load_college_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hardcore-v2-b1", title: "重口", functionName: "load_hardcore_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "webcam-v2-b1", title: "直播录制", functionName: "load_webcam_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "female-orgasm-v2-b1", title: "女性高潮", functionName: "load_female_orgasm_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "popular-with-women-v2-b1", title: "女性热门", functionName: "load_popular_with_women_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-v2", title: "搜索", functionName: "search", cacheDuration: 10,
+  search: { id: "search-v2-b1-b1", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -100,9 +100,16 @@ function bustCover(cover) {
 // player poster and ld+json thumbnail are the same broken source, and
 // the site's own thumbnail_not_available.jpg fallback also 404s).
 // Rex then shows a white/grey blank. Verify pix covers with a 1-byte
-// Range request and swap broken ones for a placeholder; the check runs
-// on every fetch (10s cache), so the real cover returns by itself once
-// upstream fixes the source. ONLY an explicit 404 counts as broken:
+// Range request and swap broken ones for a placeholder. An explicit-
+// 404 verdict is cached in Widget.storage for 1h (key includes the
+// exact signed cover URL, fragment stripped), so list refreshes do
+// not re-probe known-broken covers; after the TTL (or a fresh
+// signature) it re-probes, so the real cover returns by itself once
+// upstream fixes the source. ONLY an explicit 404 counts as broken,
+// and only that verdict is cached: a non-404 result (403/timeout/
+// Source-unreachable body without a 404) is never cached as broken
+// (nor as alive -- a signed URL can expire), it just keeps the cover
+// for this fetch and re-probes next time:
 // 1.0.9 treated any >=400 (incl. 403) as broken, and on the user's
 // route the check request itself gets 403 while Rex image loading
 // (same Referer+UA) succeeds, so every good pix cover was swapped
@@ -110,23 +117,39 @@ function bustCover(cover) {
 // failure keeps the original cover.
 var BROKEN_COVER_FALLBACK =
   "https://ea.ypncdn.com/f3c782293bab1eaa354944d5a0bd4d6c1de0c894/thumbzilla/cdn_assets/images/shared/logo.png";
-async function coverAlive(cover) {
+function cover404Cached(url) {
   try {
-    const r = await Widget.http.get(cover.split("#")[0], {
+    const raw = Widget.storage.get("thumbzilla:cover404:v1:" + url);
+    if (!raw) return false;
+    const o = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return !!(o && o.dead && Date.now() - o.t < 3600000);
+  } catch (e) { return false; }
+}
+function cacheCover404(url) {
+  try { Widget.storage.set("thumbzilla:cover404:v1:" + url,
+    JSON.stringify({ t: Date.now(), dead: 1 })); } catch (e) {}
+}
+async function coverAlive(cover) {
+  const url = cover.split("#")[0];
+  if (cover404Cached(url)) return false;
+  try {
+    const r = await Widget.http.get(url, {
       headers: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"],
         Range: "bytes=0-0" }
     });
     const status = Number(r && (r.status || r.statusCode ||
       (r.response && r.response.status))) || 0;
-    if (status === 404) return false;
+    if (status === 404) { cacheCover404(url); return false; }
     const data = r && typeof r.data === "string" ? r.data : "";
-    if ((status === 0 || status === 404) &&
-        /Source is unreachable/i.test(data)) return false;
+    if (status === 0 && /Source is unreachable/i.test(data)) return false;
     return true;
   } catch (e) {
-    // Explicit 404 only; 403/timeout/network errors keep the cover.
-    return !/\b404\b|Source is unreachable/i.test(
-      String(e && e.message || e));
+    // Explicit 404 only (and only that is cached); 403/timeout/network
+    // errors keep the cover. Source-unreachable without a 404 still
+    // swaps in the placeholder this time but is not cached as broken.
+    const msg = String(e && e.message || e);
+    if (/\b404\b/.test(msg)) { cacheCover404(url); return false; }
+    return !/Source is unreachable/i.test(msg);
   }
 }
 async function fixBrokenCovers(items) {

@@ -8,7 +8,7 @@
 WidgetMetadata = {
   id: "rex-eporner",
   title: "Eporner",
-  version: "1.0.7",
+  version: "1.0.8",
   requiredVersion: "0.0.7",
   description: "Eporner 公开页面列表、搜索与播放",
   author: "Mia",

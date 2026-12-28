@@ -4,7 +4,7 @@
 WidgetMetadata = {
   id: "rex-jable",
   title: "Jable",
-  version: "1.0.17",
+  version: "1.0.18",
   requiredVersion: "0.0.7",
   description: "Jable 公开页面列表、搜索与播放",
   author: "Mia",
@@ -248,7 +248,7 @@ function cachedEntry(link) {
     const raw = Widget.storage.get("jable:streams:v2:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 300000) return o;
   } catch (e) {}
   return null;
 }
@@ -361,12 +361,15 @@ async function loadResource(params) {
       hits.forEach(function (h) {
         if (!seenV[h.label] && versions.length < 3) { seenV[h.label] = 1; versions.push(h); }
       });
-      const out = [];
-      for (const h of versions) {
+      // Expand versions in parallel (max 3); Promise.all keeps the
+      // versions order (uncensored-first scoring above unchanged), and
+      // one version failing returns [] without losing the others.
+      const expandVersion = async function (h) {
         try {
+          const out = [];
           const dHtml = await fetchHtml(h.it.link);
           const streams = extractStreams(dHtml);
-          if (!streams.length) continue;
+          if (!streams.length) return out;
           const briefName = briefFromHtml(dHtml, h.it.id || h.it.link, h.label);
           cacheStreams(h.it.link, streams, briefName);
           cacheStreamUrls(streams, briefName);
@@ -378,9 +381,11 @@ async function loadResource(params) {
               description: q ? q + "P" : "自动画质",
               customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" });
           });
-        } catch (e) { /* one version failing must not lose the others */ }
-      }
-      return out;
+          return out;
+        } catch (e) { return []; }
+      };
+      const perVersion = await Promise.all(versions.map(expandVersion));
+      return perVersion.reduce(function (acc, arr) { return acc.concat(arr); }, []);
     } catch (e) { return []; }
   }
   let streams = entry ? entry.streams : null;
@@ -397,32 +402,8 @@ async function loadResource(params) {
       }
     } catch (e) { if (!streams) throw e; }
   }
-  if (!briefName) {
-    // CDN/cached answer with no stored brief: recover the synopsis by
-    // 番号 search so the entry is not bare either (MissAV alignment).
-    const cp2 = codeFromParams(params, "");
-    if (cp2.code) {
-      try {
-        const wantUnc2 = !(/有碼|有码/.test(cp2.hay) && !/無碼|无码|uncensored/i.test(cp2.hay)) /* default: uncensored first */;
-        const wantSub2 = /中文字幕|中文|中字/.test(cp2.hay);
-        const items2 = parseList(await fetchHtml(BASE + "/search/" +
-          encodeURIComponent(cp2.code.toLowerCase()) + "/"));
-        const hit2 = items2.filter(function (it) {
-          return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(cp2.code) >= 0;
-        }).sort(function (a, b) {
-          const sc = function (it) {
-            const label = versionLabel((it.title || "") + " " + (it.id || ""));
-            return (wantUnc2 && /无码/.test(label) ? 6 : 0) +
-              (wantSub2 && /中字|中文字幕/.test(label) ? 4 : 0) +
-              (wantUnc2 && !/无码/.test(label) ? -2 : 0);
-          };
-          return sc(b) - sc(a);
-        })[0];
-        if (hit2) briefName = briefFromHtml(await fetchHtml(hit2.link),
-          hit2.id || hit2.link, versionLabel((hit2.title || "") + " " + (hit2.id || "")));
-      } catch (e) {}
-    }
-  }
+  // No 番号-search brief recovery: a missing brief falls back to the
+  // site-name fallback below instead of blocking playback on search.
   if (!streams) streams = [];
   const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
     .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });

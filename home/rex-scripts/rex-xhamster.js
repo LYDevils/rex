@@ -2,7 +2,7 @@
 WidgetMetadata = {
   id: "rex-xhamster",
   title: "xHamster",
-  version: "1.0.13",
+  version: "1.0.14",
   requiredVersion: "0.0.7",
   description: "xHamster 公开页面列表、搜索与播放",
   author: "Mia",

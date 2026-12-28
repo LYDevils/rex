@@ -6,31 +6,31 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.37",
-  detailCacheDuration: 10,
+  version: "1.4.38",
+  detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://www.javrate.com",
   modules: [
-    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "无码A片", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "demosaic", title: "无码破解", functionName: "load_demosaic", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "home", title: "首页", functionName: "load_home", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "最新A片", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "best", title: "热门A片", functionName: "load_best", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored", title: "日本A片", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese", title: "国产AV", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "subtitle", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "actors", title: "AV女优", functionName: "load_actors", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "issuers", title: "A片厂商", functionName: "load_issuers", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "keywords", title: "全部标签", functionName: "load_keywords", type: "video", cacheDuration: 10, params: [] },
-    { id: "moviesets", title: "全部专辑", functionName: "load_moviesets", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-b1", title: "无码A片", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "demosaic-b1", title: "无码破解", functionName: "load_demosaic", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "home-b1", title: "首页", functionName: "load_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b1", title: "最新A片", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "best-b1", title: "热门A片", functionName: "load_best", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored-b1", title: "日本A片", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-b1", title: "国产AV", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "subtitle-b1", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "actors-b1", title: "AV女优", functionName: "load_actors", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "issuers-b1", title: "A片厂商", functionName: "load_issuers", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "keywords-b1", title: "全部标签", functionName: "load_keywords", type: "video", cacheDuration: 300, params: [] },
+    { id: "moviesets-b1", title: "全部专辑", functionName: "load_moviesets", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] },
     { id: "loadSubtitle", title: "字幕", functionName: "loadSubtitle", type: "subtitle", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
+  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -701,6 +701,26 @@ function briefFromHtml(html, codeHint, label) {
   } catch (e) { return "JavRate"; }
 }
 
+// Cross-site versions (<=3, already sorted uncensored-first): expand
+// with concurrency 2 instead of serially. Results are reassembled in
+// versions order (every version kept); a failed version yields [] and
+// never blocks the others. The 3rd version starts as soon as a slot
+// frees, so its signature is fresher than under full serial expansion.
+async function expandVersionsLimit2(versions, fn) {
+  const results = versions.map(function () { return []; });
+  let next = 0;
+  const worker = async function () {
+    while (next < versions.length) {
+      const i = next++;
+      try { results[i] = await fn(versions[i]) || []; } catch (e) { results[i] = []; }
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  const out = [];
+  results.forEach(function (r) { out.push.apply(out, r); });
+  return out;
+}
+
 // Playback resources: one entry per quality. Rex guide example:
 // [{ name: "线路 1", url, description: "1080P", customHeaders, playerType }]
 // Mia device 2026-12-25 still showed only 其他 (Rex fallback to detail
@@ -750,19 +770,16 @@ async function loadResource(params) {
         const seenV={}, versions=[];
         hits.forEach(function(h){ if(!seenV[h.v.label] && versions.length<3){seenV[h.v.label]=1;versions.push(h);} });
         if (versions.length) {
-          const out=[];
-          for (const h of versions) {
-            try {
-              const dHtml = await fetchHtml(h.it.link, b + "/");
-              const info2 = await getStreams(h.it.link, dHtml);
-              const briefName = briefFromHtml(dHtml, crossCode, h.v.label);
-              const list2 = await expandStreams(info2.streams, info2.referer);
-              list2.filter(function(v){return v.height>0;}).forEach(function(v){
-                out.push({ name: briefName, url: v.url,
-                  description: v.height + "P",
-                  customHeaders: { Referer: info2.referer || h.it.link, "User-Agent": UA }, playerType: "app" }); });
-            } catch(e) {}
-          }
+          const out = await expandVersionsLimit2(versions, async function (h) {
+            const dHtml = await fetchHtml(h.it.link, b + "/");
+            const info2 = await getStreams(h.it.link, dHtml);
+            const briefName = briefFromHtml(dHtml, crossCode, h.v.label);
+            const list2 = await expandStreams(info2.streams, info2.referer);
+            return list2.filter(function(v){return v.height>0;}).map(function(v){
+              return { name: briefName, url: v.url,
+                description: v.height + "P",
+                customHeaders: { Referer: info2.referer || h.it.link, "User-Agent": UA }, playerType: "app" }; });
+          });
           if (out.length) return out;
         }
       } catch (e) { /* fall through */ }
@@ -772,19 +789,14 @@ async function loadResource(params) {
     // Rex may pass videoUrl (own CDN signed playlist) as link.
     if (/^https?:\/\/[^/]*avking\.xyz\/[^\s]*\.m3u8(\?|$)/i.test(link)) {
       const list2 = await expandStreams([link], "https://www.javrate.com/");
-      let cdnBrief = "";
-      if (crossCode) {
-        try {
-          const b2 = base(params);
-          const items2 = parseList(await fetchHtml(b2 + "/search/" + encodeURIComponent(crossCode.toLowerCase()), b2 + "/"), b2);
-          const hit2 = items2.filter(function(it){ return ((it.title||"")+" "+(it.id||"")).toUpperCase().indexOf(crossCode)>=0 && DETAIL_RE.test(String(it.link||"")); })[0];
-          if (hit2) cdnBrief = briefFromHtml(await fetchHtml(hit2.link, b2 + "/"), crossCode, "");
-        } catch (e) {}
-      }
+      // No 番号-search brief fallback here: it blocked playback on a
+      // search + detail fetch just for the resource name. The cross
+      // branch above already fetched detail briefs when it matched;
+      // this CDN-only path returns immediately as 站名 · 番号.
       return list2.map(function (v) {
-        return { name: cdnBrief || "JavRate", url: v.url,
+        return { name: crossCode ? "JavRate · " + crossCode : "JavRate", url: v.url,
           description: v.height ? v.height + "P" : "自动画质",
-          customHeaders: { Referer: "https://www.javrate.com/", "User-Agent": UA } };
+          customHeaders: { Referer: "https://www.javrate.com/", "User-Agent": UA }, playerType: "app" };
       });
     }
     return [];
@@ -793,11 +805,13 @@ async function loadResource(params) {
   const hit = cachedVariants(link);
   if (hit) {
     let hitBrief = sanitizeBrief(hit.briefName || "");
+    // Own detail link known: fetching it to fill a missing brief is
+    // kept (unlike the removed 番号-search fallback above).
     if (!hitBrief) { try { hitBrief = briefFromHtml(await fetchHtml(link, "https://www.javrate.com/"), crossCode, ""); cacheVariants(link, hit.variants, hit.referer, hitBrief); } catch (e) {} }
     return hit.variants.map(function (v) {
       return { name: hitBrief || "JavRate", url: v.url,
         description: v.height ? v.height + "P" : "自动画质",
-        customHeaders: { Referer: hit.referer || link, "User-Agent": UA } };
+        customHeaders: { Referer: hit.referer || link, "User-Agent": UA }, playerType: "app" };
     });
   }
   let info = null, list = [], ownBrief = "";
@@ -1022,40 +1036,11 @@ async function loadDetail(link) {
     $("meta[property='og:title']").attr("content") || link).trim().replace(/\s+/g, " ");
   const cover = absUrl($("meta[property='og:image']").attr("content") || ld.thumbnailUrl || "", b);
   const desc = (ld.description || $("meta[property='og:description']").attr("content") || "").trim();
-  const info = await getStreams(link, html);
-  const streams = info.streams;
-  // Default playback = highest actual variant (player page only embeds
-  // playlist + 720p/video, so streams[0] was 720 = lowest; master has 1080).
-  let defaultUrl = streams[0];
-  let tierVariants = [];
-  if (streams.length) {
-    try {
-      const variants = await expandStreams(streams, info.referer);
-      tierVariants = variants;
-      if (variants.length) {
-        defaultUrl = variants[0].url;
-        cacheVariants(link, variants, info.referer, briefFromHtml(html, "", ""));
-      }
-    } catch (e) { /* keep streams[0] */ }
-  }
-  if (!streams.length) {
-    throw new Error("未找到播放源：播放器 iframe 未返回直链，可能需先在 Rex 内置浏览器打开该站过验证，或站点结构已变化");
-  }
   const idm = link.match(DETAIL_RE);
   const selfId = idm ? idm[1] : "";
   // 番号 from JSON-LD identifier, fallback title prefix like CLUB-949.
   let code = (ld.identifier && ld.identifier.value) || "";
   if (!code) { const cm = title.match(/^([A-Za-z]{2,}-?\d{2,})/); if (cm) code = cm[1].toUpperCase(); }
-  // No release date / issuer / director on the detail page (verified);
-  // uploadDate is the only date, labelled 上架日期.
-  const uploadDate = String(ld.uploadDate || "").slice(0, 10);
-  const durationSec = isoDurationSec(ld.duration);
-  // Rating badge: <span class="badge movie-score-badge" aria-label="評分 3.6">
-  let rating;
-  const rm = html.match(/movie-score-badge[^>]*aria-label="[^"]*?([0-9]+(?:\.[0-9]+)?)"/) ||
-             html.match(/aria-label="[^"]*?([0-9]+(?:\.[0-9]+)?)"[^>]*movie-score-badge/);
-  if (rm) rating = Number(rm[1]);
-  const typeName = decodeEntities(($("a.movie-type-link").first().text() || "").trim());
   // Cast with avatars from 出演女優 swiper cards; JSON-LD actor as fallback.
   const peoples = []; const seenPeople = {}; const actorHrefs = [];
   $("a.actress-swiper-link[href*='/actor/detail/']").each(function () {
@@ -1082,6 +1067,74 @@ async function loadDetail(link) {
       peoples.push({ id: uid ? "/actor/detail/" + uid[1] + ".html" : name, title: name, role: "女优" });
     }
   }
+  // Version search and actress related depend only on the detail html
+  // (番号 / actor hrefs parsed above), not on the player/playlist
+  // chain below, so start both now and let them run alongside
+  // getStreams + expandStreams instead of serially after them. The
+  // signed variants are still cached the moment expandStreams
+  // finishes; the post-signing wait (~30s TTL) is only whatever
+  // remains of these two, never their serial sum. Each promise
+  // swallows its own failure and degrades exactly as before (also
+  // keeps the no-streams throw below free of unhandled rejections).
+  const actressRelatedP = actorHrefs.length ? (async function () {
+    try {
+      return labelVersions(parseList(await fetchHtml(actorHrefs[0], link), b)
+        .filter(function (it) { return it.id !== selfId; })).slice(0, 12);
+    } catch (e) { return []; }
+  })() : Promise.resolve([]);
+  // Same-番号 versions merged as front related entries (无码/中字/普通):
+  // search the 番号, label by title badges, include self marked 当前 so
+  // both versions show (excluding self left only the other visible).
+  const versionItemsP = (async function () {
+    const codeM = String(code || title).match(/([A-Za-z]{2,10})-(\d{2,6})/);
+    if (!codeM) return [];
+    const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
+    try {
+      const found = parseList(await fetchHtml(b + "/search/" + encodeURIComponent(vCode.toLowerCase()), b + "/"), b);
+      const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "普通版": 3 };
+      const seenV = {};
+      return found.filter(function (it) {
+        return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(vCode) >= 0;
+      }).map(function (it) {
+        const t = String(it.title || "");
+        const unc = /無碼|无码/.test(t), sub = /中文字幕|中字/.test(t);
+        const label = unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版" : "有码版";
+        return Object.assign({}, it, { title: vCode + " " + label + (it.id === selfId ? "（当前）" : ""), _ord: order[label.replace("有码版", "普通版")] });
+      }).filter(function (it) {
+        if (seenV[it.title]) return false; seenV[it.title] = 1; return true;
+      }).sort(function (a, b2) { return a._ord - b2._ord; }).slice(0, 4)
+        .map(function (it) { delete it._ord; return it; });
+    } catch (e) { return []; /* degrade: keep actress related */ }
+  })();
+  const info = await getStreams(link, html);
+  const streams = info.streams;
+  // Default playback = highest actual variant (player page only embeds
+  // playlist + 720p/video, so streams[0] was 720 = lowest; master has 1080).
+  let defaultUrl = streams[0];
+  let tierVariants = [];
+  if (streams.length) {
+    try {
+      const variants = await expandStreams(streams, info.referer);
+      tierVariants = variants;
+      if (variants.length) {
+        defaultUrl = variants[0].url;
+        cacheVariants(link, variants, info.referer, briefFromHtml(html, "", ""));
+      }
+    } catch (e) { /* keep streams[0] */ }
+  }
+  if (!streams.length) {
+    throw new Error("未找到播放源：播放器 iframe 未返回直链，可能需先在 Rex 内置浏览器打开该站过验证，或站点结构已变化");
+  }
+  // No release date / issuer / director on the detail page (verified);
+  // uploadDate is the only date, labelled 上架日期.
+  const uploadDate = String(ld.uploadDate || "").slice(0, 10);
+  const durationSec = isoDurationSec(ld.duration);
+  // Rating badge: <span class="badge movie-score-badge" aria-label="評分 3.6">
+  let rating;
+  const rm = html.match(/movie-score-badge[^>]*aria-label="[^"]*?([0-9]+(?:\.[0-9]+)?)"/) ||
+             html.match(/aria-label="[^"]*?([0-9]+(?:\.[0-9]+)?)"[^>]*movie-score-badge/);
+  if (rm) rating = Number(rm[1]);
+  const typeName = decodeEntities(($("a.movie-type-link").first().text() || "").trim());
   // Tags: Rex detail fields genreItems [{id,title}] + genreTitle.
   let genreItems = []; const seenGenre = {};
   const tagLinks = $("a.keyword-tag-link[href*='/keywords/movie/']");
@@ -1117,47 +1170,21 @@ async function loadDetail(link) {
     if (u && !seenStill[u]) { seenStill[u] = 1; stills.push(u); }
   });
   const backdropPaths = stills.length ? stills.slice(0, 12) : (cover ? [cover] : []);
-  // Related: first actress's other films; fallback 推荐影片 cards on this page.
-  // Extra request failure must not break the detail.
-  let relatedItems = [];
-  if (actorHrefs.length) {
-    try {
-      relatedItems = labelVersions(parseList(await fetchHtml(actorHrefs[0], link), b)
-        .filter(function (it) { return it.id !== selfId; })).slice(0, 12);
-    } catch (e) { relatedItems = []; }
-  }
+  // Related: first actress's other films (fetched in parallel above);
+  // fallback 推荐影片 cards on this page. Extra request failure must
+  // not break the detail.
+  const relatedPair = await Promise.all([actressRelatedP, versionItemsP]);
+  let relatedItems = relatedPair[0];
   if (!relatedItems.length) {
     try {
       relatedItems = labelVersions(parseList(html, b)
         .filter(function (it) { return it.id !== selfId; })).slice(0, 12);
     } catch (e) { relatedItems = []; }
   }
-  // Same-番号 versions merged as front related entries （无码/中字/普通）:
-  // search the 番号, label by title badges, include self marked 当前 so both
-  // versions show (excluding self left only the other version visible).
-  const codeM = String(code || title).match(/([A-Za-z]{2,10})-(\d{2,6})/);
-  if (codeM) {
-    const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
-    try {
-      const found = parseList(await fetchHtml(b + "/search/" + encodeURIComponent(vCode.toLowerCase()), b + "/"), b);
-      const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "普通版": 3 };
-      const seenV = {};
-      const versionItems = found.filter(function (it) {
-        return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(vCode) >= 0;
-      }).map(function (it) {
-        const t = String(it.title || "");
-        const unc = /無碼|无码/.test(t), sub = /中文字幕|中字/.test(t);
-        const label = unc && sub ? "无码中字版" : unc ? "无码版" : sub ? "中文字幕版" : "有码版";
-        return Object.assign({}, it, { title: vCode + " " + label + (it.id === selfId ? "（当前）" : ""), _ord: order[label.replace("有码版", "普通版")] });
-      }).filter(function (it) {
-        if (seenV[it.title]) return false; seenV[it.title] = 1; return true;
-      }).sort(function (a, b2) { return a._ord - b2._ord; }).slice(0, 4)
-        .map(function (it) { delete it._ord; return it; });
-      if (versionItems.length) {
-        const vIds = {}; versionItems.forEach(function (it) { vIds[it.id] = 1; });
-        relatedItems = versionItems.concat(relatedItems.filter(function (it) { return !vIds[it.id]; }));
-      }
-    } catch (e) { /* degrade: keep actress related */ }
+  const versionItems = relatedPair[1];
+  if (versionItems.length) {
+    const vIds = {}; versionItems.forEach(function (it) { vIds[it.id] = 1; });
+    relatedItems = versionItems.concat(relatedItems.filter(function (it) { return !vIds[it.id]; }));
   }
   const head = [];
   if (code) head.push("番号：" + code);

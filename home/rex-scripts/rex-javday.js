@@ -14,7 +14,7 @@
 WidgetMetadata = {
   id: "rex-javday",
   title: "JAVDay",
-  version: "1.0.13",
+  version: "1.0.14",
   requiredVersion: "0.0.7",
   description: "JAVDay 公开页面列表、搜索与播放",
   author: "Mia",
@@ -101,17 +101,41 @@ function pickCover($, a, container) {
 // Only an explicit 404 (probe with same Referer+UA as image loading)
 // swaps in the placeholder; 403/timeout/other keeps the original cover
 // (Thumbzilla 1.0.9 lesson: broad failure rules blank every good cover).
+// An explicit-404 verdict is cached in Widget.storage for 1h (key
+// includes the exact cover URL, fragment stripped) so list refreshes
+// do not re-probe known-broken covers; after the TTL it re-probes.
+// Non-404 results are never cached (neither as broken nor as alive),
+// so a transient failure cannot stick and a fixed cover returns.
 var BROKEN_COVER_FALLBACK = "https://javday.app/favicon.ico";
-async function coverAlive(cover) {
+function cover404Cached(url) {
   try {
-    const r = await Widget.http.get(cover.split("#")[0], {
+    const raw = Widget.storage.get("javday:cover404:v1:" + url);
+    if (!raw) return false;
+    const o = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return !!(o && o.dead && Date.now() - o.t < 3600000);
+  } catch (e) { return false; }
+}
+function cacheCover404(url) {
+  try { Widget.storage.set("javday:cover404:v1:" + url,
+    JSON.stringify({ t: Date.now(), dead: 1 })); } catch (e) {}
+}
+async function coverAlive(cover) {
+  const url = cover.split("#")[0];
+  if (cover404Cached(url)) return false;
+  try {
+    const r = await Widget.http.get(url, {
       headers: Object.assign(coverHeaders(), { Range: "bytes=0-0" })
     });
     const status = Number(r && (r.status || r.statusCode ||
       (r.response && r.response.status))) || 0;
-    return status !== 404;
+    if (status === 404) { cacheCover404(url); return false; }
+    return true;
   } catch (e) {
-    return !/\b404\b/.test(String(e && e.message || e));
+    if (/\b404\b/.test(String(e && e.message || e))) {
+      cacheCover404(url);
+      return false;
+    }
+    return true;
   }
 }
 async function fixBrokenCovers(items) {
@@ -332,7 +356,7 @@ function cachedEntry(link) {
     const raw = Widget.storage.get("javday:streams:v2:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 300000) return o;
   } catch (e) {}
   return null;
 }

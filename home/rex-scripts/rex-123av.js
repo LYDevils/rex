@@ -6,7 +6,7 @@
 WidgetMetadata = {
   id: "rex-123av",
   title: "123AV",
-  version: "1.0.7",
+  version: "1.0.8",
   requiredVersion: "0.0.7",
   description: "123AV 公开页面列表、搜索与播放",
   author: "Mia",
@@ -426,7 +426,7 @@ function cachedEntry(link) {
     const raw = Widget.storage.get("123av:streams:v1:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 300000) return o;
   } catch (e) {}
   return null;
 }
@@ -517,12 +517,15 @@ async function loadResource(params) {
       hits.forEach(function (h) {
         if (!seenV[h.label] && versions.length < 3) { seenV[h.label] = 1; versions.push(h); }
       });
-      const out = [];
-      for (const h of versions) {
+      // Expand versions in parallel (max 3); Promise.all keeps the
+      // versions order (uncensored-first scoring above unchanged), and
+      // one version failing returns [] without losing the others.
+      const expandVersion = async function (h) {
         try {
+          const out = [];
           const dHtml = await fetchHtml(h.it.link);
           const streams = await extractStreams(dHtml, h.it.link);
-          if (!streams.length) continue;
+          if (!streams.length) return out;
           const briefName = briefFromHtml(dHtml, h.it.id || h.it.link, h.label);
           cacheStreams(h.it.link, streams, briefName);
           cacheStreamUrls(streams, briefName);
@@ -534,9 +537,11 @@ async function loadResource(params) {
               description: q ? q + "P" : "自动画质",
               customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" });
           });
-        } catch (e) { /* one version failing must not lose the others */ }
-      }
-      return out;
+          return out;
+        } catch (e) { return []; }
+      };
+      const perVersion = await Promise.all(versions.map(expandVersion));
+      return perVersion.reduce(function (acc, arr) { return acc.concat(arr); }, []);
     } catch (e) { return []; }
   }
   let streams = entry ? entry.streams : null;
@@ -553,20 +558,8 @@ async function loadResource(params) {
       }
     } catch (e) { if (!streams) throw e; }
   }
-  if (!briefName) {
-    const cp2 = codeFromParams(params, "");
-    if (cp2.code) {
-      try {
-        const items2 = parseList(await fetchHtml(BASE + "/search?keyword=" +
-          encodeURIComponent(cp2.code)));
-        const hit2 = items2.filter(function (it) {
-          return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(cp2.code) >= 0;
-        })[0];
-        if (hit2) briefName = briefFromHtml(await fetchHtml(hit2.link),
-          hit2.id || hit2.link, versionLabel((hit2.title || "") + " " + (hit2.id || "")));
-      } catch (e) {}
-    }
-  }
+  // No 番号-search brief recovery: a missing brief falls back to the
+  // site-name fallback below instead of blocking playback on search.
   if (!streams) streams = [];
   const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
     .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
@@ -704,6 +697,34 @@ async function loadDetail(link) {
     html.match(/poster=([^&"']+)/);
   if (bgM) cover = safeDecode(bgM[1]);
   const desc = cleanText($(".watch__desc-text").first().text());
+  // Same-番号 version search only needs the slug, so start it now and
+  // let it run in parallel with extractStreams (embed + playlist
+  // expansion) below; merged into relatedItems further down. Failures
+  // degrade to [] inside, so an early throw cannot leave it unhandled.
+  const versionItemsPromise = (async function () {
+    const codeM = String(slug).replace(/-(uncensored-leaked|uncensored|chinese-subtitle)$/i, "")
+      .match(/^([A-Za-z]{2,10})-(\d{2,6})$/);
+    if (!codeM) return [];
+    const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
+    try {
+      const found = parseList(await fetchHtml(BASE + "/search?keyword=" +
+        encodeURIComponent(vCode)));
+      const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "普通版": 3 };
+      const seenV = {};
+      const versionItems = found.filter(function (it) {
+        return it.id !== slug &&
+          ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(vCode) >= 0;
+      }).map(function (it) {
+        const label = versionLabel((it.title || "") + " " + (it.id || ""));
+        return Object.assign({}, it, { title: vCode + " " + label, _ord: order[label] });
+      }).filter(function (it) {
+        if (seenV[it.title]) return false;
+        seenV[it.title] = 1; return true;
+      }).sort(function (a, b) { return a._ord - b._ord; }).slice(0, 4)
+        .map(function (it) { delete it._ord; return it; });
+      return versionItems;
+    } catch (e) { return []; }
+  })();
   const streams = await extractStreams(html, link);
   if (!streams.length) throw new Error("未找到播放源（站点结构可能已变化）");
   const extra = detailExtra(html, $, slug, cover);
@@ -752,33 +773,12 @@ async function loadDetail(link) {
   }
   // Same-番号 versions front related entries: search the code, label by
   // slug suffix / title, exclude self.
-  const codeM = String(slug).replace(/-(uncensored-leaked|uncensored|chinese-subtitle)$/i, "")
-    .match(/^([A-Za-z]{2,10})-(\d{2,6})$/);
-  if (codeM) {
-    const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
-    try {
-      const found = parseList(await fetchHtml(BASE + "/search?keyword=" +
-        encodeURIComponent(vCode)));
-      const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "普通版": 3 };
-      const seenV = {};
-      const versionItems = found.filter(function (it) {
-        return it.id !== slug &&
-          ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(vCode) >= 0;
-      }).map(function (it) {
-        const label = versionLabel((it.title || "") + " " + (it.id || ""));
-        return Object.assign({}, it, { title: vCode + " " + label, _ord: order[label] });
-      }).filter(function (it) {
-        if (seenV[it.title]) return false;
-        seenV[it.title] = 1; return true;
-      }).sort(function (a, b) { return a._ord - b._ord; }).slice(0, 4)
-        .map(function (it) { delete it._ord; return it; });
-      if (versionItems.length) {
-        const vIds = {};
-        versionItems.forEach(function (it) { vIds[it.id] = 1; });
-        extra.relatedItems = versionItems.concat(
-          extra.relatedItems.filter(function (it) { return !vIds[it.id]; }));
-      }
-    } catch (e) { /* degrade */ }
+  const versionItems = await versionItemsPromise;
+  if (versionItems.length) {
+    const vIds = {};
+    versionItems.forEach(function (it) { vIds[it.id] = 1; });
+    extra.relatedItems = versionItems.concat(
+      extra.relatedItems.filter(function (it) { return !vIds[it.id]; }));
   }
   // Site recommendations are JS-loaded (rec API, no server cards), so
   // related falls back to the first actress's other films, then maker.
