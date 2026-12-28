@@ -13,7 +13,7 @@
       "requiredVersion": "0.0.7",
       "title": "MissAV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-missav.js",
-      "version": "1.4.32"
+      "version": "1.4.33"
     },
     {
       "author": "Mia",
@@ -23,7 +23,7 @@
       "requiredVersion": "0.0.7",
       "title": "JavRate",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javrate.js",
-      "version": "1.4.36"
+      "version": "1.4.37"
     },
     {
       "author": "Mia",
@@ -83,7 +83,7 @@
       "requiredVersion": "0.0.7",
       "title": "123AV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-123av.js",
-      "version": "1.0.6"
+      "version": "1.0.7"
     },
     {
       "author": "Mia",
@@ -113,7 +113,7 @@
       "requiredVersion": "0.0.7",
       "title": "MissTV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-misstv.js",
-      "version": "1.0.3"
+      "version": "1.0.4"
     },
     {
       "author": "Mia",
@@ -123,7 +123,7 @@
       "requiredVersion": "0.0.7",
       "title": "Jable",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-jable.js",
-      "version": "1.0.16"
+      "version": "1.0.17"
     },
     {
       "author": "Mia",
@@ -133,7 +133,7 @@
       "requiredVersion": "0.0.7",
       "title": "MissRun",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-missrun.js",
-      "version": "1.0.3"
+      "version": "1.0.4"
     },
     {
       "author": "Mia",
@@ -173,7 +173,7 @@
       "requiredVersion": "0.0.7",
       "title": "JAVDay",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javday.js",
-      "version": "1.0.12"
+      "version": "1.0.13"
     },
     {
       "author": "Mia",
@@ -193,7 +193,7 @@
       "requiredVersion": "0.0.7",
       "title": "iXXX",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-ixxx.js",
-      "version": "1.0.3"
+      "version": "1.0.4"
     },
     {
       "author": "Mia",
@@ -203,7 +203,7 @@
       "requiredVersion": "0.0.7",
       "title": "JavGG",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javgg.js",
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     {
       "author": "Mia",
@@ -213,7 +213,7 @@
       "requiredVersion": "0.0.7",
       "title": "JavMost",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javmost.js",
-      "version": "1.0.2"
+      "version": "1.0.3"
     }
   ]
 }

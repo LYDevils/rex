@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.36",
+  version: "1.4.37",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -15,12 +15,12 @@ var WidgetMetadata = {
   site: "https://www.javrate.com",
   modules: [
     { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored", title: "无码A片", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "demosaic", title: "无码破解", functionName: "load_demosaic", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "home", title: "首页", functionName: "load_home", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new", title: "最新A片", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "best", title: "热门A片", functionName: "load_best", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "无码A片", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "censored", title: "日本A片", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "demosaic", title: "无码破解", functionName: "load_demosaic", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "chinese", title: "国产AV", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "subtitle", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "actors", title: "AV女优", functionName: "load_actors", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
@@ -251,7 +251,20 @@ function labelVersions(items) {
       ? it.title.replace(/^([A-Za-z]{2,10}-\d{2,6})\b/, "$1 " + label)
       : (it.title || "") + " " + label;
   });
-  return list;
+
+  // Mia 2026-12-28: uncensored first in every list (versions all kept,
+  // labeled; stable within each rank so site order is otherwise kept).
+  const rankOf = function (it) {
+    const t = String(it.genreTitle || "") + " " + String(it.title || "") + " " + String(it.id || "");
+    if (/无码中字|無碼.*中字|無碼·中字/.test(t)) return 1;
+    if (/无码|無碼|無修正|uncensored|decensored/i.test(t)) return 0;
+    if (/中文字幕|chinese-subtitle/i.test(t)) return 2;
+    if (/英文字幕|english-subtitle/i.test(t)) return 3;
+    return 4;
+  };
+  return list.map(function (it, i) { return [rankOf(it), i, it]; })
+    .sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]); })
+    .map(function (x) { return x[2]; });
 }
 
 async function loadCatalog(params) {
@@ -1127,7 +1140,7 @@ async function loadDetail(link) {
     const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
     try {
       const found = parseList(await fetchHtml(b + "/search/" + encodeURIComponent(vCode.toLowerCase()), b + "/"), b);
-      const order = { "无码中字版": 0, "无码版": 1, "中文字幕版": 2, "普通版": 3 };
+      const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "普通版": 3 };
       const seenV = {};
       const versionItems = found.filter(function (it) {
         return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(vCode) >= 0;

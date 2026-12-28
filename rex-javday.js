@@ -14,7 +14,7 @@
 var WidgetMetadata = {
   id: "com.mia.javday",
   title: "JAVDay",
-  version: "1.0.12",
+  version: "1.0.13",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 10,
@@ -23,6 +23,7 @@ var WidgetMetadata = {
   site: "https://javday.app",
   modules: [
     { id: "kawakita-saika-v2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-v2", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new-release-v2", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "censored-v2", title: "日本中字", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "chinese-av-v2", title: "国产AV", functionName: "load_chinese_av", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
@@ -131,6 +132,21 @@ async function fixBrokenCovers(items) {
   return items;
 }
 
+// Mia 2026-12-28: uncensored first in every list (versions all kept,
+// labeled; stable within each rank so site order is otherwise kept).
+function sortUncensoredFirst(items) {
+  const rankOf = function (it) {
+    const t = String(it.genreTitle || "") + " " + String(it.title || "") + " " + String(it.id || "");
+    if (/无码中字|無碼.*中字|無碼·中字/.test(t)) return 1;
+    if (/无码|無碼|無修正|uncensored|decensored/i.test(t)) return 0;
+    if (/中文字幕|chinese-subtitle/i.test(t)) return 2;
+    if (/英文字幕|english-subtitle/i.test(t)) return 3;
+    return 4;
+  };
+  return (items || []).map(function (it, i) { return [rankOf(it), i, it]; })
+    .sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]); })
+    .map(function (x) { return x[2]; });
+}
 function parseList(html) {
   const $ = Widget.html.load(html);
   const items = [];
@@ -160,7 +176,7 @@ function parseList(html) {
       durationText: durMatch ? durMatch[0] : undefined, mediaType: "movie"
     });
   });
-  return items;
+  return sortUncensoredFirst(items);
 }
 
 // WordPress-style pagination: /page/2/, /category/<slug>/page/2/
@@ -245,6 +261,7 @@ async function load_kawakita_saika(params) {
   if (!items.length && page === 1) throw new Error("河北彩花列表没有解析到影片：" + url);
   return items;
 }
+async function load_uncensored(params) { return loadCatalog(Object.assign({}, params, { path: "/category/uncensored/" })); }
 async function load_new_release(params) { return loadCatalog(Object.assign({}, params, { path: "/category/new-release/" })); }
 async function load_censored(params) { return loadCatalog(Object.assign({}, params, { path: "/category/censored/" })); }
 async function load_chinese_av(params) { return loadCatalog(Object.assign({}, params, { path: "/category/chinese-av/" })); }

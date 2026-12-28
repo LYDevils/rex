@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.3",
+  version: "1.0.4",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -14,11 +14,11 @@ var WidgetMetadata = {
   site: "https://www.ixxx.com",
   modules: [
     { id: "kawakita-saika-v2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "rating", title: "最高评分", functionName: "load_rating", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "home-v2", title: "首页推荐", functionName: "load_home", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "japanese", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "chinese", title: "中文", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "asian", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "amateur", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "milf", title: "熟女", functionName: "load_milf", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
@@ -95,6 +95,21 @@ function decodeOut(href) {
   return fallback ? fallback[0] : "";
 }
 
+// Mia 2026-12-28: uncensored first in every list (versions all kept,
+// labeled; stable within each rank so site order is otherwise kept).
+function sortUncensoredFirst(items) {
+  const rankOf = function (it) {
+    const t = String(it.genreTitle || "") + " " + String(it.title || "") + " " + String(it.id || "");
+    if (/无码中字|無碼.*中字|無碼·中字/.test(t)) return 1;
+    if (/无码|無碼|無修正|uncensored|decensored/i.test(t)) return 0;
+    if (/中文字幕|chinese-subtitle/i.test(t)) return 2;
+    if (/英文字幕|english-subtitle/i.test(t)) return 3;
+    return 4;
+  };
+  return (items || []).map(function (it, i) { return [rankOf(it), i, it]; })
+    .sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]); })
+    .map(function (x) { return x[2]; });
+}
 function parseList(html) {
   if (/id=["']splash-page["']|age-verification/i.test(html) &&
       html.indexOf("item-link") < 0)
@@ -147,7 +162,7 @@ function parseList(html) {
       durationText: dur || undefined, mediaType: "movie"
     });
   });
-  return items;
+  return sortUncensoredFirst(items);
 }
 
 // Search is a POST form (search_query[query]) whose action is read off the

@@ -7,7 +7,7 @@
 var WidgetMetadata = {
   id: "com.mia.misstv",
   title: "MissTV",
-  version: "1.0.3",
+  version: "1.0.4",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -16,10 +16,10 @@ var WidgetMetadata = {
   site: "https://misstv.mrst.one",
   modules: [
     { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new", title: "新发布", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored", title: "有码", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "uncensored", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "uncensored-leaked", title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new", title: "新发布", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored", title: "有码", functionName: "load_censored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "chinese", title: "中文字幕", functionName: "load_chinese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "amateur", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "hentai", title: "Hentai", functionName: "load_hentai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
@@ -84,7 +84,20 @@ function labelVersions(items) {
       ? it.title.replace(/^([A-Za-z]{2,10}-?\d{2,6})\b/, "$1 " + label)
       : (it.title || "") + " " + label;
   });
-  return list;
+
+  // Mia 2026-12-28: uncensored first in every list (versions all kept,
+  // labeled; stable within each rank so site order is otherwise kept).
+  const rankOf = function (it) {
+    const t = String(it.genreTitle || "") + " " + String(it.title || "") + " " + String(it.id || "");
+    if (/无码中字|無碼.*中字|無碼·中字/.test(t)) return 1;
+    if (/无码|無碼|無修正|uncensored|decensored/i.test(t)) return 0;
+    if (/中文字幕|chinese-subtitle/i.test(t)) return 2;
+    if (/英文字幕|english-subtitle/i.test(t)) return 3;
+    return 4;
+  };
+  return list.map(function (it, i) { return [rankOf(it), i, it]; })
+    .sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]); })
+    .map(function (x) { return x[2]; });
 }
 
 // genre/people click: genreId=/category/<slug> or /censored etc.,
@@ -478,7 +491,7 @@ async function loadDetail(link) {
     const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
     try {
       const found = parseList(await fetchHtml(BASE + "/search?keyword=" + encodeURIComponent(vCode)));
-      const order = { "无码中字版": 0, "无码版": 1, "中文字幕版": 2, "英文字幕版": 3, "普通版": 4 };
+      const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "英文字幕版": 3, "普通版": 4 };
       const seenV = {};
       const versionItems = found.filter(function (it) {
         return it.id !== slug &&

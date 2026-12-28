@@ -3,7 +3,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.32",
+  version: "1.4.33",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -12,13 +12,13 @@ var WidgetMetadata = {
   site: "https://missav.media/cn",
   modules: [
     { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-leak", title: "无码流出", functionName: "load_uncensored_leak", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new", title: "最近更新", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "today-hot", title: "今日热门", functionName: "load_today_hot", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "weekly-hot", title: "本周热门", functionName: "load_weekly_hot", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "monthly-hot", title: "本月热门", functionName: "load_monthly_hot", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "chinese-subtitle", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "release", title: "新作上市", functionName: "load_release", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-leak", title: "无码流出", functionName: "load_uncensored_leak", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "fc2", title: "FC2", functionName: "load_fc2", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "madou", title: "麻豆传媒", functionName: "load_madou", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "vr", title: "VR", functionName: "load_vr", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
@@ -146,7 +146,20 @@ function labelVersions(items) {
       ? it.title.replace(/^([A-Za-z]{2,10}-?\d{2,6})\b/, "$1 " + label)
       : (it.title || "") + " " + label;
   });
-  return list;
+
+  // Mia 2026-12-28: uncensored first in every list (versions all kept,
+  // labeled; stable within each rank so site order is otherwise kept).
+  const rankOf = function (it) {
+    const t = String(it.genreTitle || "") + " " + String(it.title || "") + " " + String(it.id || "");
+    if (/无码中字|無碼.*中字|無碼·中字/.test(t)) return 1;
+    if (/无码|無碼|無修正|uncensored|decensored/i.test(t)) return 0;
+    if (/中文字幕|chinese-subtitle/i.test(t)) return 2;
+    if (/英文字幕|english-subtitle/i.test(t)) return 3;
+    return 4;
+  };
+  return list.map(function (it, i) { return [rankOf(it), i, it]; })
+    .sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]); })
+    .map(function (x) { return x[2]; });
 }
 
 

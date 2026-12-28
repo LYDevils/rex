@@ -15,7 +15,7 @@
 var WidgetMetadata = {
   id: "com.mia.javmost",
   title: "JavMost",
-  version: "1.0.2",
+  version: "1.0.3",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 10,
@@ -24,8 +24,8 @@ var WidgetMetadata = {
   site: "https://www.javmost.ws",
   modules: [
     { id: "kawakita-saika-v3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-release-v3", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "uncensor-v3", title: "无码", functionName: "load_uncensor", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-release-v3", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "censor-v3", title: "有码", functionName: "load_censor", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "best-rated-v3", title: "最佳评分", functionName: "load_best_rated", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
@@ -169,6 +169,21 @@ function pickCover($, a, container) {
 // 番号-style code. Index links (/star/, /category/, /maker/,
 // /director/, /code/, /page/, /censor/, ...) are multi-segment or
 // code-less, so they never qualify; INDEX_SEGMENTS guards the rest.
+// Mia 2026-12-28: uncensored first in every list (versions all kept,
+// labeled; stable within each rank so site order is otherwise kept).
+function sortUncensoredFirst(items) {
+  const rankOf = function (it) {
+    const t = String(it.genreTitle || "") + " " + String(it.title || "") + " " + String(it.id || "");
+    if (/无码中字|無碼.*中字|無碼·中字/.test(t)) return 1;
+    if (/无码|無碼|無修正|uncensored|decensored/i.test(t)) return 0;
+    if (/中文字幕|chinese-subtitle/i.test(t)) return 2;
+    if (/英文字幕|english-subtitle/i.test(t)) return 3;
+    return 4;
+  };
+  return (items || []).map(function (it, i) { return [rankOf(it), i, it]; })
+    .sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]); })
+    .map(function (x) { return x[2]; });
+}
 function parseList(html) {
   const $ = Widget.html.load(html);
   const items = [];
@@ -201,7 +216,7 @@ function parseList(html) {
       durationText: durMatch ? durMatch[0] : undefined, mediaType: "movie"
     });
   });
-  return items;
+  return sortUncensoredFirst(items);
 }
 
 // WordPress-style pagination guess: /page/2/, /uncensor/page/2/,

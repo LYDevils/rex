@@ -4,7 +4,7 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.16",
+  version: "1.0.17",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -13,6 +13,7 @@ var WidgetMetadata = {
   site: "https://jable.space",
   modules: [
     { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored", title: "无码解放", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "latest-updates", title: "最近更新", functionName: "load_latest", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "hot", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "chinese-subtitle", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
@@ -23,7 +24,6 @@ var WidgetMetadata = {
     { id: "sex-only", title: "直接开啪", functionName: "load_sex_only", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "insult", title: "凌辱快感", functionName: "load_insult", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "private-cam", title: "盗摄偷拍", functionName: "load_private_cam", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "无码解放", functionName: "load_uncensored", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "pov", title: "男友视角", functionName: "load_pov", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "groupsex", title: "多P群交", functionName: "load_groupsex", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "lesbian", title: "女同欢愉", functionName: "load_lesbian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
@@ -73,6 +73,21 @@ async function fetchHtml(url, referer) {
   throw lastErr || new Error(CF_MSG);
 }
 
+// Mia 2026-12-28: uncensored first in every list (versions all kept,
+// labeled; stable within each rank so site order is otherwise kept).
+function sortUncensoredFirst(items) {
+  const rankOf = function (it) {
+    const t = String(it.genreTitle || "") + " " + String(it.title || "") + " " + String(it.id || "");
+    if (/无码中字|無碼.*中字|無碼·中字/.test(t)) return 1;
+    if (/无码|無碼|無修正|uncensored|decensored/i.test(t)) return 0;
+    if (/中文字幕|chinese-subtitle/i.test(t)) return 2;
+    if (/英文字幕|english-subtitle/i.test(t)) return 3;
+    return 4;
+  };
+  return (items || []).map(function (it, i) { return [rankOf(it), i, it]; })
+    .sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]); })
+    .map(function (x) { return x[2]; });
+}
 function parseList(html) {
   const $ = Widget.html.load(html);
   const items = [];
@@ -94,7 +109,7 @@ function parseList(html) {
       durationText: durText || undefined, mediaType: "movie"
     });
   });
-  return items;
+  return sortUncensoredFirst(items);
 }
 
 // Pagination is path-based: /latest-updates/2/, /hot/2/, /categories/<slug>/2/
@@ -676,7 +691,7 @@ async function loadDetail(link) {
     const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
     try {
       const found = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(vCode.toLowerCase()) + "/"));
-      const order = { "无码中字版": 0, "无码版": 1, "中文字幕版": 2, "普通版": 3 };
+      const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "普通版": 3 };
       const seenV = {};
       const versionItems = found.filter(function (it) {
         return it.id !== slug && ((it.title || "") + " " + (it.id || "") + " " + (it.link || "")).toUpperCase().indexOf(vCode) >= 0;

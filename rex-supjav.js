@@ -9,7 +9,7 @@
 var WidgetMetadata = {
   id: "com.mia.supjav",
   title: "SupJav",
-  version: "1.0.2",
+  version: "1.0.3",
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "SupJav 公开页面列表、搜索与播放",
@@ -17,12 +17,12 @@ var WidgetMetadata = {
   site: "https://supjav.com",
   modules: [
     { id: "latest", title: "最新", functionName: "load_latest", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored", title: "无码", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "reducing-mosaic", title: "马赛克破解", functionName: "load_reducing_mosaic", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "popular", title: "热门", functionName: "load_popular", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "censored", title: "有码", functionName: "load_censored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored", title: "无码", functionName: "load_uncensored", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "chinese-subtitles", title: "中文字幕", functionName: "load_chinese_subtitles", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "english-subtitles", title: "英文字幕", functionName: "load_english_subtitles", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "reducing-mosaic", title: "马赛克破解", functionName: "load_reducing_mosaic", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "amateur", title: "素人", functionName: "load_amateur", type: "video", params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", params: [] }
   ],
@@ -117,7 +117,20 @@ function labelVersions(items) {
     if ((it.title || "").indexOf(label) >= 0) return;
     it.title = it.title.replace(/\b([A-Za-z]{2,10}-\d{2,6})\b/, "$1 " + label);
   });
-  return list;
+
+  // Mia 2026-12-28: uncensored first in every list (versions all kept,
+  // labeled; stable within each rank so site order is otherwise kept).
+  const rankOf = function (it) {
+    const t = String(it.genreTitle || "") + " " + String(it.title || "") + " " + String(it.id || "");
+    if (/无码中字|無碼.*中字|無碼·中字/.test(t)) return 1;
+    if (/无码|無碼|無修正|uncensored|decensored/i.test(t)) return 0;
+    if (/中文字幕|chinese-subtitle/i.test(t)) return 2;
+    if (/英文字幕|english-subtitle/i.test(t)) return 3;
+    return 4;
+  };
+  return list.map(function (it, i) { return [rankOf(it), i, it]; })
+    .sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]); })
+    .map(function (x) { return x[2]; });
 }
 function versionLabel(text) {
   const t = String(text || "");
@@ -367,7 +380,7 @@ async function loadResource(params) {
     try {
       const items = parseList(await fetchHtml(BASE + "/?s=" +
         encodeURIComponent(cp.code)));
-      const wantSub = /中文字幕|中文|中字/.test(cp.hay), wantUnc = /無碼|无码|uncensored/i.test(cp.hay);
+      const wantSub = /中文字幕|中文|中字/.test(cp.hay), wantUnc = !(/有碼|有码/.test(cp.hay) && !/無碼|无码|uncensored/i.test(cp.hay)) /* default: uncensored first */;
       const hits = items.filter(function (it) {
         return (it.title || "").toUpperCase().indexOf(cp.code) >= 0;
       }).map(function (it) {
@@ -621,7 +634,7 @@ async function loadDetail(link) {
     try {
       const found = parseList(await fetchHtml(BASE + "/?s=" +
         encodeURIComponent(vCode)));
-      const order = { "无码中字版": 0, "无码版": 1, "中文字幕版": 2, "普通版": 3 };
+      const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "普通版": 3 };
       const seenV = {};
       const versionItems = found.filter(function (it) {
         return it.id !== slug && (it.title || "").toUpperCase().indexOf(vCode) >= 0;
