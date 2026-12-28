@@ -1,0 +1,595 @@
+// Rex module: RedTube (https://www.redtube.com) - public pages only
+var WidgetMetadata = {
+  id: "com.mia.redtube",
+  title: "RedTube",
+  version: "1.0.13",
+  detailCacheDuration: 10,
+  requiredVersion: "0.0.7",
+  contentType: "video",
+  description: "RedTube 公开页面列表、搜索与播放",
+  author: "Mia",
+  site: "https://www.redtube.com",
+  modules: [
+    { id: "kawakita-saika", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "asian", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "japanese", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new", title: "最新", functionName: "load_new", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hot", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "most-viewed", title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "top-rated", title: "最高评分", functionName: "load_top_rated", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "longest", title: "最长", functionName: "load_longest", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "milf", title: "熟女", functionName: "load_milf", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-tits", title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pov", title: "主视角", functionName: "load_pov", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lesbian", title: "女同", functionName: "load_lesbian", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hentai", title: "里番", functionName: "load_hentai", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cosplay", title: "角色扮演", functionName: "load_cosplay", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "creampie", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hd", title: "高清", functionName: "load_hd", type: "video", cacheDuration: 10, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
+  ],
+  search: { id: "search", title: "搜索", functionName: "search", cacheDuration: 10,
+    params: [{ name: "page", title: "页码", type: "page" }] }
+};
+
+var BASE = "https://www.redtube.com";
+var SITE_TITLE = "RedTube";
+var CACHE_NS = "redtube:streams:";
+var HOST_RE = /^https?:\/\/([a-z0-9-]+\.)?redtube\.com\//i;
+
+function searchUrl(kw, page) {
+  return BASE + "/?search=" + encodeURIComponent(kw) + (page > 1 ? "&page=" + page : "");
+}
+function detailId(link) {
+  const m = String(link).match(/redtube\.com\/(\d+)/i);
+  return m ? m[1] : link;
+}
+
+function parseList(html) {
+  const $ = Widget.html.load(html);
+  const items = [];
+  const seen = {};
+  function push(href, title, cover, dur) {
+    const m = String(href || "").match(/^\/(\d+)\/?(?:[?#]|$)/) ||
+              String(href || "").match(/redtube\.com\/(\d+)\/?(?:[?#]|$)/i);
+    if (!m || seen[m[1]] || !title) return;
+    seen[m[1]] = 1;
+    cover = absUrl(cover);
+    items.push({
+      id: m[1], type: "url", link: BASE + "/" + m[1],
+      title: title, posterPath: cover, coverUrl: cover,
+      durationText: dur || undefined, mediaType: "movie",
+      // pix-cdn77 signed covers 403 without a Referer (black posters);
+      // Rex sends item customHeaders with poster/image loading.
+      customHeaders: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] }
+    });
+  }
+  $("[data-testid='video-box']").each(function () {
+    const card = $(this);
+    const a = card.find("a.video-title-text, a.tm_video_title").first();
+    const img = card.find("img").first();
+    const title = (a.text() || a.attr("title") || img.attr("alt") || "").trim();
+    push(a.attr("href") || card.find("a[href]").first().attr("href"), title,
+      img.attr("data-src") || img.attr("data-o_thumb") || img.attr("src"),
+      card.find(".tm_video_duration").first().text().trim());
+  });
+  if (!items.length) {
+    $("a[href]").each(function () {
+      const a = $(this);
+      const img = a.find("img").first();
+      push(a.attr("href"), (a.attr("title") || img.attr("alt") || "").trim(),
+        img.attr("data-src") || img.attr("src"), "");
+    });
+  }
+  return items;
+}
+
+var HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36",
+  "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"
+};
+
+async function fetchHtml(url) {
+  const r = await Widget.http.get(url, { headers: HEADERS });
+  return typeof r.data === "string" ? r.data : String(r.data || "");
+}
+
+function absUrl(u) {
+  u = String(u || "").replace(/&amp;/g, "&").trim();
+  if (!u || u.indexOf("data:") === 0) return "";
+  if (/^https?:\/\//i.test(u)) return u;
+  if (u.indexOf("//") === 0) return "https:" + u;
+  return BASE + (u.charAt(0) === "/" ? u : "/" + u);
+}
+
+function pageUrl(path, page) {
+  if (page <= 1) return BASE + path;
+  return BASE + path + (path.indexOf("?") >= 0 ? "&page=" : "?page=") + page;
+}
+
+
+// Rex genre/peoples click: detail page uses genreItems/peoples id to open a
+// list; the list entry receives genreId/peopleId params, NOT loadDetail(link).
+// Ids are site paths; legacy forms (bare slug, "tags:<slug>", full URL) are
+// also accepted. No fallback to the entry's own list: unresolvable/empty
+// throws instead of showing wrong or empty content.
+function hasFilterParams(params) {
+  if (!params) return false;
+  return !!(params.genreId || params.genre_id || params.genre ||
+    params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
+}
+function filterValue(params) {
+  const pick = function (v) {
+    if (v && typeof v === "object") return v.id || v.title || "";
+    return v || "";
+  };
+  const g = pick(params.genreId || params.genre_id || params.genre);
+  if (g) return { kind: "genre", value: String(g).trim() };
+  const p = pick(params.peopleId || params.people_id || params.people ||
+    params.personId || params.actorId);
+  if (p) return { kind: "people", value: String(p).trim() };
+  return null;
+}
+function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+async function loadFilterList(params) {
+  const url = resolveFilterUrl(params);
+  const items = parseList(await fetchHtml(url));
+  if (!items.length) throw new Error("该分类/作者页面没有解析到影片：" + url);
+  return items;
+}
+
+function resolveFilterUrl(params) {
+  const f = filterValue(params);
+  if (!f) throw new Error("无法识别的分类/作者标识");
+  const page = Number(params.page) || 1;
+  let v = f.value.replace(/^https?:\/\/[^/]+/i, "");
+  let path = "";
+  let m;
+  if ((m = v.match(/^\/(?:search_result\.php|searches\.html|search|video\/search)?\?(?:[^#]*&)?(?:search_id|q|search|keyword)=([^&#]+)/i))) path = "/?search=" + m[1];
+  else if (/^(?:无码|無碼|有码|有碼|中文字幕|uncensored|censored|chinese subtitle)$/i.test(v)) path = "/?search=" + encodeURIComponent(v);
+  else if (/^\/(amateur|pornstar|channels|users|model)\/[^/?#]+\/?$/i.test(v)) path = v;
+  else if (/^\/redtube\/[^/?#]+\/?$/i.test(v)) path = v;
+  else if (/^\/\?search=/i.test(v)) path = v;
+  else if ((m = v.match(/^(?:c|category)[:\/](.+)$/i))) path = "/redtube/" + m[1];
+  else if ((m = v.match(/^(?:tag|genre)[:\/](.+)$/i))) path = "/?search=" + encodeURIComponent(m[1]);
+  else if ((m = v.match(/^(amateur|pornstar|channels|users|model)[:\/](.+)$/i))) path = "/" + m[1].toLowerCase() + "/" + m[2];
+  else if ((m = v.match(/^(?:people|person|actor)[:\/](.+)$/i))) path = "/pornstar/" + m[1];
+  else if (v.charAt(0) !== "/") {
+    path = f.kind === "people" ? "/pornstar/" + v : "/redtube/" + v;
+  }
+  if (!path) throw new Error("无法识别的分类/作者标识：" + f.value);
+  return pageUrl(encodeURI(safeDecode(path)), page);
+}
+
+async function loadCatalog(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
+  const page = Number(params.page) || 1;
+  return parseList(await fetchHtml(pageUrl(params.path, page)));
+}
+
+async function load_new(params) { return loadCatalog(Object.assign({}, params, { path: "/" })); }
+async function load_hot(params) { return loadCatalog(Object.assign({}, params, { path: "/hot" })); }
+async function load_most_viewed(params) { return loadCatalog(Object.assign({}, params, { path: "/mostviewed" })); }
+async function load_top_rated(params) { return loadCatalog(Object.assign({}, params, { path: "/top" })); }
+async function load_longest(params) { return loadCatalog(Object.assign({}, params, { path: "/longest" })); }
+async function load_asian(params) { return loadCatalog(Object.assign({}, params, { path: "/redtube/asian" })); }
+async function load_japanese(params) { return loadCatalog(Object.assign({}, params, { path: "/redtube/japanese" })); }
+async function load_amateur(params) { return loadCatalog(Object.assign({}, params, { path: "/redtube/amateur" })); }
+async function load_milf(params) { return loadCatalog(Object.assign({}, params, { path: "/redtube/milf" })); }
+async function load_big_tits(params) { return loadCatalog(Object.assign({}, params, { path: "/redtube/bigtits" })); }
+async function load_pov(params) { return loadCatalog(Object.assign({}, params, { path: "/redtube/pov" })); }
+async function load_lesbian(params) { return loadCatalog(Object.assign({}, params, { path: "/redtube/lesbian" })); }
+async function load_hentai(params) { return loadCatalog(Object.assign({}, params, { path: "/redtube/hentai" })); }
+async function load_cosplay(params) { return loadCatalog(Object.assign({}, params, { path: "/redtube/cosplay" })); }
+async function load_creampie(params) { return loadCatalog(Object.assign({}, params, { path: "/redtube/creampie" })); }
+async function load_hd(params) { return loadCatalog(Object.assign({}, params, { path: "/redtube/hd" })); }
+
+// Rex passes the search term as params.keyword, but other clients may use
+// query/q/search/etc.; accept all of them (and a bare string) so search
+// never silently returns empty for a valid term.
+function searchKeyword(params) {
+  if (!params) return "";
+  if (typeof params === "string") return params.trim();
+  const fields = ["keyword", "keywords", "query", "q", "search", "key", "term", "text", "name", "title"];
+  for (let i = 0; i < fields.length; i++) {
+    let v = params[fields[i]];
+    if (v && typeof v === "object") v = v.keyword || v.query || v.title || v.name || v.id || "";
+    if (v !== undefined && v !== null && String(v).trim()) return String(v).trim();
+  }
+  return "";
+}
+
+
+// 河北彩花入口: fixed search keyword; genre/people taps still take
+// precedence because search() checks filter params first.
+async function load_kawakita_saika(params) {
+  return search(Object.assign({}, params, { keyword: "Saika Kawakita" }));
+}
+
+async function search(params) {
+  if (hasFilterParams(params)) return loadFilterList(params);
+  const kw = searchKeyword(params);
+  if (!kw) return [];
+  const page = Number(params.page) || 1;
+  return parseList(await fetchHtml(searchUrl(kw, page)));
+}
+
+// --- playback sources: mediaDefinitions in detail page (Aylo player config) ---
+// Direct entries carry per-quality HLS urls; "remote" entries point to a
+// JSON endpoint (/media/hls, /media/mp4, /video/get_media) listing qualities.
+function mediaDefinitions(html) {
+  const re = /"?mediaDefinitions"?\s*[:=]\s*\[/g;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    const start = html.indexOf("[", m.index);
+    let depth = 0, quote = "", esc = false, end = -1;
+    for (let i = start; i < html.length; i++) {
+      const ch = html.charAt(i);
+      if (quote) {
+        if (esc) esc = false;
+        else if (ch === "\\") esc = true;
+        else if (ch === quote) quote = "";
+        continue;
+      }
+      if (ch === '"' || ch === "'") quote = ch;
+      else if (ch === "[") depth++;
+      else if (ch === "]" && --depth === 0) { end = i; break; }
+    }
+    if (end < 0) continue;
+    try {
+      const arr = JSON.parse(html.slice(start, end + 1));
+      if (Array.isArray(arr) && arr.some(function (x) { return x && x.videoUrl; })) return arr;
+    } catch (e) {}
+  }
+  return [];
+}
+
+function qualityOf(item, url) {
+  let q = item && item.quality;
+  if (Array.isArray(q)) q = q[0];
+  q = Number(q) || Number(item && item.height) || 0;
+  if (!q) {
+    const m = String(url || "").match(/(2160|1440|1080|720|480|360|240)[pP]/);
+    if (m) q = Number(m[1]);
+  }
+  return q;
+}
+
+async function resolveStreams(html, link) {
+  const entries = [];
+  function add(url, item) {
+    url = absUrl(String(url || "").replace(/\\\//g, "/"));
+    if (!url || !/\.(m3u8|mp4)(\?|$)/i.test(url)) return;
+    const format = /\.m3u8(\?|$)/i.test(url) ? "hls" : "mp4";
+    entries.push({ url: url, q: qualityOf(item, url), f: format, d: !!(item && item.defaultQuality) });
+  }
+  const defs = mediaDefinitions(html);
+  for (let i = 0; i < defs.length; i++) {
+    const item = defs[i];
+    if (!item || !item.videoUrl) continue;
+    if (item.remote) {
+      try {
+        const r = await Widget.http.get(absUrl(item.videoUrl), {
+          headers: Object.assign({}, HEADERS, { "Accept": "application/json,text/plain,*/*", "Referer": link })
+        });
+        let payload = r && r.data !== undefined ? r.data : r;
+        if (typeof payload === "string") { try { payload = JSON.parse(payload); } catch (e) { payload = []; } }
+        if (Array.isArray(payload)) payload.forEach(function (sub) { if (sub && sub.videoUrl) add(sub.videoUrl, sub); });
+      } catch (e) {}
+    } else {
+      add(item.videoUrl, item);
+    }
+  }
+  if (!entries.length) {
+    const re = /https?:\/\/[^\s'"<>\\]+\.m3u8[^\s'"<>\\]*/g;
+    let m;
+    while ((m = re.exec(html.replace(/\\\//g, "/"))) !== null) {
+      if (/preview|mediabook|thumb/i.test(m[0])) continue;
+      add(m[0], null);
+    }
+  }
+  // HLS qualities only when available (MP4 duplicates the same qualities).
+  const hls = entries.filter(function (e) { return e.f === "hls"; });
+  const pool = hls.length ? hls : entries;
+  const byQ = {};
+  pool.forEach(function (e) { if (!byQ[e.q] || e.d) byQ[e.q] = e; });
+  return Object.keys(byQ).map(function (k) { return byQ[k]; })
+    .sort(function (a, b) { return b.q - a.q; });
+}
+
+function pickDefault(streams) {
+  for (let i = 0; i < streams.length; i++) if (streams[i].d) return streams[i];
+  for (let i = 0; i < streams.length; i++) if (streams[i].q === 720) return streams[i];
+  return streams[0];
+}
+
+function cacheStreams(link, streams, briefName) {
+  try { Widget.storage.set(CACHE_NS + link, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
+}
+// Rex may pass the detail videoUrl (CDN playlist) as loadResource link
+// instead of the detail URL; cache under stream URLs too so only this
+// module (which cached them) answers for its own playlist.
+function cacheStreamUrls(streams, briefName) {
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set(CACHE_NS + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {} } });
+}
+function cachedEntry(link) {
+  try {
+    const raw = Widget.storage.get(CACHE_NS + link);
+    if (!raw) return null;
+    const o = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+  } catch (e) {}
+  return null;
+}
+function cachedStreams(link) { const o = cachedEntry(link); return o ? o.streams : null; }
+
+// Full synopsis for the resource name (description stays the quality
+// group key), aligned with MissAV/JavRate: own/cached answers carry it
+// too, not just a bare site name. No 番号 system here, so no cross-site
+// answering -- foreign links still return [].
+// Rex also parses quality tokens out of the resource NAME: a "4K"/"1080P"
+// in the title/tags would make every tier classify as that quality,
+// swallowing the other groups in the player filter. Strip quality tokens
+// from the brief so description stays the only group key.
+function sanitizeBrief(s) {
+  return String(s || "")
+    .replace(/\b(8K|4K|2K|UHD|QHD|FHD|HD|(?:2160|1440|1080|720|576|480|360|240|144)P\d{0,2})\b/gi, "")
+    .replace(/[\[(【]\s*[\])】]/g, "")
+    .replace(/：[ \t]+/g, "：")
+    .replace(/：[、,，]\s*/g, "：")
+    .replace(/[、,，]\s*(?=[、,，\n]|$)/g, "")
+    .replace(/([、,，])\s*\1+/g, "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/：\s*\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]+\n/g, "\n").trim();
+}
+function briefFromDetail(title, desc, extra, genreItems) {
+  extra = extra || {};
+  const lines = [];
+  title = cleanText(title);
+  desc = cleanText(String(desc || "").replace(/https?:\/\/\S+/g, ""));
+  if (title) lines.push("标题：" + title);
+  const peoples = extra.peoples || [];
+  const authors = peoples.filter(function (x) { return x.role !== "演员"; })
+    .map(function (x) { return x.title; }).filter(Boolean);
+  const actors = peoples.filter(function (x) { return x.role === "演员"; })
+    .map(function (x) { return x.title; }).filter(Boolean);
+  if (authors.length) lines.push("作者：" + authors.join("、"));
+  if (actors.length) lines.push("演员：" + actors.join("、"));
+  if (extra.releaseDate) lines.push("发布日期：" + extra.releaseDate);
+  const dur = secToDurText(extra.duration);
+  if (dur) lines.push("时长：" + dur);
+  const meta = extra.lines || [];
+  meta.forEach(function (l) { if (/^(观看|点赞|好评率)：/.test(l)) lines.push(l); });
+  if (extra.views && !meta.some(function (l) { return l.indexOf("观看：") === 0; }))
+    lines.push("观看：" + extra.views);
+  if (extra.rating && !meta.some(function (l) { return l.indexOf("好评率：") === 0; }))
+    lines.push("评分：" + extra.rating);
+  const tags = (genreItems || extra.genreItems || [])
+    .map(function (g) { return g.title; }).filter(Boolean);
+  if (tags.length) lines.push("标签：" + tags.join("、"));
+  if (desc && desc !== title) lines.push("简介：" + desc);
+  return sanitizeBrief(SITE_TITLE + (lines.length ? "\n" + lines.join("\n") : ""));
+}
+function briefFromHtml(html, link) {
+  try {
+    const $d = Widget.html.load(html);
+    const title = $d("meta[property='og:title']").attr("content") || $d("h1").first().text() || "";
+    const desc = $d("meta[property='og:description']").attr("content") || "";
+    const extra = detailExtra(html, $d, detailId(link));
+    return briefFromDetail(title, desc, extra, frontGenreItems([title, desc].concat(extra.genreItems.map(function (g) { return g.title; })).join(" "), extra.genreItems));
+  } catch (e) { return SITE_TITLE; }
+}
+
+// Playback resources: one entry per quality, Rex groups/filters by
+// description (720P/480P/360P); name carries the full brief above.
+async function loadResource(params) {
+  const link = String((params && params.link) || "");
+  const entry = cachedEntry(link);
+  const isOwn = HOST_RE.test(link);
+  if (!isOwn && !entry) return [];
+  let streams = entry ? entry.streams : null;
+  let briefName = sanitizeBrief(entry ? entry.briefName : "");
+  if (isOwn && (!streams || !briefName)) {
+    // Own detail link: fetch once for streams and/or brief (cache entries
+    // from before this change have no briefName, so a hit may lack it).
+    try {
+      const html = await fetchHtml(link);
+      if (!streams) streams = await resolveStreams(html, link);
+      if (!briefName) briefName = briefFromHtml(html, link);
+      if (streams && streams.length) { cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName); }
+    } catch (e) {}
+  }
+  if (!streams) streams = [];
+  if (!briefName) {
+    // Cached CDN answer with no stored brief and no detail link to
+    // refetch (no 番号 to search by): fall back to Rex's title hint.
+    const hint = cleanText((params && (params.seriesName || params.episodeName)) || "");
+    if (hint && !/^https?:\/\//i.test(hint) && sanitizeBrief(hint))
+      briefName = sanitizeBrief(SITE_TITLE + "\n标题：" + hint);
+  }
+  return streams.map(function (s) {
+    return { name: briefName || SITE_TITLE, url: s.url,
+      description: s.q ? s.q + "P" : "自动画质",
+      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" };
+  });
+}
+
+// --- detail enrichment helpers (extra parsing is best-effort: failures degrade
+// to the plain detail instead of breaking playback) ---
+function cleanText(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
+function durTextToSec(t) {
+  const m = String(t || "").match(/(?:(\d+):)?(\d{1,2}):(\d{2})/);
+  return m ? (Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3])) : 0;
+}
+function secToDurText(sec) {
+  sec = Math.round(Number(sec) || 0);
+  if (!sec) return "";
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  const p = function (n) { return (n < 10 ? "0" : "") + n; };
+  return h ? h + ":" + p(m) + ":" + p(s) : m + ":" + p(s);
+}
+function isoDurToSec(s) {
+  const m = String(s || "").match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?/);
+  return m ? Math.round(Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0)) : 0;
+}
+function ldVideo($) {
+  let out = null;
+  $("script[type='application/ld+json']").each(function () {
+    if (out) return;
+    try {
+      const o = JSON.parse($(this).text());
+      const arr = Array.isArray(o) ? o : [o];
+      for (let i = 0; i < arr.length; i++) {
+        const x = arr[i];
+        if (x && (x.uploadDate || x.datePublished || x.duration ||
+            x.interactionStatistic || x.interactionCount)) { out = x; break; }
+      }
+    } catch (e) {}
+  });
+  return out;
+}
+function fmtCount(n) {
+  n = Number(n);
+  return isFinite(n) && n > 0 ? String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "";
+}
+
+// Front genre tags (无码/有码/中文字幕) derived from title/description/tag
+// text, prepended to genreItems in that order. 无码/有码 are mutually
+// exclusive with 无码 winning ("uncensored" is checked first since it
+// contains "censored"); existing items for the same concept are dropped to
+// avoid duplicates. Ids are site search paths, so clicking one opens a
+// search list through loadFilterList/resolveFilterUrl.
+function frontGenreItems(text, existing) {
+  const t = String(text || "");
+  const uncensored = /无码|無碼|uncensored/i.test(t);
+  const censored = !uncensored && /有码|有碼|censored/i.test(t);
+  const subtitle = /中文字幕|中文|字幕|chinese[\s_-]*subtitle|subtitle[\s_-]*chinese|zh[-_]hant/i.test(t);
+  const front = [];
+  if (uncensored) front.push({ id: "/?search=uncensored", title: "无码" });
+  else if (censored) front.push({ id: "/?search=censored", title: "有码" });
+  if (subtitle) front.push({ id: "/?search=" + encodeURIComponent("chinese subtitle"), title: "中文字幕" });
+  if (!front.length) return existing || [];
+  const rest = (existing || []).filter(function (g) {
+    const name = String((g && g.title) || "");
+    if ((uncensored || censored) && /无码|無碼|有码|有碼|uncensored|censored/i.test(name)) return false;
+    if (subtitle && /中文字幕|中文|字幕|chinese[\s_-]*subtitle|subtitle[\s_-]*chinese|zh[-_]hant/i.test(name)) return false;
+    return true;
+  });
+  return front.concat(rest).slice(0, 24);
+}
+
+function detailExtra(html, $, id) {
+  const extra = { peoples: [], genreItems: [], relatedItems: [], lines: [] };
+  try {
+    const ld = ldVideo($) || {};
+    const seenPeople = {};
+    const addPerson = function (href, name, avatar, role) {
+      const pm = String(href || "").match(/\/(amateur|pornstar|channels|users|model)\/([^/?#]+)/);
+      name = cleanText(name);
+      if (!pm || !name || seenPeople[pm[2]]) return;
+      seenPeople[pm[2]] = 1;
+      const p = { id: "/" + pm[1] + "/" + pm[2], title: name, role: role };
+      if (avatar) p.avatar = absUrl(avatar);
+      extra.peoples.push(p);
+    };
+    const upA = $(".video-infobox-uploader-name a").first();
+    addPerson(upA.attr("href"), upA.text(),
+      $(".video-infobox-uploader-avatar").first().attr("src"), "上传者");
+    $(".video-infobox-ps a[href*='/pornstar/']").each(function () {
+      const a = $(this);
+      addPerson(a.attr("href"), a.text(), a.find("img").first().attr("src"), "演员");
+    });
+    // Category + tag pills under the player.
+    const seenGenre = {};
+    $("#video_tags_carousel a").each(function () {
+      const a = $(this);
+      const href = a.attr("href") || "";
+      const name = cleanText(a.text());
+      const cat = href.match(/\/redtube\/([^/?#]+)/);
+      const hp = href.replace(/^https?:\/\/[^/]+/i, "");
+      const gid = cat ? "/redtube/" + cat[1]
+        : (hp && hp !== "#" ? hp : "/?search=" + encodeURIComponent(name));
+      if (!name || seenGenre[gid]) return;
+      seenGenre[gid] = 1;
+      extra.genreItems.push({ id: gid, title: name });
+    });
+    extra.genreItems = extra.genreItems.slice(0, 24);
+    if (ld.uploadDate) extra.releaseDate = String(ld.uploadDate).slice(0, 10);
+    if (!extra.releaseDate) {
+      const dm = cleanText($(".video-infobox-date-added").first().text())
+        .match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),\s*(\d{4})/);
+      if (dm) {
+        const months = { Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06",
+          Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12" };
+        extra.releaseDate = dm[3] + "-" + months[dm[1]] + "-" + (dm[2].length < 2 ? "0" : "") + dm[2];
+      }
+    }
+    extra.duration = Number($("meta[property='og:video:duration']").attr("content")) ||
+      isoDurToSec(ld.duration);
+    const views = Number(ld.interactionCount) || 0;
+    const percent = Number($(".rating_percent").first().attr("data-percent")) || 0;
+    if (percent > 0) { extra.ratingPercent = percent; extra.rating = Math.round(percent) / 10; }
+    if (extra.peoples.length) extra.lines.push("作者：" + extra.peoples[0].title);
+    if (extra.releaseDate) extra.lines.push("发布日期：" + extra.releaseDate);
+    const viewText = cleanText($("[data-testid='video-view-count']").first().text());
+    if (views) extra.lines.push("观看：" + fmtCount(views));
+    else if (viewText) extra.lines.push("观看：" + viewText.replace(/\s*views?$/i, ""));
+    if (extra.ratingPercent) extra.lines.push("好评率：" + extra.ratingPercent + "%");
+    extra.relatedItems = parseList(html).filter(function (x) { return x.id !== id; }).slice(0, 24);
+  } catch (e) {}
+  return extra;
+}
+
+async function loadDetail(link) {
+  const html = await fetchHtml(link);
+  const $ = Widget.html.load(html);
+  const id = detailId(link);
+  const title = ($("meta[property='og:title']").attr("content") || $("h1").first().text() || id).trim();
+  const cover = absUrl($("meta[property='og:image']").attr("content") || "");
+  const desc = ($("meta[property='og:description']").attr("content") || "").trim();
+  const streams = await resolveStreams(html, link);
+  if (!streams.length) throw new Error("未找到播放源（可能需要登录、地区限制或站点结构已变化）");
+  const main = pickDefault(streams);
+  const extra = detailExtra(html, $, id);
+  const description = [extra.lines.join("\n"), desc].filter(Boolean).join("\n\n");
+  // One season per quality tier (season = tier index, episode 1); loadResource kept.
+  const detail = {
+    id: id, type: "url", link: link, title: title,
+    posterPath: cover, coverUrl: cover, backdropPaths: cover ? [cover] : [],
+    description: description, mediaType: "movie",
+    videoUrl: main.url, playerType: "app",
+    customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
+    episodeItems: (function () {
+      var seen = {}, tiers = streams.filter(function (s) { if (!s.q || seen[s.q]) return false; seen[s.q] = 1; return true; })
+        .sort(function (x, y) { return y.q - x.q; });
+      return (tiers.length ? tiers : [main]).map(function (s, i) {
+        return {
+          id: id + "-1" + (s.q ? "-" + s.q : ""), type: "url", link: link,
+          title: s.q ? "正片 " + s.q + "P" : "正片",
+          season: i + 1, episode: 1, videoUrl: s.url, playerType: "app",
+          posterPath: cover, coverUrl: cover,
+          customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
+        };
+      });
+    })()
+  };
+  if (extra.peoples.length) detail.peoples = extra.peoples;
+  const genreItems = frontGenreItems(
+    [title, desc].concat(extra.genreItems.map(function (g) { return g.title; })).join(" "),
+    extra.genreItems);
+  if (genreItems.length) {
+    detail.genreItems = genreItems;
+    detail.genreTitle = genreItems.map(function (g) { return g.title; }).join(" · ");
+  }
+  if (extra.relatedItems.length) detail.relatedItems = extra.relatedItems;
+  if (extra.releaseDate) detail.releaseDate = extra.releaseDate;
+  if (extra.rating) detail.rating = extra.rating;
+  if (extra.duration) { detail.duration = extra.duration; detail.durationText = secToDurText(extra.duration); }
+  const briefName = briefFromDetail(title, desc, extra, genreItems);
+  cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName);
+  return detail;
+}
