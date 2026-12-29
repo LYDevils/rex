@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.12",
+  version: "1.0.13",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -173,9 +173,11 @@ function parseList(html) {
 // truncation when a merged (or single) page already holds >=50.
 var LIST_PAGES = 2;
 var LIST_TIMEOUT_MS = 30000;
-function withTimeout(promise, ms) {
+function withTimeout(promise, ms, label) {
   return Promise.race([promise, new Promise(function (_, reject) {
-    setTimeout(function () { reject(new Error("列表请求超时")); }, ms);
+    setTimeout(function () {
+      reject(new Error((label || "列表请求") + "超时"));
+    }, ms);
   })]);
 }
 function mergeListPages(results) {
@@ -645,22 +647,29 @@ function collector(referer) {
 async function extractMediaDefinitions(html, pageUrl, col) {
   var defs = scriptJson(html, /"?mediaDefinitions"?\s*[:=]\s*(?=\[)/g) || [];
   if (!Array.isArray(defs)) defs = [];
-  for (var i = 0; i < defs.length; i++) {
-    var item = defs[i];
-    if (!item || !item.videoUrl) continue;
+  // Remote definitions fetched in parallel, each capped at 8s and
+  // degrading to nothing (was serial, no timeout: HLS+MP4 endpoint
+  // latencies stacked before 起播). Added back in definition order.
+  var remoteResults = await Promise.all(defs.map(async function (item) {
+    if (!item || !item.videoUrl || !item.remote) return null;
+    try {
+      var payload = JSON.parse(await withTimeout(
+        fetchText(absUrl(item.videoUrl, pageUrl), pageUrl), 8000, "播放源请求"));
+      return Array.isArray(payload) ? payload : [];
+    } catch (e) { return []; }
+  }));
+  defs.forEach(function (item, i) {
+    if (!item || !item.videoUrl) return;
     var q = Array.isArray(item.quality) ? item.quality[0] : item.quality;
     if (item.remote) {
-      try {
-        var payload = JSON.parse(await fetchText(absUrl(item.videoUrl, pageUrl), pageUrl));
-        if (Array.isArray(payload)) payload.forEach(function (sub) {
-          if (sub && sub.videoUrl) col.add(sub.videoUrl,
-            Array.isArray(sub.quality) ? sub.quality[0] : sub.quality, "", pageUrl);
-        });
-      } catch (e) {}
+      (remoteResults[i] || []).forEach(function (sub) {
+        if (sub && sub.videoUrl) col.add(sub.videoUrl,
+          Array.isArray(sub.quality) ? sub.quality[0] : sub.quality, "", pageUrl);
+      });
     } else {
       col.add(item.videoUrl, q, "", pageUrl);
     }
-  }
+  });
 }
 
 function decipherXh(value) {
@@ -805,12 +814,12 @@ async function epornerStreams(url, col) {
   var base = "https://www.eporner.com", id = m[1];
   var hash = "";
   try {
-    var data = JSON.parse(await fetchText(base + "/api/v2/video/id/?id=" + id + "&format=json", base + "/"));
+    var data = JSON.parse(await withTimeout(fetchText(base + "/api/v2/video/id/?id=" + id + "&format=json", base + "/"), 8000, "播放源请求"));
     var video = (data && data.video) || data || {};
     hash = String(video.hash || "");
     if (!/^[a-f0-9]{32}$/i.test(hash)) {
       var pageUrl = video.url && hostOf(video.url) === "eporner.com" ? video.url : url;
-      var page = await fetchText(pageUrl, base + "/");
+      var page = await withTimeout(fetchText(pageUrl, base + "/"), 8000, "播放源请求");
       hash = (page.match(/EP\.video\.player\.hash\s*=\s*['"]([a-f0-9]{32})['"]/i) || [])[1] || "";
     }
   } catch (e) {}
@@ -818,9 +827,9 @@ async function epornerStreams(url, col) {
   var transformed = "";
   for (var i = 0; i < 32; i += 8) transformed += parseInt(hash.slice(i, i + 8), 16).toString(36);
   try {
-    var media = JSON.parse(await fetchText(
+    var media = JSON.parse(await withTimeout(fetchText(
       base + "/xhr/video/" + id + "?hash=" + transformed + "&device=generic&domain=www.eporner.com&fallback=false",
-      base + "/"));
+      base + "/"), 8000, "播放源请求"));
     var mp4 = (media && media.sources && media.sources.mp4) || {};
     Object.keys(mp4).forEach(function (label) {
       var entry = mp4[label];
@@ -887,9 +896,9 @@ async function resolveUpstream(url, presetHtml, depth) {
   var idMatch = String(url).match(/\/(?:videos?|embed)\/(\d+)(?:\/|$|\?)/);
   if (family && idMatch) {
     try {
-      var data = JSON.parse(await fetchText(
+      var data = JSON.parse(await withTimeout(fetchText(
         family.base + "/api/videofile.php?video_id=" + idMatch[1] + "&lifetime=8640000",
-        family.base + "/"));
+        family.base + "/"), 10000, "播放源请求"));
       videofileStreams(data, family.base, col);
     } catch (e) {}
     if (col.list.length) return { streams: normalizeStreams(col.list), html: presetHtml || "", url: url, host: host };
@@ -898,29 +907,43 @@ async function resolveUpstream(url, presetHtml, depth) {
     await epornerStreams(url, col);
     if (col.list.length) {
       var ehtml = presetHtml || "";
-      if (!ehtml) { try { ehtml = await fetchText(url, "https://www.eporner.com/"); } catch (e) {} }
+      if (!ehtml) { try { ehtml = await withTimeout(fetchText(url, "https://www.eporner.com/"), 8000, "详情请求"); } catch (e) {} }
       return { streams: normalizeStreams(col.list), html: ehtml, url: url, host: host };
     }
   }
   var html = presetHtml || "";
-  if (!html) html = await fetchText(url, BASE + "/");
+  if (!html) html = await withTimeout(fetchText(url, BASE + "/"), 20000, "上游详情请求");
   var share = await extractGeneric(html, url, col);
   if (!col.list.length && share && hostOf(share) !== host && depth < 1) {
     try {
-      var viaShare = await resolveUpstream(share, "", depth + 1);
+      var viaShare = await withTimeout(
+        resolveUpstream(share, "", depth + 1), 10000, "播放源请求");
       if (viaShare.streams.length) return viaShare;
     } catch (e) {}
   }
   if (!col.list.length && depth < 1) {
+    // Iframe candidates raced in parallel (was serial, no timeout:
+    // each dead/slow frame stacked its full latency). First frame
+    // yielding streams wins; each is capped at 10s. Same request
+    // count as before, just concurrent.
     var frames = iframeTargets(html, url);
-    for (var i = 0; i < frames.length; i++) {
-      try {
-        var viaFrame = await resolveUpstream(frames[i], "", depth + 1);
-        if (viaFrame.streams.length) {
-          viaFrame.html = viaFrame.html || html;
-          return viaFrame;
-        }
-      } catch (e) {}
+    var viaFrame = await new Promise(function (resolve) {
+      var pending = frames.length, settled = false;
+      if (!pending) { resolve(null); return; }
+      frames.forEach(function (frame) {
+        withTimeout(resolveUpstream(frame, "", depth + 1), 10000, "播放源请求")
+          .then(function (r) {
+            if (settled) return;
+            if (r && r.streams && r.streams.length) { settled = true; resolve(r); }
+            else if (--pending === 0) resolve(null);
+          }, function () {
+            if (!settled && --pending === 0) resolve(null);
+          });
+      });
+    });
+    if (viaFrame) {
+      viaFrame.html = viaFrame.html || html;
+      return viaFrame;
     }
   }
   return { streams: normalizeStreams(col.list), html: html, url: url, host: host };
@@ -1110,7 +1133,11 @@ function cachedEntry(link) {
     var raw = Widget.storage.get(CACHE_NS + link);
     if (!raw) return null;
     var o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    // 60s, aligned with detailCacheDuration (same URLs already sit
+    // in the 60s-cached detail/episodes); the 10s loadResource
+    // module cache re-asks but is answered from here instantly
+    // instead of re-resolving the upstream page.
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 60000) return o;
   } catch (e) {}
   return null;
 }
@@ -1242,9 +1269,16 @@ async function buildDetail(link) {
   if (!relatedItems.length) {
     try {
       var kw = (meta.authors && meta.authors[0]) || titleWords(title);
-      if (kw) relatedItems = (await searchListSingle(kw, 1))
+      // Related search is cosmetic and sits at the very end of
+      // buildDetail, after streams are already resolved: cap it at
+      // 4s and degrade to no related items instead of letting the
+      // CF-guarded own-host search (POST->GET->slug, with retries)
+      // hold up detail return / 起播. No extra requests are added --
+      // same single search, just no longer waited on past 4s.
+      if (kw) relatedItems = (await withTimeout(
+        searchListSingle(kw, 1), 4000, "相关推荐请求"))
         .filter(function (it) { return it.link !== link; }).slice(0, 24);
-    } catch (e) {}
+    } catch (e) { relatedItems = []; }
   }
   var briefName = briefFromParts(title, desc, mergedExtra, genreItems, source);
   cacheStreams(link, streams, briefName);
@@ -1318,7 +1352,10 @@ async function loadResource(params) {
   if (!isOwn && !entry) return [];
   var streams = entry ? entry.streams : null;
   var briefName = sanitizeBrief(entry ? entry.briefName : "");
-  if (isOwn && (!streams || !briefName)) {
+  // Cached streams without a briefName are answered as-is (hint
+  // fallback below): rebuilding the whole detail (upstream resolve
+  // + related search) just for the synopsis blocked 起播.
+  if (isOwn && !streams) {
     try {
       var detail = await buildDetail(link);
       var fresh = cachedEntry(link);

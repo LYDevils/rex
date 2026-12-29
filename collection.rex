@@ -13,7 +13,7 @@
       "requiredVersion": "0.0.7",
       "title": "MissAV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-missav.js",
-      "version": "1.4.35"
+      "version": "1.4.36"
     },
     {
       "author": "Mia",
@@ -23,7 +23,7 @@
       "requiredVersion": "0.0.7",
       "title": "JavRate",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javrate.js",
-      "version": "1.4.39"
+      "version": "1.4.40"
     },
     {
       "author": "Mia",
@@ -33,7 +33,7 @@
       "requiredVersion": "0.0.7",
       "title": "Pornhub",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-pornhub.js",
-      "version": "1.0.18"
+      "version": "1.0.19"
     },
     {
       "author": "Mia",
@@ -43,7 +43,7 @@
       "requiredVersion": "0.0.7",
       "title": "RedTube",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-redtube.js",
-      "version": "1.0.20"
+      "version": "1.0.21"
     },
     {
       "author": "Mia",
@@ -53,7 +53,7 @@
       "requiredVersion": "0.0.7",
       "title": "xHamster",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-xhamster.js",
-      "version": "1.0.16"
+      "version": "1.0.17"
     },
     {
       "author": "Mia",
@@ -63,7 +63,7 @@
       "requiredVersion": "0.0.7",
       "title": "XVideos",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-xvideos.js",
-      "version": "1.0.18"
+      "version": "1.0.19"
     },
     {
       "author": "Mia",
@@ -73,7 +73,7 @@
       "requiredVersion": "0.0.7",
       "title": "YouPorn",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-youporn.js",
-      "version": "1.0.20"
+      "version": "1.0.21"
     },
     {
       "author": "Mia",
@@ -83,7 +83,7 @@
       "requiredVersion": "0.0.7",
       "title": "123AV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-123av.js",
-      "version": "1.0.11"
+      "version": "1.0.12"
     },
     {
       "author": "Mia",
@@ -93,7 +93,7 @@
       "requiredVersion": "0.0.7",
       "title": "Eporner",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-eporner.js",
-      "version": "1.0.10"
+      "version": "1.0.11"
     },
     {
       "author": "Mia",
@@ -103,7 +103,7 @@
       "requiredVersion": "0.0.7",
       "title": "Thumbzilla",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-thumbzilla.js",
-      "version": "1.0.18"
+      "version": "1.0.19"
     },
     {
       "author": "Mia",
@@ -113,7 +113,7 @@
       "requiredVersion": "0.0.7",
       "title": "MissTV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-misstv.js",
-      "version": "1.0.6"
+      "version": "1.0.7"
     },
     {
       "author": "Mia",
@@ -123,7 +123,7 @@
       "requiredVersion": "0.0.7",
       "title": "Jable",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-jable.js",
-      "version": "1.0.19"
+      "version": "1.0.20"
     },
     {
       "author": "Mia",
@@ -133,7 +133,7 @@
       "requiredVersion": "0.0.7",
       "title": "MissRun",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-missrun.js",
-      "version": "1.0.6"
+      "version": "1.0.7"
     },
     {
       "author": "Mia",
@@ -143,7 +143,7 @@
       "requiredVersion": "0.0.7",
       "title": "Hanime1",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-hanime1.js",
-      "version": "1.0.5"
+      "version": "1.0.6"
     },
     {
       "author": "Mia",
@@ -153,7 +153,7 @@
       "requiredVersion": "0.0.7",
       "title": "麻豆社",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-madou.js",
-      "version": "1.0.22"
+      "version": "1.0.23"
     },
     {
       "author": "Mia",
@@ -163,7 +163,7 @@
       "requiredVersion": "0.0.7",
       "title": "erovi",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-erovi.js",
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     {
       "author": "Mia",
@@ -173,7 +173,7 @@
       "requiredVersion": "0.0.7",
       "title": "JAVDay",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javday.js",
-      "version": "1.0.15"
+      "version": "1.0.16"
     },
     {
       "author": "Mia",
@@ -183,7 +183,7 @@
       "requiredVersion": "0.0.7",
       "title": "RouVideo 肉视频",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-rouvideo.js",
-      "version": "1.0.5"
+      "version": "1.0.6"
     },
     {
       "author": "Mia",
@@ -193,7 +193,7 @@
       "requiredVersion": "0.0.7",
       "title": "iXXX",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-ixxx.js",
-      "version": "1.0.12"
+      "version": "1.0.13"
     },
     {
       "author": "Mia",
@@ -203,7 +203,7 @@
       "requiredVersion": "0.0.7",
       "title": "JavGG",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javgg.js",
-      "version": "1.0.5"
+      "version": "1.0.6"
     },
     {
       "author": "Mia",
@@ -213,7 +213,7 @@
       "requiredVersion": "0.0.7",
       "title": "JavMost",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-javmost.js",
-      "version": "1.0.5"
+      "version": "1.0.6"
     }
   ]
 }

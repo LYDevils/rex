@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.18",
+  version: "1.0.19",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -130,14 +130,27 @@ function cacheCover404(url) {
   try { Widget.storage.set("thumbzilla:cover404:v1:" + url,
     JSON.stringify({ t: Date.now(), dead: 1 })); } catch (e) {}
 }
+// 起播速度: the cover probe must never block list/detail. Each probe
+// races a 1.8s deadline -- on timeout the original cover is kept
+// (only an explicit 404, returned in time, swaps the placeholder and
+// is cached; the timeout error deliberately carries no 404 /
+// Source-unreachable wording so coverAlive's catch keeps the cover).
+function withTimeout(promise, ms, label) {
+  return Promise.race([promise, new Promise(function (_, reject) {
+    setTimeout(function () {
+      reject(new Error((label || "请求") + "超时"));
+    }, ms);
+  })]);
+}
+var COVER_PROBE_TIMEOUT_MS = 1800;
 async function coverAlive(cover) {
   const url = cover.split("#")[0];
   if (cover404Cached(url)) return false;
   try {
-    const r = await Widget.http.get(url, {
+    const r = await withTimeout(Widget.http.get(url, {
       headers: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"],
         Range: "bytes=0-0" }
-    });
+    }), COVER_PROBE_TIMEOUT_MS, "封面探活");
     const status = Number(r && (r.status || r.statusCode ||
       (r.response && r.response.status))) || 0;
     if (status === 404) { cacheCover404(url); return false; }
@@ -157,15 +170,26 @@ async function fixBrokenCovers(items) {
   const targets = (items || []).filter(function (it) {
     return it && it.posterPath && it.posterPath.indexOf("pix-cdn77") >= 0;
   });
-  for (let i = 0; i < targets.length; i += 8) {
-    await Promise.all(targets.slice(i, i + 8).map(async function (it) {
-      if (await coverAlive(it.posterPath)) return;
-      it.posterPath = BROKEN_COVER_FALLBACK;
-      it.coverUrl = BROKEN_COVER_FALLBACK;
-      it.backdropPath = BROKEN_COVER_FALLBACK;
-      it.backdropPaths = [BROKEN_COVER_FALLBACK];
-    }));
-  }
+  if (!targets.length) return items;
+  const probeAll = (async function () {
+    for (let i = 0; i < targets.length; i += 8) {
+      await Promise.all(targets.slice(i, i + 8).map(async function (it) {
+        if (await coverAlive(it.posterPath)) return;
+        it.posterPath = BROKEN_COVER_FALLBACK;
+        it.coverUrl = BROKEN_COVER_FALLBACK;
+        it.backdropPath = BROKEN_COVER_FALLBACK;
+        it.backdropPaths = [BROKEN_COVER_FALLBACK];
+      }));
+    }
+  })();
+  // Overall deadline on top of the per-probe one: with ~50 covers the
+  // 8-wide batches could otherwise stack several 1.8s rounds before
+  // the list/detail returns. Past the deadline the list returns with
+  // original covers; probes finishing late still cache explicit-404
+  // verdicts, so the next refresh swaps known-broken covers at once.
+  await Promise.race([probeAll, new Promise(function (resolve) {
+    setTimeout(resolve, COVER_PROBE_TIMEOUT_MS);
+  })]);
   return items;
 }
 
@@ -511,22 +535,34 @@ async function resolveStreams(html, link) {
     entries.push({ url: url, q: qualityOf(item, url), f: format, d: !!(item && item.defaultQuality) });
   }
   const defs = mediaDefinitions(html);
-  for (let i = 0; i < defs.length; i++) {
-    const item = defs[i];
-    if (!item || !item.videoUrl) continue;
+  // Remote definitions (HLS + MP4 JSON endpoints) were fetched
+  // serially with no timeout, so one slow endpoint delayed 起播 by
+  // its full latency on top of the other. Fetch them in parallel,
+  // each capped at 8s and degrading to nothing on timeout/failure;
+  // results are added back in definition order so tier/dedupe
+  // behaviour is unchanged.
+  const remoteJobs = defs.map(async function (item) {
+    if (!item || !item.videoUrl || !item.remote) return null;
+    try {
+      const r = await withTimeout(Widget.http.get(absUrl(item.videoUrl), {
+        headers: Object.assign({}, HEADERS, { "Accept": "application/json,text/plain,*/*", "Referer": link })
+      }), 8000, "播放源请求");
+      let payload = r && r.data !== undefined ? r.data : r;
+      if (typeof payload === "string") { try { payload = JSON.parse(payload); } catch (e) { payload = []; } }
+      return Array.isArray(payload) ? payload : [];
+    } catch (e) { return []; }
+  });
+  const remoteResults = await Promise.all(remoteJobs);
+  defs.forEach(function (item, i) {
+    if (!item || !item.videoUrl) return;
     if (item.remote) {
-      try {
-        const r = await Widget.http.get(absUrl(item.videoUrl), {
-          headers: Object.assign({}, HEADERS, { "Accept": "application/json,text/plain,*/*", "Referer": link })
-        });
-        let payload = r && r.data !== undefined ? r.data : r;
-        if (typeof payload === "string") { try { payload = JSON.parse(payload); } catch (e) { payload = []; } }
-        if (Array.isArray(payload)) payload.forEach(function (sub) { if (sub && sub.videoUrl) add(sub.videoUrl, sub); });
-      } catch (e) {}
+      (remoteResults[i] || []).forEach(function (sub) {
+        if (sub && sub.videoUrl) add(sub.videoUrl, sub);
+      });
     } else {
       add(item.videoUrl, item);
     }
-  }
+  });
   if (!entries.length) {
     const re = /https?:\/\/[^\s'"<>\\]+\.m3u8[^\s'"<>\\]*/g;
     let m;
@@ -568,7 +604,11 @@ function cachedEntry(link) {
     const raw = Widget.storage.get(CACHE_NS + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    // 60s, aligned with detailCacheDuration (Rex already holds the
+    // same stream URLs in the 60s-cached detail/episodes); the 10s
+    // loadResource module cache re-asks but is answered from here
+    // instantly instead of refetching detail + remote definitions.
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 60000) return o;
   } catch (e) {}
   return null;
 }
@@ -645,11 +685,12 @@ async function loadResource(params) {
   if (!isOwn && !entry) return [];
   let streams = entry ? entry.streams : null;
   let briefName = sanitizeBrief(entry ? entry.briefName : "");
-  if (isOwn && (!streams || !briefName)) {
-    // Own detail link: fetch once for streams and/or brief (cache entries
-    // from before this change have no briefName, so a hit may lack it).
+  if (isOwn && !streams) {
+    // Own detail link with no cached streams: fetch once. Cached
+    // streams without a briefName are answered as-is (hint fallback
+    // below) instead of refetching the detail page for the synopsis.
     try {
-      const html = await fetchHtml(link);
+      const html = await withTimeout(fetchHtml(link), 15000, "Thumbzilla 播放源请求");
       if (!streams) streams = await resolveStreams(html, link);
       if (!briefName) briefName = briefFromHtml(html, link);
       if (streams && streams.length) { cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName); }
@@ -793,15 +834,18 @@ function detailExtra($, html, id, cover) {
 }
 
 async function loadDetail(link) {
-  const html = await fetchHtml(link);
+  const html = await withTimeout(fetchHtml(link), 20000, "Thumbzilla 详情请求");
   const $ = Widget.html.load(html);
   const id = detailId(link);
   const title = ($("meta[property='og:title']").attr("content") || $("h1").first().text() || id).trim();
   let cover = absUrl($("meta[property='og:image']").attr("content") || "");
-  if (cover.indexOf("pix-cdn77") >= 0 && !(await coverAlive(cover)))
-    cover = BROKEN_COVER_FALLBACK;
+  // Cover probe (1.8s cap, explicit-404 only) runs in parallel with
+  // stream resolution instead of serially before it.
+  const coverProbe = cover.indexOf("pix-cdn77") >= 0
+    ? coverAlive(cover) : Promise.resolve(true);
   const desc = ($("meta[property='og:description']").attr("content") || "").trim();
   const streams = await resolveStreams(html, link);
+  if (!(await coverProbe)) cover = BROKEN_COVER_FALLBACK;
   if (!streams.length) throw new Error("未找到播放源（可能需要登录、地区限制或站点结构已变化）");
   const main = pickDefault(streams);
   const extra = detailExtra($, html, id, cover);

@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xvideos",
   title: "XVideos",
-  version: "1.0.18",
+  version: "1.0.19",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -329,10 +329,21 @@ function extractStreams(html) {
   return streams;
 }
 
+// Cap a best-effort request: on timeout resolve the fallback instead of
+// blocking playback start; the underlying request may finish in background.
+function withTimeout(promise, ms, fallback) {
+  return Promise.race([promise, new Promise(function (resolve) {
+    setTimeout(function () { resolve(fallback); }, ms);
+  })]);
+}
+
 // Expand the HLS master into per-quality variant playlists (NAME="720p" / RESOLUTION).
+// 2.5s cap: on timeout/failure return [] and resolveStreams falls back
+// to the master playlist + MP4 instead of blocking playback start.
 async function expandHls(masterUrl) {
   try {
-    const text = await fetchHtml(masterUrl);
+    const text = await withTimeout(fetchHtml(masterUrl), 2500, null);
+    if (!text) return [];
     const lines = text.split(/\r?\n/);
     const variants = [];
     for (let i = 0; i < lines.length; i++) {
@@ -365,6 +376,8 @@ async function resolveStreams(link, html) {
       variants.forEach(function (v) { v.f = "hls"; });
       return [master].concat(variants, mp4s);
     }
+    // Probe timed out/failed: master (auto quality) + MP4 fallback.
+    return [master].concat(mp4s);
   }
   return streams;
 }
@@ -390,7 +403,10 @@ function cachedEntry(link) {
     const raw = Widget.storage.get(CACHE_NS + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    // 30s (was 10s): MP4 urls carry a signed query (video_360p.mp4?...) of
+    // undocumented lifetime, so stay under the 60s detail cache instead
+    // of assuming a long-lived signature.
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 30000) return o;
   } catch (e) {}
   return null;
 }
@@ -469,10 +485,11 @@ async function loadResource(params) {
   if (!OWN_SITE_RE.test(link) && !entry) return [];
   let streams = entry ? entry.streams : null;
   let briefName = sanitizeBrief(entry && entry.briefName);
-  // Own detail: fetch once when streams or brief are missing (old cache
-  // entries carry no briefName) so own and cached answers both show the
-  // full synopsis in name; description stays the quality group key.
-  if (OWN_SITE_RE.test(link) && (!streams || !briefName)) {
+  // Own detail: fetch once when streams are missing (brief rides along
+  // when missing). Cached streams without a briefName return as-is
+  // (params-hint fallback) instead of refetching just for the brief;
+  // description stays the quality group key.
+  if (OWN_SITE_RE.test(link) && !streams) {
     try {
       const html = await fetchHtml(link);
       if (!streams) streams = await resolveStreams(link, html);

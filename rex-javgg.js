@@ -16,7 +16,7 @@
 var WidgetMetadata = {
   id: "com.mia.javgg",
   title: "JavGG",
-  version: "1.0.5",
+  version: "1.0.6",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -227,9 +227,11 @@ function searchUrl(kw, page) {
 // the pages that did arrive. No truncation at 50.
 var LIST_PAGES = 3;
 var LIST_TIMEOUT_MS = 45000;
-function withTimeout(promise, ms) {
+function withTimeout(promise, ms, label) {
   return Promise.race([promise, new Promise(function (_, reject) {
-    setTimeout(function () { reject(new Error("列表请求超时")); }, ms);
+    setTimeout(function () {
+      reject(new Error((label || "列表请求") + "超时"));
+    }, ms);
   })]);
 }
 function mergeListPages(results) {
@@ -292,7 +294,11 @@ async function tryMergedCandidates(urlForPageList, page) {
 // on to the next candidate (category slug guesses must not end empty).
 async function tryUrls(urls) {
   const results = await Promise.all(urls.map(async function (u) {
-    try { return parseList(await fetchHtml(u)); } catch (e) { return []; }
+    // Bounded like list pages (source is slow, 18-36s/page, so the
+    // cap stays at LIST_TIMEOUT_MS): a hung search page degrades to
+    // empty instead of blocking version search forever.
+    try { return parseList(await withTimeout(fetchHtml(u), LIST_TIMEOUT_MS, "搜索请求")); }
+    catch (e) { return []; }
   }));
   for (let i = 0; i < results.length; i++) if (results[i].length) return results[i];
   return [];
@@ -471,10 +477,13 @@ async function search(params) {
     // 番号直达: WP root slug starts with the code, so try the bare code
     // slugs; only accept when the page canonical/og confirms the code.
     const cands = [code.toLowerCase(), code.toLowerCase().replace(/-/g, "")];
-    for (let i = 0; i < cands.length; i++) {
+    // Both slug spellings probed in parallel (was serial on a slow
+    // source: two 18-36s pages stacked), each capped at
+    // LIST_TIMEOUT_MS and degrading to the loose search hits.
+    const labelHits = await Promise.all(cands.map(async function (cand) {
       try {
-        const url = BASE + "/label/" + cands[i] + "/";
-        const html = await fetchHtml(url);
+        const url = BASE + "/label/" + cand + "/";
+        const html = await withTimeout(fetchHtml(url), LIST_TIMEOUT_MS, "搜索请求");
         const $ = Widget.html.load(html);
         const canon = absUrl($("link[rel='canonical']").attr("href") ||
           $("meta[property='og:url']").attr("content") || "");
@@ -493,8 +502,11 @@ async function search(params) {
             customHeaders: coverHeaders(), headers: coverHeaders(),
             mediaType: "movie" }];
         }
-      } catch (e) { /* try next candidate / loose hits */ }
-    }
+      } catch (e) { /* degrade to loose hits */ }
+      return null;
+    }));
+    for (let i = 0; i < labelHits.length; i++)
+      if (labelHits[i]) return labelHits[i];
     if (hits.length) return hits;
     throw new Error("没有搜到：" + kw);
   }
@@ -579,7 +591,14 @@ async function resolveStreams(link, depth, visited) {
   visited = visited || {};
   const key = String(link).split("#")[0];
   visited[key] = 1;
-  const html = await fetchHtml(link, depth > 0 ? BASE + "/" : undefined);
+  // Per-request deadline: the detail page itself (and any same-site
+  // embed) is on the slow source (18-36s/page), so it keeps the
+  // 45s list cap -- a shorter cap would cut working pages. External
+  // embed hosts get 10s. Either way a hung request no longer blocks
+  // 起播 indefinitely; the source's own slowness is not fixable here.
+  const fetchMs = (depth === 0 || isSiteUrl(link)) ? LIST_TIMEOUT_MS : 10000;
+  const html = await withTimeout(
+    fetchHtml(link, depth > 0 ? BASE + "/" : undefined), fetchMs, "详情/播放源请求");
   let streams = extractStreams(html, link);
   if (depth < 3) {
     let cands = iframeCandidates(html, link)
@@ -588,14 +607,21 @@ async function resolveStreams(link, depth, visited) {
     // (main player vs preview); with none, try every candidate.
     if (streams.length) cands = cands.filter(looksLikePlayer).slice(0, 3);
     else cands = cands.slice(0, 6);
-    for (let i = 0; i < cands.length; i++) {
-      try {
-        const sub = await resolveStreams(cands[i], depth + 1, visited);
-        sub.streams.forEach(function (u) {
-          if (streams.indexOf(u) < 0) streams.push(u);
-        });
-      } catch (e) { /* one dead embed must not kill the rest */ }
-    }
+    // Candidates raced in parallel (was serial: on this slow source
+    // each embed page stacked another 18-36s before 起播). Same
+    // candidate count, merged back in candidate order; one dead or
+    // timed-out embed degrades without killing the rest.
+    cands.forEach(function (u) { visited[u.split("#")[0]] = 1; });
+    const subs = await Promise.all(cands.map(async function (u) {
+      try { return await resolveStreams(u, depth + 1, visited); }
+      catch (e) { return null; }
+    }));
+    subs.forEach(function (sub) {
+      if (!sub) return;
+      sub.streams.forEach(function (u) {
+        if (streams.indexOf(u) < 0) streams.push(u);
+      });
+    });
     streams.sort(function (x, y) {
       return (/\.m3u8/i.test(y) ? 1 : 0) - (/\.m3u8/i.test(x) ? 1 : 0) ||
         qualityNum(y) - qualityNum(x);
@@ -695,7 +721,11 @@ async function loadResource(params) {
   if (!isDetail && !entry) return [];
   let streams = entry ? entry.streams : null;
   let briefName = sanitizeBrief(entry ? (entry.briefName || "") : "");
-  if (isDetail && (!streams || !briefName)) {
+  // Cached streams (300s internal cache, already past the 60s
+  // detail alignment) without a briefName are answered as-is:
+  // re-resolving detail+embeds on this slow source just for the
+  // synopsis blocked 起播.
+  if (isDetail && !streams) {
     try {
       const resolved = await resolveStreams(link);
       if (!streams) streams = resolved.streams;

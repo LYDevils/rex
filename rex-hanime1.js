@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.hanime1",
   title: "Hanime1",
-  version: "1.0.5",
+  version: "1.0.6",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -23,7 +23,7 @@ var WidgetMetadata = {
     { id: "ai-b2", title: "AI生成", functionName: "load_ai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "mmd-b2", title: "MMD", functionName: "load_mmd", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "cosplay-b2", title: "Cosplay", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] } // signed mp4: keep 10s, do not extend
   ],
   search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
@@ -39,15 +39,38 @@ var HEADERS = {
 };
 function cleanText(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
 function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+
+// Non-essential requests must not gate playback (2026-12-29 speed):
+// race a promise against a deadline; on timeout (or error, when a
+// fallback is given) resolve the fallback instead of holding detail /
+// loadResource. The underlying request is not cancelled, it just
+// stops blocking. No fallback argument = timeout rejects.
+function withTimeout(promise, ms, fallback) {
+  const hasFallback = arguments.length >= 3;
+  const guarded = Promise.resolve(promise).catch(function (e) {
+    if (hasFallback) return fallback;
+    throw e;
+  });
+  return Promise.race([guarded, new Promise(function (resolve, reject) {
+    setTimeout(function () {
+      if (hasFallback) resolve(fallback);
+      else reject(new Error("request timeout"));
+    }, ms);
+  })]);
+}
+
 async function fetchHtml(url, referer) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
   const hostM = String(url).match(/^https?:\/\/(hanime1\.(?:baby|asia|mrst\.one|site))(\/.*)?$/i);
   const tries = hostM ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); }) : [url];
   let lastErr = null, lastText = "";
-  for (const u of tries) {
+  for (let i = 0; i < tries.length; i++) {
+    const u = tries[i];
     try {
-      const r = await Widget.http.get(u, { headers: headers });
+      // Mirror fallback must not hang: 6s primary, 4s per mirror.
+      const r = await withTimeout(Widget.http.get(u, { headers: headers }),
+        i === 0 ? 6000 : 4000);
       const text = typeof r.data === "string" ? r.data : String(r.data || "");
       lastText = text;
       if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) return text;
@@ -226,7 +249,7 @@ function qualityNum(u) {
 }
 async function variantsFromPlaylist(url, referer) {
   try {
-    const text = await fetchHtml(url, referer);
+    const text = await withTimeout(fetchHtml(url, referer), 4000, "");
     if (text.indexOf("#EXT-X-STREAM-INF") >= 0) {
       const dir = url.replace(/[^/]*$/, ""), origin = url.replace(/^(https?:\/\/[^/]+).*$/, "$1");
       const lines = text.split(/\r?\n/), out = [];
@@ -296,25 +319,28 @@ async function extractStreams(html, referer) {
       if (seenC[u]) continue;
       seenC[u] = 1;
       try {
-        const page = await fetchHtml(u, referer);
+        const page = await withTimeout(fetchHtml(u, referer), 4000, "");
         collect(page, u);
         if (!urls.length) {
           const nested = page.match(/<iframe[^>]+(?:src|data-src)\s*=\s*["']([^"']+)["']/i);
           if (nested) {
-            try { collect(await fetchHtml(nested[1].replace(/&amp;/g, "&"), u), nested[1]); } catch (e) {}
+            try { collect(await withTimeout(fetchHtml(nested[1].replace(/&amp;/g, "&"), u), 4000, ""), nested[1]); } catch (e) {}
           }
         }
       } catch (e) {}
       if (urls.length) break;
     }
   }
+  // Expand master playlists in parallel (each capped at 4s inside
+  // variantsFromPlaylist, falling back to the master URL itself);
+  // flattening in array order keeps the original stream order.
+  const perUrl = await Promise.all((urls).map(function (u) {
+    return /\.m3u8/i.test(u) ? variantsFromPlaylist(u, referer) : [u];
+  }));
   const out = [];
-  for (const u of urls) {
-    if (/\.m3u8/i.test(u)) {
-      const vars = await variantsFromPlaylist(u, referer);
-      vars.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
-    } else if (out.indexOf(u) < 0) out.push(u);
-  }
+  perUrl.forEach(function (vars) {
+    vars.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
+  });
   return out;
 }
 function cacheStreams(link, streams, briefName) {
@@ -427,7 +453,8 @@ async function loadResource(params) {
       // Expand versions in parallel (max 3; uncensored-first order
       // already fixed above). Promise.all + flattening in array order
       // keeps that order; one version failing yields [] for it alone.
-      const perVersion = await Promise.all(versions.map(async function (h) {
+      const perVersion = await Promise.all(versions.map(function (h) {
+        return withTimeout((async function () {
         try {
           const dHtml = await fetchHtml(h.it.link);
           const streams = await extractStreams(dHtml, h.it.link);
@@ -440,6 +467,7 @@ async function loadResource(params) {
           cacheStreams(h.it.link, streams, briefName);
           return toResources(streams, briefName, h.it.link);
         } catch (e) { return []; }
+        })(), 10000, []);
       }));
       const out = [];
       perVersion.forEach(function (rs) { out.push.apply(out, rs); });
@@ -448,7 +476,9 @@ async function loadResource(params) {
   }
   let streams = entry ? entry.streams : null;
   let briefName = sanitizeBrief(entry ? (entry.briefName || "") : "");
-  if (isOwn && (!streams || !briefName)) {
+  // Cached streams play immediately; a missing brief alone never
+  // refetches the detail page (fallback brief below applies).
+  if (isOwn && !streams) {
     try {
       const dHtml = await fetchHtml(link);
       if (!streams) streams = await extractStreams(dHtml, link);
@@ -499,7 +529,9 @@ async function loadDetail(link) {
   // Failure yields [] (related then stays as parsed from this page);
   // the IIFE catches its own errors, so no unhandled rejection if
   // extractStreams throws first.
-  const versionPromise = (async function () {
+  // Related-version search is non-essential: cap the whole wait
+  // at 4s from start; on timeout related stays as page cards.
+  const versionPromise = withTimeout((async function () {
     const codeM = String(slug).replace(/-(uncensored-leaked|uncensored|chinese-subtitle)$/i, "")
       .match(/^([A-Za-z]{2,10})-(\d{2,6})$/);
     if (!codeM) return [];
@@ -520,7 +552,7 @@ async function loadDetail(link) {
       }).sort(function (a, b) { return a._ord - b._ord; }).slice(0, 4)
         .map(function (it) { delete it._ord; return it; });
     } catch (e) { return []; }
-  })();
+  })(), 4000, []);
   const streams = await extractStreams(html, link);
   const briefName = briefFrom(html, slug, "");
   if (streams.length) cacheStreams(link, streams, briefName);

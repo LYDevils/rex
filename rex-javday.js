@@ -14,7 +14,7 @@
 var WidgetMetadata = {
   id: "com.mia.javday",
   title: "JAVDay",
-  version: "1.0.15",
+  version: "1.0.16",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -28,7 +28,7 @@ var WidgetMetadata = {
     { id: "censored-v2-b2", title: "日本中字", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "chinese-av-v2-b2", title: "国产AV", functionName: "load_chinese_av", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "aiav-v2-b2", title: "AI短剧", functionName: "load_aiav", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
   search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
@@ -40,10 +40,30 @@ var HEADERS = {
   "Accept-Language": "zh-CN,zh;q=0.9"
 };
 
+
+// Non-essential requests must not gate playback (2026-12-29 speed):
+// race a promise against a deadline; on timeout (or error, when a
+// fallback is given) resolve the fallback instead of holding detail /
+// loadResource. The underlying request is not cancelled, it just
+// stops blocking. No fallback argument = timeout rejects.
+function withTimeout(promise, ms, fallback) {
+  const hasFallback = arguments.length >= 3;
+  const guarded = Promise.resolve(promise).catch(function (e) {
+    if (hasFallback) return fallback;
+    throw e;
+  });
+  return Promise.race([guarded, new Promise(function (resolve, reject) {
+    setTimeout(function () {
+      if (hasFallback) resolve(fallback);
+      else reject(new Error("request timeout"));
+    }, ms);
+  })]);
+}
+
 async function fetchHtml(url, referer) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
-  const r = await Widget.http.get(url, { headers: headers });
+  const r = await withTimeout(Widget.http.get(url, { headers: headers }), 10000);
   const html = typeof r.data === "string" ? r.data : String(r.data || "");
   if (/just a moment|challenge-platform/i.test(html.slice(0, 8000))) {
     throw new Error("被 Cloudflare 拦截，暂时无法访问 javday.app");
@@ -125,9 +145,11 @@ async function coverAlive(cover) {
   const url = cover.split("#")[0];
   if (cover404Cached(url)) return false;
   try {
-    const r = await Widget.http.get(url, {
+    // 1.8s cap: a slow cover host must not gate the list; timeout is
+    // not an explicit 404, so the original cover is kept.
+    const r = await withTimeout(Widget.http.get(url, {
       headers: Object.assign(coverHeaders(), { Range: "bytes=0-0" })
-    });
+    }), 1800);
     const status = Number(r && (r.status || r.statusCode ||
       (r.response && r.response.status))) || 0;
     if (status === 404) { cacheCover404(url); return false; }
@@ -144,8 +166,8 @@ async function fixBrokenCovers(items) {
   const targets = (items || []).filter(function (it) {
     return it && it.posterPath && /img\.javday\.app/i.test(it.posterPath);
   });
-  for (let i = 0; i < targets.length; i += 8) {
-    await Promise.all(targets.slice(i, i + 8).map(async function (it) {
+  for (let i = 0; i < targets.length; i += 25) {
+    await Promise.all(targets.slice(i, i + 25).map(async function (it) {
       if (await coverAlive(it.posterPath)) return;
       it.posterPath = BROKEN_COVER_FALLBACK;
       it.coverUrl = BROKEN_COVER_FALLBACK;
@@ -153,6 +175,23 @@ async function fixBrokenCovers(items) {
       it.backdropPaths = [BROKEN_COVER_FALLBACK];
     }));
   }
+  return items;
+}
+
+// Detail path: never probe covers over the network (main + up to 24
+// related probes gated playback). Only a previously confirmed 404
+// (cached verdict) swaps in the placeholder synchronously; unknown
+// covers keep the original, same explicit-404-only rule as lists.
+function fixBrokenCoversCachedOnly(items) {
+  (items || []).forEach(function (it) {
+    if (it && it.posterPath && /img\.javday\.app/i.test(it.posterPath) &&
+        cover404Cached(it.posterPath.split("#")[0])) {
+      it.posterPath = BROKEN_COVER_FALLBACK;
+      it.coverUrl = BROKEN_COVER_FALLBACK;
+      it.backdropPath = BROKEN_COVER_FALLBACK;
+      it.backdropPaths = [BROKEN_COVER_FALLBACK];
+    }
+  });
   return items;
 }
 
@@ -489,7 +528,7 @@ async function resolveStreams(link) {
     const $ = Widget.html.load(html);
     const embed = absUrl($("iframe[src]").first().attr("src") || "");
     if (embed && embed !== link) {
-      try { streams = extractStreams(await fetchHtml(embed, link)); } catch (e) {}
+      try { streams = extractStreams(await withTimeout(fetchHtml(embed, link), 6000)); } catch (e) {}
     }
   }
   return { html: html, streams: streams };
@@ -504,7 +543,9 @@ async function loadResource(params) {
   if (!isDetail && !entry) return [];
   let streams = entry ? entry.streams : null;
   let briefName = sanitizeBrief(entry ? (entry.briefName || "") : "");
-  if (isDetail && (!streams || !briefName)) {
+  // Cached streams play immediately; a missing brief alone never
+  // refetches the detail page (name falls back to the site name).
+  if (isDetail && !streams) {
     try {
       const resolved = await resolveStreams(link);
       if (!streams) streams = resolved.streams;
@@ -736,7 +777,8 @@ async function loadDetail(link) {
     $("meta[name='twitter:image']").attr("content") ||
     $("video").first().attr("poster") || "") ||
     pickCover($, $("main, article").first(), $("body"));
-  if (cover && /img\.javday\.app/i.test(cover) && !(await coverAlive(cover))) {
+  if (cover && /img\.javday\.app/i.test(cover) &&
+      cover404Cached(cover.split("#")[0])) {
     cover = BROKEN_COVER_FALLBACK;
   }
   const desc = $("meta[property='og:description']").attr("content") || "";
@@ -792,7 +834,7 @@ async function loadDetail(link) {
     detail.genreItems = extra.genreItems;
     detail.genreTitle = extra.genreItems.map(function (g) { return g.title; }).join(" · ");
   }
-  if (extra.relatedItems.length) detail.relatedItems = await fixBrokenCovers(extra.relatedItems);
+  if (extra.relatedItems.length) detail.relatedItems = fixBrokenCoversCachedOnly(extra.relatedItems);
   if (extra.releaseDate) detail.releaseDate = extra.releaseDate;
   if (extra.rating) detail.rating = extra.rating;
   if (extra.duration) { detail.duration = extra.duration; detail.durationText = secToDurText(extra.duration); }

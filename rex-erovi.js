@@ -7,7 +7,7 @@
 var WidgetMetadata = {
   id: "com.mia.erovi",
   title: "erovi",
-  version: "1.0.2",
+  version: "1.0.3",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -22,7 +22,7 @@ var WidgetMetadata = {
     { id: "hitozuma-b2", title: "人妻・主婦", functionName: "load_hitozuma", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "nakadashi-b2", title: "中出し", functionName: "load_nakadashi", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "vr-b2", title: "VR専用", functionName: "load_vr", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
   search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
@@ -40,8 +40,31 @@ function cleanText(s) {
     .replace(/\s+/g, " ").trim();
 }
 function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+
+// Non-essential requests must not gate playback (2026-12-29 speed):
+// race a promise against a deadline; on timeout (or error, when a
+// fallback is given) resolve the fallback instead of holding detail /
+// loadResource. The underlying request is not cancelled, it just
+// stops blocking. No fallback argument = timeout rejects.
+function withTimeout(promise, ms, fallback) {
+  const hasFallback = arguments.length >= 3;
+  const guarded = Promise.resolve(promise).catch(function (e) {
+    if (hasFallback) return fallback;
+    throw e;
+  });
+  return Promise.race([guarded, new Promise(function (resolve, reject) {
+    setTimeout(function () {
+      if (hasFallback) resolve(fallback);
+      else reject(new Error("request timeout"));
+    }, ms);
+  })]);
+}
+
 async function fetchHtml(url) {
-  const r = await Widget.http.get(url, { headers: HEADERS });
+  // Single essential request (detail carries the code for cross-site
+  // aggregation; no own stream/version search to degrade). 10s cap
+  // only stops a hung JP route from blocking aggregation forever.
+  const r = await withTimeout(Widget.http.get(url, { headers: HEADERS }), 10000);
   const text = typeof r.data === "string" ? r.data : String(r.data || "");
   if (/Access Denied \/ Forbidden|erovi - 403 Forbidden/i.test(text))
     throw new Error("erovi 地区/IP拦截（403），需日本线路");

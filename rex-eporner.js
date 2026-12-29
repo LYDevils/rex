@@ -8,7 +8,7 @@
 var WidgetMetadata = {
   id: "com.mia.eporner",
   title: "Eporner",
-  version: "1.0.10",
+  version: "1.0.11",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -117,6 +117,17 @@ var HEADERS = {
   "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"
 };
 
+// Detail/playback fetches had no timeout (only lists were bounded in
+// other modules): a hung connection blocked 起播 indefinitely. Race a
+// deadline; the underlying request may finish in the background but
+// no longer blocks the caller.
+function withTimeout(promise, ms, label) {
+  return Promise.race([promise, new Promise(function (_, reject) {
+    setTimeout(function () {
+      reject(new Error((label || "请求") + "超时，请稍后重试"));
+    }, ms);
+  })]);
+}
 async function fetchHtml(url) {
   // Age-verification gate (2026-12-25 实测): some egress regions get a
   // 200 "Age verification" page (account + AI age check) instead of the
@@ -405,7 +416,12 @@ function cachedEntry(link) {
     const raw = Widget.storage.get(CACHE_NS + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    // 60s, aligned with detailCacheDuration: /dload/ links carry no
+    // short-lived signature (302 to CDN is minted per request), and
+    // Rex already holds the same URLs in the 60s-cached detail. The
+    // 10s loadResource module cache still re-asks, but is answered
+    // from here instantly instead of refetching the detail page.
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 60000) return o;
   } catch (e) {}
   return null;
 }
@@ -492,11 +508,14 @@ async function loadResource(params) {
   if (!isOwn && !entry) return [];
   let streams = entry ? entry.streams : null;
   let briefName = sanitizeBrief(entry ? entry.briefName : "");
-  if (isOwn && (!streams || !briefName)) {
-    // Own detail link: fetch once for streams and/or brief (cache entries
-    // from before this change have no briefName, so a hit may lack it).
+  if (isOwn && !streams) {
+    // Own detail link with no cached streams: fetch once. Cached
+    // streams without a briefName (pre-brief cache entries) are
+    // answered as-is -- refetching the whole detail page just for
+    // the resource-name synopsis blocked 起播; the hint fallback
+    // below covers the name.
     try {
-      const html = await fetchHtml(link);
+      const html = await withTimeout(fetchHtml(link), 15000, "Eporner 播放源请求");
       if (!streams) streams = await resolveStreams(html, link);
       if (!briefName) briefName = briefFromHtml(html, link);
       if (streams && streams.length) { cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName); }
@@ -642,7 +661,7 @@ function detailExtra($, html, id, cover) {
 }
 
 async function loadDetail(link) {
-  const html = await fetchHtml(link);
+  const html = await withTimeout(fetchHtml(link), 20000, "Eporner 详情请求");
   const $ = Widget.html.load(html);
   const id = detailId(link);
   const title = cleanTitle($("meta[property='og:title']").attr("content") || $("h1").first().text() || id);

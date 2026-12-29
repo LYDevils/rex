@@ -4,7 +4,7 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.19",
+  version: "1.0.20",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -27,7 +27,7 @@ var WidgetMetadata = {
     { id: "pov-b2", title: "男友视角", functionName: "load_pov", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "groupsex-b2", title: "多P群交", functionName: "load_groupsex", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "lesbian-b2", title: "女同欢愉", functionName: "load_lesbian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
   search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
@@ -42,6 +42,25 @@ var HEADERS = {
 
 var CF_MSG = "站点触发 Cloudflare 验证：请先在 Rex 内置浏览器打开 jable.space 过一次验证";
 
+// Timeout degrade: non-essential detail requests (related / version
+// search / playlist probe) must not hold playback hostage; on timeout
+// or failure the caller gets the fallback (existing streams / []).
+// The underlying request is not cancelled, it just stops blocking.
+function raceTimeout(promise, ms) {
+  return Promise.race([promise, new Promise(function (_, reject) {
+    setTimeout(function () { reject(new Error("请求超时")); }, ms);
+  })]);
+}
+function withTimeout(promise, ms, fallback) {
+  return raceTimeout(Promise.resolve(promise), ms)
+    .catch(function () { return fallback; });
+}
+// A hung request must not block a fallback mirror / next candidate
+// forever; 8s is generous for a page fetch, then move on.
+function httpGetTimeout(url, headers, ms) {
+  return raceTimeout(Widget.http.get(url, { headers: headers }), ms || 8000);
+}
+
 async function fetchHtml(url, referer) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
@@ -54,7 +73,7 @@ async function fetchHtml(url, referer) {
   let lastErr = null;
   for (const u of tries) {
     try {
-      const r = await Widget.http.get(u, { headers: headers });
+      const r = await httpGetTimeout(u, headers);
       const html = typeof r.data === "string" ? r.data : String(r.data || "");
       if (html.length > 500 &&
           !/<title>\s*(Just a moment|Attention Required)/i.test(html.slice(0, 8000))) {
@@ -429,7 +448,8 @@ async function loadResource(params) {
   }
   let streams = entry ? entry.streams : null;
   let briefName = sanitizeBrief(entry ? (entry.briefName || "") : "");
-  if (isDetail && (!streams || !briefName)) {
+  // Streams in hand but brief missing: play now, no detail refetch.
+  if (isDetail && !streams) {
     try {
       const dHtml = await fetchHtml(link);
       if (!streams) streams = extractStreams(dHtml);
@@ -708,7 +728,9 @@ async function loadDetail(link) {
   if (codeM) {
     const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
     try {
-      const found = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(vCode.toLowerCase()) + "/"));
+      const foundHtml = await withTimeout(
+        fetchHtml(BASE + "/search/" + encodeURIComponent(vCode.toLowerCase()) + "/"), 4000, "");
+      const found = foundHtml ? parseList(foundHtml) : [];
       const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "普通版": 3 };
       const seenV = {};
       const versionItems = found.filter(function (it) {

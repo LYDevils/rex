@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.redtube",
   title: "RedTube",
-  version: "1.0.20",
+  version: "1.0.21",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -343,31 +343,56 @@ function qualityOf(item, url) {
   return q;
 }
 
+// Cap a best-effort request: on timeout resolve the fallback instead of
+// blocking playback start; the underlying request may finish in background.
+function withTimeout(promise, ms, fallback) {
+  return Promise.race([promise, new Promise(function (resolve) {
+    setTimeout(function () { resolve(fallback); }, ms);
+  })]);
+}
+
 async function resolveStreams(html, link) {
   const entries = [];
-  function add(url, item) {
+  function addTo(list, url, item) {
     url = absUrl(String(url || "").replace(/\\\//g, "/"));
     if (!url || !/\.(m3u8|mp4)(\?|$)/i.test(url)) return;
     const format = /\.m3u8(\?|$)/i.test(url) ? "hls" : "mp4";
-    entries.push({ url: url, q: qualityOf(item, url), f: format, d: !!(item && item.defaultQuality) });
+    list.push({ url: url, q: qualityOf(item, url), f: format, d: !!(item && item.defaultQuality) });
   }
+  function add(url, item) { addTo(entries, url, item); }
   const defs = mediaDefinitions(html);
-  for (let i = 0; i < defs.length; i++) {
-    const item = defs[i];
-    if (!item || !item.videoUrl) continue;
-    if (item.remote) {
-      try {
-        const r = await Widget.http.get(absUrl(item.videoUrl), {
-          headers: Object.assign({}, HEADERS, { "Accept": "application/json,text/plain,*/*", "Referer": link })
-        });
-        let payload = r && r.data !== undefined ? r.data : r;
-        if (typeof payload === "string") { try { payload = JSON.parse(payload); } catch (e) { payload = []; } }
-        if (Array.isArray(payload)) payload.forEach(function (sub) { if (sub && sub.videoUrl) add(sub.videoUrl, sub); });
-      } catch (e) {}
-    } else {
-      add(item.videoUrl, item);
-    }
+  async function fetchRemote(item) {
+    try {
+      const r = await withTimeout(Widget.http.get(absUrl(item.videoUrl), {
+        headers: Object.assign({}, HEADERS, { "Accept": "application/json,text/plain,*/*", "Referer": link })
+      }), 3000, null);
+      if (!r) return [];
+      let payload = r.data !== undefined ? r.data : r;
+      if (typeof payload === "string") { try { payload = JSON.parse(payload); } catch (e) { payload = []; } }
+      const list = [];
+      if (Array.isArray(payload)) payload.forEach(function (sub) { if (sub && sub.videoUrl) addTo(list, sub.videoUrl, sub); });
+      return list;
+    } catch (e) { return []; }
   }
+  // Dual source: every remote is needed, so fetch them all in parallel
+  // (3s cap each; a timed-out remote just drops its format). Results
+  // are kept per-def so the merge preserves the original def order.
+  const perDef = defs.map(function () { return null; });
+  const jobs = [];
+  defs.forEach(function (item, i) {
+    if (!item || !item.videoUrl) { perDef[i] = []; return; }
+    if (!item.remote) {
+      const list = [];
+      addTo(list, item.videoUrl, item);
+      perDef[i] = list;
+    } else {
+      jobs.push(fetchRemote(item).then(function (list) { perDef[i] = list; }));
+    }
+  });
+  await Promise.all(jobs);
+  perDef.forEach(function (list) {
+    (list || []).forEach(function (e) { entries.push(e); });
+  });
   if (!entries.length) {
     const re = /https?:\/\/[^\s'"<>\\]+\.m3u8[^\s'"<>\\]*/g;
     let m;
@@ -409,7 +434,10 @@ function cachedEntry(link) {
     const raw = Widget.storage.get(CACHE_NS + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    // 30s (was 10s): returned CDN urls may carry a signed query whose
+    // lifetime is not documented in-page, so stay under the 60s detail
+    // cache instead of assuming a long-lived signature.
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 30000) return o;
   } catch (e) {}
   return null;
 }
@@ -483,9 +511,10 @@ async function loadResource(params) {
   if (!isOwn && !entry) return [];
   let streams = entry ? entry.streams : null;
   let briefName = sanitizeBrief(entry ? entry.briefName : "");
-  if (isOwn && (!streams || !briefName)) {
-    // Own detail link: fetch once for streams and/or brief (cache entries
-    // from before this change have no briefName, so a hit may lack it).
+  if (isOwn && !streams) {
+    // Own detail link: fetch once for streams (brief rides along when
+    // missing). Cached streams without a briefName return as-is below
+    // (hint fallback) instead of refetching just for the brief.
     try {
       const html = await fetchHtml(link);
       if (!streams) streams = await resolveStreams(html, link);

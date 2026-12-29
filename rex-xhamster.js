@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xhamster",
   title: "xHamster",
-  version: "1.0.16",
+  version: "1.0.17",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -70,9 +70,15 @@ var HEADERS = {
 async function fetchHtml(url) {
   const r = await Widget.http.get(url, { headers: HEADERS });
   let html = typeof r.data === "string" ? r.data : String(r.data || "");
-  // Site intermittently returns a small (~35KB) interstitial page without video data; retry.
-  for (let i = 0; i < 2 && html.length < 100000; i++) {
-    await new Promise(function (resolve) { setTimeout(resolve, 800); });
+  // Site intermittently returns a small (~35KB) interstitial page without
+  // video data; retry. A small detail page that already carries streams
+  // is usable as-is -- don't sleep/refetch just for its size. (List pages
+  // keep the size-only check: a stray preview .m3u8 there is no proof the
+  // list data arrived.)
+  const isDetail = /\/videos\//.test(url);
+  for (let i = 0; i < 2 && html.length < 100000 &&
+       !(isDetail && extractStreams(html).length); i++) {
+    await new Promise(function (resolve) { setTimeout(resolve, 300); });
     const r2 = await Widget.http.get(url, { headers: HEADERS });
     const html2 = typeof r2.data === "string" ? r2.data : String(r2.data || "");
     if (html2.length > html.length) html = html2;
@@ -402,7 +408,10 @@ function cachedEntry(link) {
     const raw = Widget.storage.get(CACHE_NS + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    // 60s (was 10s), aligned with the detail cache: the master/variant
+    // urls are plain paths (media=hls4/multi=.../<id>/720p...m3u8) with
+    // no signed query to expire early.
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 60000) return o;
   } catch (e) {}
   return null;
 }
@@ -481,10 +490,11 @@ async function loadResource(params) {
   if (!OWN_SITE_RE.test(link) && !entry) return [];
   let streams = entry ? entry.streams : null;
   let briefName = sanitizeBrief(entry && entry.briefName);
-  // Own detail: fetch once when streams or brief are missing (old cache
-  // entries carry no briefName) so own and cached answers both show the
-  // full synopsis in name; description stays the quality group key.
-  if (OWN_SITE_RE.test(link) && (!streams || !briefName)) {
+  // Own detail: fetch once when streams are missing (brief rides along
+  // when missing). Cached streams without a briefName return as-is
+  // (params-hint fallback) instead of refetching just for the brief;
+  // description stays the quality group key.
+  if (OWN_SITE_RE.test(link) && !streams) {
     try {
       const html = await fetchHtml(link);
       if (!streams) streams = await resolveStreams(link, html);

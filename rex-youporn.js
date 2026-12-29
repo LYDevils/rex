@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.youporn",
   title: "YouPorn",
-  version: "1.0.20",
+  version: "1.0.21",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -353,9 +353,18 @@ function extractMediaDefs(html) {
   return [];
 }
 
+// Cap a best-effort request: on timeout resolve the fallback instead of
+// blocking playback start; the underlying request may finish in background.
+function withTimeout(promise, ms, fallback) {
+  return Promise.race([promise, new Promise(function (resolve) {
+    setTimeout(function () { resolve(fallback); }, ms);
+  })]);
+}
+
 async function fetchQualityList(url) {
   try {
-    const r = await Widget.http.get(url, { headers: HEADERS });
+    const r = await withTimeout(Widget.http.get(url, { headers: HEADERS }), 3000, null);
+    if (!r) return [];
     let data = r.data;
     if (typeof data === "string") { try { data = JSON.parse(data); } catch (e) { return []; } }
     if (!Array.isArray(data)) return [];
@@ -371,13 +380,19 @@ async function resolveStreams(link, html) {
   // Dual source per tier (Mia 2026-12-29): HLS + MP4 are different CDN
   // hosts, keep both, HLS first (default), MP4 switchable fallback.
   const defs = extractMediaDefs(html || await fetchHtml(link));
-  const out = [];
-  for (const fmt of ["hls", "mp4"]) {
+  // Both format endpoints in parallel (3s cap each in fetchQualityList);
+  // results merged in hls-then-mp4 order regardless of completion order.
+  const perFmt = await Promise.all(["hls", "mp4"].map(async function (fmt) {
     const def = defs.filter(function (d) { return d.format === fmt; })[0];
-    if (!def || !def.videoUrl) continue;
+    if (!def || !def.videoUrl) return [];
     const streams = await fetchQualityList(def.videoUrl);
-    streams.forEach(function (s) { s.f = fmt; out.push(s); });
-  }
+    streams.forEach(function (s) { s.f = fmt; });
+    return streams;
+  }));
+  const out = [];
+  perFmt.forEach(function (streams) {
+    streams.forEach(function (s) { out.push(s); });
+  });
   const byQF = {};
   out.forEach(function (s) { const k = s.q + "|" + s.f; if (!byQF[k]) byQF[k] = s; });
   return Object.keys(byQF).map(function (k) { return byQF[k]; })
@@ -404,7 +419,10 @@ function cachedEntry(link) {
     const raw = Widget.storage.get(CACHE_NS + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    // 30s (was 10s): CDN urls carry a signed query (master.m3u8?...) of
+    // undocumented lifetime, so stay under the 60s detail cache instead
+    // of assuming a long-lived signature.
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 30000) return o;
   } catch (e) {}
   return null;
 }
@@ -478,9 +496,10 @@ async function loadResource(params) {
   if (!isOwn && !entry) return [];
   let streams = entry ? entry.streams : null;
   let briefName = sanitizeBrief(entry ? entry.briefName : "");
-  if (isOwn && (!streams || !briefName)) {
-    // Own detail link: fetch once for streams and/or brief (cache entries
-    // from before this change have no briefName, so a hit may lack it).
+  if (isOwn && !streams) {
+    // Own detail link: fetch once for streams (brief rides along when
+    // missing). Cached streams without a briefName return as-is below
+    // (hint fallback) instead of refetching just for the brief.
     try {
       const html = await fetchHtml(link);
       if (!streams) streams = await resolveStreams(link, html);

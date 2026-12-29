@@ -12,7 +12,7 @@
 var WidgetMetadata = {
   id: "com.mia.rouvideo",
   title: "RouVideo 肉视频",
-  version: "1.0.5",
+  version: "1.0.6",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -46,7 +46,7 @@ var WidgetMetadata = {
     { id: "ai-drama-b2", title: "AI短剧", functionName: "load_ai_drama", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "modern-b2", title: "现代", functionName: "load_modern", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "city-b2", title: "都市", functionName: "load_city", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
   search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
@@ -111,8 +111,28 @@ var HEADERS = {
   "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"
 };
 
+
+// Non-essential requests must not gate playback (2026-12-29 speed):
+// race a promise against a deadline; on timeout (or error, when a
+// fallback is given) resolve the fallback instead of holding detail /
+// loadResource. The underlying request is not cancelled, it just
+// stops blocking. No fallback argument = timeout rejects.
+function withTimeout(promise, ms, fallback) {
+  const hasFallback = arguments.length >= 3;
+  const guarded = Promise.resolve(promise).catch(function (e) {
+    if (hasFallback) return fallback;
+    throw e;
+  });
+  return Promise.race([guarded, new Promise(function (resolve, reject) {
+    setTimeout(function () {
+      if (hasFallback) resolve(fallback);
+      else reject(new Error("request timeout"));
+    }, ms);
+  })]);
+}
+
 async function fetchHtml(url) {
-  const r = await Widget.http.get(url, { headers: HEADERS });
+  const r = await withTimeout(Widget.http.get(url, { headers: HEADERS }), 10000);
   return typeof r.data === "string" ? r.data : String(r.data || "");
 }
 
@@ -324,7 +344,11 @@ async function resolveStreams(html, link) {
   // only visible if the HTTP layer exposes final URL / Location.
   let q = 0;
   try {
-    const r = await Widget.http.get(videoUrl, { headers: Object.assign({}, HEADERS, { Referer: link }) });
+    // Quality label only: cap the playlist probe at 2s and fall back
+    // to the existing /api/hls source (q=0) instead of serially
+    // gating detail/loadResource on it. URL unchanged, so the Loon
+    // PNG-HLS unwrap plugin still intercepts playback.
+    const r = await withTimeout(Widget.http.get(videoUrl, { headers: Object.assign({}, HEADERS, { Referer: link }) }), 2000);
     const cand = [r && r.url, r && r.request && r.request.url,
       r && r.headers && (r.headers.location || r.headers.Location)].filter(Boolean).join(" ");
     const qm = cand.match(/-(2160|1440|1080|720|576|480|404|360)\//);
@@ -353,7 +377,7 @@ function cachedEntry(link) {
     const raw = Widget.storage.get(CACHE_NS + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
+    if (o && o.streams && o.streams.length && Date.now() - o.t < 60000) return o;
   } catch (e) {}
   return null;
 }
@@ -435,7 +459,9 @@ async function loadResource(params) {
   if (!isOwn && !entry) return [];
   let streams = entry ? entry.streams : null;
   let briefName = sanitizeBrief(entry ? entry.briefName : "");
-  if (isOwn && (!streams || !briefName)) {
+  // Cached streams play immediately; a missing brief alone never
+  // refetches the detail page (hint fallback below applies).
+  if (isOwn && !streams) {
     // Own detail link: fetch once for streams and/or brief (cache entries
     // from before this change have no briefName, so a hit may lack it).
     try {
@@ -625,7 +651,7 @@ async function loadDetail(link) {
   const streams = await resolveStreams(html, link);
   if (!streams.length) throw new Error("未找到播放源（可能需要登录、地区限制或站点结构已变化）");
   const main = pickDefault(streams);
-  const extra = detailExtra($, html, id, cover);
+  const extra = extra0; // already parsed above; cover backdrop filled next
   if (!extra.backdropPaths.length && cover) extra.backdropPaths = [cover];
   const author = extra.peoples.length ? extra.peoples[0].title : "";
   const genreItems = frontGenreItems(

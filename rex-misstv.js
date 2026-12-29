@@ -7,7 +7,7 @@
 var WidgetMetadata = {
   id: "com.mia.misstv",
   title: "MissTV",
-  version: "1.0.6",
+  version: "1.0.7",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -23,7 +23,7 @@ var WidgetMetadata = {
     { id: "chinese-b2", title: "中文字幕", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "amateur-b2", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "hentai-b2", title: "Hentai", functionName: "load_hentai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
   search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
@@ -36,6 +36,26 @@ var HEADERS = {
 };
 function cleanText(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
 function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+
+// Timeout degrade: non-essential detail requests (related / version
+// search / playlist probe) must not hold playback hostage; on timeout
+// or failure the caller gets the fallback (existing streams / []).
+// The underlying request is not cancelled, it just stops blocking.
+function raceTimeout(promise, ms) {
+  return Promise.race([promise, new Promise(function (_, reject) {
+    setTimeout(function () { reject(new Error("请求超时")); }, ms);
+  })]);
+}
+function withTimeout(promise, ms, fallback) {
+  return raceTimeout(Promise.resolve(promise), ms)
+    .catch(function () { return fallback; });
+}
+// A hung request must not block a fallback mirror / next candidate
+// forever; 8s is generous for a page fetch, then move on.
+function httpGetTimeout(url, headers, ms) {
+  return raceTimeout(Widget.http.get(url, { headers: headers }), ms || 8000);
+}
+
 async function fetchHtml(url, referer) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
@@ -211,7 +231,8 @@ function qualityNum(u) {
 }
 async function variantsFromPlaylist(url, referer) {
   try {
-    const text = await fetchHtml(url, referer);
+    // Playlist probe capped at 4s; timeout keeps the master URL.
+    const text = await withTimeout(fetchHtml(url, referer), 4000, "");
     if (text.indexOf("#EXT-X-STREAM-INF") >= 0) {
       const dir = url.replace(/[^/]*$/, ""), origin = url.replace(/^(https?:\/\/[^/]+).*$/, "$1");
       const lines = text.split(/\r?\n/), out = [];
@@ -237,8 +258,8 @@ async function variantsFromPlaylist(url, referer) {
   return [url];
 }
 async function extractStreams(html, referer) {
-  const urls = [];
   const collect = function (text, baseUrl) {
+    const found = [];
     let t = String(text || "").replace(/\\+\//g, "/").replace(/&amp;/g, "&")
       .replace(/\\u002f/gi, "/");
     // base64 blobs sometimes hide the stream URL in player pages.
@@ -252,7 +273,7 @@ async function extractStreams(html, referer) {
     });
     const re = /https?:\/\/[^\s'"<>\\]+\.(?:m3u8|mp4)(?:\?[^\s'"<>\\]*)?/gi;
     let m;
-    while ((m = re.exec(t)) !== null) if (urls.indexOf(m[0]) < 0) urls.push(m[0]);
+    while ((m = re.exec(t)) !== null) if (found.indexOf(m[0]) < 0) found.push(m[0]);
     if (baseUrl) {
       const rel = /["']([^"']+\.(?:m3u8|mp4)(?:\?[^"']*)?)["']/gi;
       while ((m = rel.exec(t)) !== null) {
@@ -261,11 +282,12 @@ async function extractStreams(html, referer) {
         const dir = baseUrl.replace(/[^/]*$/, "");
         const u = m[1].indexOf("//") === 0 ? "https:" + m[1]
           : m[1].charAt(0) === "/" ? origin + m[1] : dir + m[1];
-        if (urls.indexOf(u) < 0) urls.push(u);
+        if (found.indexOf(u) < 0) found.push(u);
       }
     }
+    return found;
   };
-  collect(html, referer);
+  let urls = collect(html, referer);
   if (!urls.length) {
     // Player iframe may use single quotes / data-src / JS-set src; also
     // construct the known player URL from the slug as a fallback.
@@ -277,31 +299,47 @@ async function extractStreams(html, referer) {
     anyPlay.forEach(function (u) { candidates.push(u); });
     const slug = (String(referer || "").match(/\/video\/([^/?#]+)/) || [])[1];
     if (slug) candidates.push("https://playrandom.click/play/index/" + slug);
-    const seenC = {};
-    for (const cand of candidates) {
+    const seenC = {}, uniq = [];
+    candidates.forEach(function (cand) {
       const u = cand.replace(/&amp;/g, "&");
-      if (seenC[u]) continue;
-      seenC[u] = 1;
-      try {
-        const page = await fetchHtml(u, referer);
-        collect(page, u);
-        if (!urls.length) {
-          const nested = page.match(/<iframe[^>]+(?:src|data-src)\s*=\s*["']([^"']+)["']/i);
-          if (nested) {
-            try { collect(await fetchHtml(nested[1].replace(/&amp;/g, "&"), u), nested[1]); } catch (e) {}
+      if (!seenC[u]) { seenC[u] = 1; uniq.push(u); }
+    });
+    // Candidates in parallel, first one yielding streams wins; each
+    // chain (player page + nested iframe) capped at 8s so a hung /
+    // challenged player host degrades to the no-own-source detail
+    // (cross-site aggregation) instead of hanging the detail.
+    // (Candidates usually dedupe to the single playrandom URL.)
+    urls = await new Promise(function (resolve) {
+      let remaining = uniq.length;
+      if (!remaining) { resolve([]); return; }
+      uniq.forEach(function (u) {
+        withTimeout((async function () {
+          const page = await fetchHtml(u, referer);
+          let found = collect(page, u);
+          if (!found.length) {
+            const nested = page.match(/<iframe[^>]+(?:src|data-src)\s*=\s*["']([^"']+)["']/i);
+            if (nested) {
+              try {
+                found = collect(await fetchHtml(nested[1].replace(/&amp;/g, "&"), u), nested[1]);
+              } catch (e) {}
+            }
           }
-        }
-      } catch (e) {}
-      if (urls.length) break;
-    }
+          return found;
+        })(), 8000, []).then(function (found) {
+          if (found.length) resolve(found);
+          else if (--remaining === 0) resolve([]);
+        });
+      });
+    });
   }
+  // Variant probes in parallel (each 4s-capped, master kept on timeout).
+  const perUrl = await Promise.all(urls.map(function (u) {
+    return /\.m3u8/i.test(u) ? variantsFromPlaylist(u, referer) : Promise.resolve([u]);
+  }));
   const out = [];
-  for (const u of urls) {
-    if (/\.m3u8/i.test(u)) {
-      const vars = await variantsFromPlaylist(u, referer);
-      vars.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
-    } else if (out.indexOf(u) < 0) out.push(u);
-  }
+  perUrl.forEach(function (vars) {
+    vars.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
+  });
   return out;
 }
 function cacheStreams(link, streams, briefName) {
@@ -465,7 +503,8 @@ async function loadResource(params) {
   }
   let streams = entry ? entry.streams : null;
   let briefName = sanitizeBrief(entry ? (entry.briefName || "") : "");
-  if (isOwn && (!streams || !briefName)) {
+  // Streams in hand but brief missing: play now, no detail refetch.
+  if (isOwn && !streams) {
     try {
       const dHtml = await fetchHtml(link);
       if (!streams) streams = await extractStreams(dHtml, link);
@@ -577,7 +616,7 @@ async function loadDetail(link) {
   if (info.releaseDate) detail.releaseDate = info.releaseDate;
   if (info.duration) detail.duration = info.duration;
   let related = labelVersions(parseList(html).filter(function (x) { return x.id !== slug; })).slice(0, 24);
-  const versionItems = await versionPromise;
+  const versionItems = await withTimeout(versionPromise, 4000, []);
   if (versionItems.length) {
     const vIds = {}; versionItems.forEach(function (it) { vIds[it.id] = 1; });
     related = versionItems.concat(related.filter(function (it) { return !vIds[it.id]; }));

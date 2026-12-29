@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.39",
+  version: "1.4.40",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -50,6 +50,25 @@ function base(params) {
 }
 
 var CF_MSG = "站点触发 Cloudflare 验证：请先在 Rex 内置浏览器打开 javrate.com 过一次验证";
+
+// Timeout degrade: non-essential detail requests (related / version
+// search / playlist probe) must not hold playback hostage; on timeout
+// or failure the caller gets the fallback (existing streams / []).
+// The underlying request is not cancelled, it just stops blocking.
+function raceTimeout(promise, ms) {
+  return Promise.race([promise, new Promise(function (_, reject) {
+    setTimeout(function () { reject(new Error("请求超时")); }, ms);
+  })]);
+}
+function withTimeout(promise, ms, fallback) {
+  return raceTimeout(Promise.resolve(promise), ms)
+    .catch(function () { return fallback; });
+}
+// A hung request must not block a fallback mirror / next candidate
+// forever; 8s is generous for a page fetch, then move on.
+function httpGetTimeout(url, headers, ms) {
+  return raceTimeout(Widget.http.get(url, { headers: headers }), ms || 8000);
+}
 
 async function fetchHtml(url, referer) {
   let r;
@@ -592,7 +611,7 @@ async function getStreams(link, html) {
   const embeds = collectEmbedUrls(html, b);
   for (const u of embeds) {
     try {
-      const embedHtml = await fetchHtml(u, link);
+      const embedHtml = await withTimeout(fetchHtml(u, link), 8000, "");
       const found = extractStreams(embedHtml);
       for (const s of found) if (streams.indexOf(s) < 0) streams.push(s);
       if (!subtitles.length) subtitles = extractSubtitles(embedHtml);
@@ -685,10 +704,15 @@ async function expandStreams(streams, referer) {
       .find(function (u) { return /playlist\.m3u8/i.test(u); });
   if (master) {
     try {
-      const r = await Widget.http.get(master, { headers: streamHeaders(referer) });
-      const variants = parseMasterPlaylist(
-        typeof r.data === "string" ? r.data : String(r.data || ""), master);
-      if (variants.length) return variants;
+      // Probe capped at 4s: a hung master must not eat the ~30s
+      // signature life; constructed 1080/720 below is the fallback.
+      const r = await withTimeout(
+        Widget.http.get(master, { headers: streamHeaders(referer) }), 4000, null);
+      if (r) {
+        const variants = parseMasterPlaylist(
+          typeof r.data === "string" ? r.data : String(r.data || ""), master);
+        if (variants.length) return variants;
+      }
     } catch (e) { /* fall through to constructed */ }
   }
   const out = [];
@@ -883,10 +907,9 @@ async function loadResource(params) {
   link = "https://www.javrate.com/movie/detail/" + m[1] + ".html";
   const hit = cachedVariants(link);
   if (hit) {
-    let hitBrief = sanitizeBrief(hit.briefName || "");
-    // Own detail link known: fetching it to fill a missing brief is
-    // kept (unlike the removed 番号-search fallback above).
-    if (!hitBrief) { try { hitBrief = briefFromHtml(await fetchHtml(link, "https://www.javrate.com/"), crossCode, ""); cacheVariants(link, hit.variants, hit.referer, hitBrief); } catch (e) {} }
+    const hitBrief = sanitizeBrief(hit.briefName || "");
+    // Variants in hand but brief missing: return now with the fallback
+    // name; refetching the detail page only burns signature life.
     return hit.variants.map(function (v) {
       return { name: hitBrief || "JavRate", url: v.url,
         description: v.height ? v.height + "P" : "自动画质",
@@ -1252,7 +1275,13 @@ async function loadDetail(link) {
   // Related: first actress's other films (fetched in parallel above);
   // fallback 推荐影片 cards on this page. Extra request failure must
   // not break the detail.
-  const relatedPair = await Promise.all([actressRelatedP, versionItemsP]);
+  // Cap the post-signing wait at 4s per branch (they already ran
+  // alongside the player chain above): a hung actress/version request
+  // must not eat the signed variants' ~30s life before playback.
+  const relatedPair = await Promise.all([
+    withTimeout(actressRelatedP, 4000, []),
+    withTimeout(versionItemsP, 4000, [])
+  ]);
   let relatedItems = relatedPair[0];
   if (!relatedItems.length) {
     try {

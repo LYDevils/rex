@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.123av",
   title: "123AV",
-  version: "1.0.11",
+  version: "1.0.12",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -42,7 +42,7 @@ var WidgetMetadata = {
     { id: "genres-b2", title: "类别", functionName: "load_genres", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "makers-b2", title: "制作商", functionName: "load_makers", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "series-b2", title: "系列", functionName: "load_series", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
   search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
@@ -55,6 +55,25 @@ var HEADERS = {
   "Accept-Language": "zh-CN,zh;q=0.9"
 };
 
+// Timeout degrade: non-essential detail requests (related / version
+// search / playlist probe) must not hold playback hostage; on timeout
+// or failure the caller gets the fallback (existing streams / []).
+// The underlying request is not cancelled, it just stops blocking.
+function raceTimeout(promise, ms) {
+  return Promise.race([promise, new Promise(function (_, reject) {
+    setTimeout(function () { reject(new Error("请求超时")); }, ms);
+  })]);
+}
+function withTimeout(promise, ms, fallback) {
+  return raceTimeout(Promise.resolve(promise), ms)
+    .catch(function () { return fallback; });
+}
+// A hung request must not block a fallback mirror / next candidate
+// forever; 8s is generous for a page fetch, then move on.
+function httpGetTimeout(url, headers, ms) {
+  return raceTimeout(Widget.http.get(url, { headers: headers }), ms || 8000);
+}
+
 async function fetchHtml(url, referer) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
@@ -65,7 +84,7 @@ async function fetchHtml(url, referer) {
   let lastErr = null, lastText = "";
   for (const u of tries) {
     try {
-      const r = await Widget.http.get(u, { headers: headers });
+      const r = await httpGetTimeout(u, headers);
       const text = typeof r.data === "string" ? r.data : String(r.data || "");
       lastText = text;
       if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) return text;
@@ -405,7 +424,8 @@ async function streamForEmbed(embed, referer) {
 // appended when the variant path carries no quality number).
 async function variantsFromPlaylist(url, referer) {
   try {
-    const text = await fetchHtml(url, referer);
+    // Playlist probe capped at 4s; timeout keeps the master URL.
+    const text = await withTimeout(fetchHtml(url, referer), 4000, "");
     if (text.indexOf("#EXT-X-STREAM-INF") >= 0) {
       const dir = url.replace(/[^/]*$/, ""), origin = url.replace(/^(https?:\/\/[^/]+).*$/, "$1");
       const lines = text.split(/\r?\n/), out = [];
@@ -441,30 +461,46 @@ async function extractStreams(html, referer) {
   // Playlist/segments only accept the embed host as Referer (verified
   // 2026-12-29: detail/no Referer = 403, embed host = 200/206).
   if (embeds.length) lastEmbedReferer = "https://" + embeds[0].host + "/";
-  const urls = [];
-  for (const embed of embeds) {
+  // Embeds in parallel (order preserved); one embed failing/hanging
+  // no longer serially blocks the others.
+  const perEmbed = await Promise.all(embeds.map(async function (embed) {
     try {
       // Dual source (Mia 2026-12-29): the stream API rotates between
       // two CDN domains per title (verified 2026-12-29, both playable,
-      // same path/token). Call it a few times and keep one playlist
-      // per distinct host, labelled by host in the resource name.
+      // same path/token). Keep the serial rotation calls (parallel
+      // calls could all land on one host), but bound them: first
+      // source hunt capped at 8s total, second-host hunt gets 2.5s
+      // after the first master lands, then play with what we have.
       const masters = [], seenHost = {};
+      let deadline = Date.now() + 8000;
       for (let t = 0; t < 4 && masters.length < 2; t++) {
-        try {
-          const got = await streamForEmbed(embed, referer);
-          if (!got || !got.stream) continue;
-          const host = (got.stream.match(/^https?:\/\/([^/]+)/i) || [])[1] || "";
-          if (seenHost[host]) continue;
-          seenHost[host] = 1;
-          masters.push(got.stream);
-        } catch (e) { break; }
+        const budget = deadline - Date.now();
+        if (budget <= 0) break;
+        let got = null;
+        try { got = await raceTimeout(streamForEmbed(embed, referer), budget); }
+        catch (e) { break; }
+        if (!got || !got.stream) continue;
+        const host = (got.stream.match(/^https?:\/\/([^/]+)/i) || [])[1] || "";
+        if (!masters.length) deadline = Date.now() + 2500;
+        if (seenHost[host]) continue;
+        seenHost[host] = 1;
+        masters.push(got.stream);
       }
-      for (const master of masters) {
-        const vars = await variantsFromPlaylist(master, embed.embedUrl);
-        vars.forEach(function (u) { if (urls.indexOf(u) < 0) urls.push(u); });
-      }
-    } catch (e) { /* one embed failing must not lose the others */ }
-  }
+      // Variant probes for both masters in parallel (each 4s-capped).
+      const perMaster = await Promise.all(masters.map(function (master) {
+        return variantsFromPlaylist(master, embed.embedUrl);
+      }));
+      const out = [];
+      perMaster.forEach(function (vars) {
+        vars.forEach(function (u) { if (out.indexOf(u) < 0) out.push(u); });
+      });
+      return out;
+    } catch (e) { return []; /* one embed failing must not lose the others */ }
+  }));
+  const urls = [];
+  perEmbed.forEach(function (arr) {
+    arr.forEach(function (u) { if (urls.indexOf(u) < 0) urls.push(u); });
+  });
   if (!urls.length) {
     const re = /https?:\/\/[^\s'"<>\\]+\.m3u8(?:\?[^\s'"<>\\]*)?/g;
     let m;
@@ -624,7 +660,8 @@ async function loadResource(params) {
   }
   let streams = entry ? entry.streams : null;
   let briefName = sanitizeBrief(entry ? (entry.briefName || "") : "");
-  if (isDetail && (!streams || !briefName)) {
+  // Streams in hand but brief missing: play now, no detail refetch.
+  if (isDetail && !streams) {
     try {
       const dHtml = await fetchHtml(link);
       if (!streams) streams = await extractStreams(dHtml, link);
@@ -804,9 +841,29 @@ async function loadDetail(link) {
       return versionItems;
     } catch (e) { return []; }
   })();
+  // detailExtra is pure parsing of this page: do it now so the
+  // actress/maker related fetch can also run parallel to
+  // extractStreams instead of serially after the version await.
+  const extra = detailExtra(html, $, slug, cover);
+  const relatedPromise = (async function () {
+    if (extra.relatedItems.length) return extra.relatedItems;
+    // Site recommendations are JS-loaded (rec API, no server cards), so
+    // related falls back to the first actress's other films, then maker.
+    const srcs = [];
+    if (extra.peoples.length) srcs.push("https://123av.online" + extra.peoples[0].id);
+    const mk = extra.genreItems.filter(function (g) { return /\/makers\//.test(g.id); })[0];
+    if (mk) srcs.push("https://123av.online" + mk.id);
+    for (const src of srcs) {
+      try {
+        const items = labelVersions(parseList(await fetchHtml(src))
+          .filter(function (x) { return x.id !== slug; })).slice(0, 12);
+        if (items.length) return items;
+      } catch (e) { /* degrade */ }
+    }
+    return [];
+  })();
   const streams = await extractStreams(html, link);
   if (!streams.length) throw new Error("未找到播放源（站点结构可能已变化）");
-  const extra = detailExtra(html, $, slug, cover);
   const briefName = briefFromHtml(html, slug, "",
     { extra: extra, title: title === slug ? "" : title, desc: desc });
   cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName);
@@ -859,27 +916,19 @@ async function loadDetail(link) {
   }
   // Same-番号 versions front related entries: search the code, label by
   // slug suffix / title, exclude self.
-  const versionItems = await versionItemsPromise;
+  // Version + related both non-essential and already running since
+  // before extractStreams: cap the remaining wait at 4s total.
+  const nonEssential = await Promise.all([
+    withTimeout(versionItemsPromise, 4000, []),
+    withTimeout(relatedPromise, 4000, extra.relatedItems)
+  ]);
+  const versionItems = nonEssential[0];
+  extra.relatedItems = nonEssential[1];
   if (versionItems.length) {
     const vIds = {};
     versionItems.forEach(function (it) { vIds[it.id] = 1; });
     extra.relatedItems = versionItems.concat(
       extra.relatedItems.filter(function (it) { return !vIds[it.id]; }));
-  }
-  // Site recommendations are JS-loaded (rec API, no server cards), so
-  // related falls back to the first actress's other films, then maker.
-  if (!extra.relatedItems.length) {
-    const srcs = [];
-    if (extra.peoples.length) srcs.push("https://123av.online" + extra.peoples[0].id);
-    const mk = extra.genreItems.filter(function (g) { return /\/makers\//.test(g.id); })[0];
-    if (mk) srcs.push("https://123av.online" + mk.id);
-    for (const src of srcs) {
-      try {
-        extra.relatedItems = labelVersions(parseList(await fetchHtml(src))
-          .filter(function (x) { return x.id !== slug; })).slice(0, 12);
-        if (extra.relatedItems.length) break;
-      } catch (e) { /* degrade */ }
-    }
   }
   if (extra.relatedItems.length) detail.relatedItems = extra.relatedItems;
   if (extra.releaseDate) detail.releaseDate = extra.releaseDate;

@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.22",
+  version: "1.0.23",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -30,7 +30,9 @@ var WidgetMetadata = {
 };
 
 var BASE = "https://madou.mrst.one";
-// Club first (device-verified playable), living second, study third.
+// Page fetching only: club first, living/study/mrst are fetch
+// fallbacks for list/detail/search pages and never playback sources.
+// 1.0.23 (Mia): playback is club-only, study/living sources removed.
 // On Mia's Japan egress madou.living pages hung for minutes and
 // dash.madou.living playlist requests repeated every ~3s with no
 // segments (Loon log 2026-12-29 15:45-15:46) - the living dash host
@@ -361,7 +363,7 @@ function qualityOf(u) {
   // Dash share playlist is a single-tier 720P index.m3u8 with no
   // quality marker in the URL (verified living+club 2026-12-29);
   // label it 720P so it groups under 720P instead of 其他.
-  return qualityNum(u) || (/dash\.madou\.(club|study|living)/i.test(String(u)) ? 720 : 0);
+  return qualityNum(u) || (/dash\.madou\.club/i.test(String(u)) ? 720 : 0);
 }
 async function variantsFromPlaylist(url, referer) {
   try {
@@ -410,15 +412,11 @@ async function variantsFromPlaylist(url, referer) {
   return [url];
 }
 async function extractStreams(html, referer) {
-  // Fast path (1.0.22, startup): the share id is the same on all
-  // three dash hosts and living/study playlists serve bare requests
-  // (verified 2026-12-29: bare = 200, any token = 200; only club
-  // requires its own token, living/study tokens 404 there). So fetch
-  // ONLY the club share page for the token and construct all three
-  // stream URLs. Fetching all three share pages serially was the
-  // startup killer on-device: the living share page via the Hong
-  // Kong egress took 14s and 70s in Loon logs 2026-12-29, and the
-  // detail (hence first segment) waited for all of them.
+  // Fast path: fetch ONLY the club share page for its token and
+  // construct the single club stream URL (1.0.23, Mia: club-only
+  // playback, no study/living sources). Club requires its own token
+  // (living/study tokens 404 there, verified 2026-12-29), so no
+  // other dash host is fetched or emitted here.
   const shareM = String(html || "").match(/dash(?:-madou\.mrst\.one|\.madou\.(?:club|study|living))\/share\/([A-Za-z0-9]+)/i);
   if (shareM) {
     const shareId = shareM[1];
@@ -429,18 +427,18 @@ async function extractStreams(html, referer) {
     try {
       const page = await fetchHtml("https://dash.madou.club/share/" + shareId, referer);
       const tokM = page.match(/var token\s*=\s*["']([^"']+)["']/i);
-      if (tokM) return [streamUrl("dash.madou.club", tokM[1]),
-        streamUrl("dash.madou.study", tokM[1]),
-        streamUrl("dash.madou.living", tokM[1])];
+      if (tokM) return [streamUrl("dash.madou.club", tokM[1])];
     } catch (e) {}
-    // Club share unreachable: living/study playlists are bare-200, so
-    // construct them without fetching their share pages either. Club
-    // is omitted (its playlist 404s without the club token).
-    return [streamUrl("dash.madou.study", ""),
-      streamUrl("dash.madou.living", "")];
+    // Club share unreachable / no token: emit nothing (club playlist
+    // 404s without the club token; study/living are not fallbacks).
+    // Detail keeps its placeholder episode and loadResource retries.
+    return [];
   }
   const urls = [];
   const pushUrl = function (u) {
+    // Club-only playback: drop any living/study/mrst stream the
+    // generic scan surfaces, whatever page it was found on.
+    if (/^https?:\/\/(dash\.madou\.(living|study)|dash-madou\.mrst\.one|madou\.(living|study|mrst\.one))\//i.test(String(u))) return;
     // Same playlist can surface twice: once with the share token
     // (var m3u8 + var token, playable) and once bare via the generic
     // relative-URL scan (bare = 404, Mia 2026-12-29 two identical
@@ -477,17 +475,18 @@ async function extractStreams(html, referer) {
       // segments are bare 200). Token lives ~100s; loadResource
       // re-extracts with 10s cache at play time, so it is fresh.
       const tokM = t.match(/var token\s*=\s*["']([^"']+)["']/i);
-      // Play from the share page's own dash host: club needs its
-      // token (living/study tokens do not unlock club, verified
-      // 2026-12-29); living/study tokens are appended the same way.
-      // Candidate order below: club > living > study.
+      // Club-only: only a club share page's token unlocks the club
+      // playlist (living/study tokens 404 there, verified
+      // 2026-12-29), so a non-club share page yields no source.
       const hostM2 = String(baseUrl || "").match(/^https?:\/\/(dash\.madou\.(?:club|study|living))/i);
-      const origin = hostM2 ? "https://" + hostM2[1] : "https://dash.madou.club";
-      let u = /^https?:\/\//i.test(m3M[1]) ? m3M[1] : origin + (m3M[1].charAt(0) === "/" ? m3M[1] : "/" + m3M[1]);
-      u = u.replace(/^https?:\/\/(dash-madou\.mrst\.one|dash\.madou\.(?:club|study|living))/i, origin);
-      if (tokM && u.indexOf("token=") < 0)
-        u += (u.indexOf("?") >= 0 ? "&" : "?") + "token=" + tokM[1];
-      pushUrl(u);
+      if (!hostM2 || /club$/i.test(hostM2[1])) {
+        const origin = "https://dash.madou.club";
+        let u = /^https?:\/\//i.test(m3M[1]) ? m3M[1] : origin + (m3M[1].charAt(0) === "/" ? m3M[1] : "/" + m3M[1]);
+        u = u.replace(/^https?:\/\/(dash-madou\.mrst\.one|dash\.madou\.(?:club|study|living))/i, origin);
+        if (tokM && u.indexOf("token=") < 0)
+          u += (u.indexOf("?") >= 0 ? "&" : "?") + "token=" + tokM[1];
+        pushUrl(u);
+      }
     }
     const re = /https?:\/\/[^\s'"<>\\]+\.(?:m3u8|mp4)(?:\?[^\s'"<>\\]*)?/gi;
     let m;
@@ -519,15 +518,13 @@ async function extractStreams(html, referer) {
     anyPlay.forEach(function (u) { candidates.push(u); });
     const seenC = {};
     for (const cand of candidates) {
-      // Same share id on every dash host. Collect all three labelled
-      // sources in club > living > study order: club default
-      // (device-verified), living real fallback (device-verified via
-      // Hong Kong egress rule, 2026-12-29), study last (unverified
-      // on Mia's route, exposed so she can device-test it).
+      // Same share id on every dash host, but playback is club-only:
+      // fetch only the club share page, whatever host the iframe
+      // pointed at.
       const sharePath = cand.replace(/&amp;/g, "&")
         .replace(/^https?:\/\/[^/]+/i, "");
       if (!/^\/share\//i.test(sharePath)) continue;
-      for (const dashHost of ["dash.madou.club", "dash.madou.living", "dash.madou.study"]) {
+      for (const dashHost of ["dash.madou.club"]) {
         const u = "https://" + dashHost + sharePath;
         if (seenC[u]) continue;
         seenC[u] = 1;
@@ -550,7 +547,7 @@ async function extractStreams(html, referer) {
   const deduped = urls.filter(function (u, i, a) { return a.indexOf(u) === i; });
   const out = [];
   for (const u of deduped) {
-    if (/dash\.madou\.(club|study|living)\/videos\/[^/]+\/index\.m3u8/i.test(u)) {
+    if (/dash\.madou\.club\/videos\/[^/]+\/index\.m3u8/i.test(u)) {
       // Known single-tier 720P playlist: hand it to the player
       // untouched. Pre-fetching it (1.0.11) only burns token life
       // (~100s) and an extra request on a challenge-prone host;
@@ -561,28 +558,18 @@ async function extractStreams(html, referer) {
       vars.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
     } else if (out.indexOf(u) < 0) out.push(u);
   }
-  // Living's own share token does NOT unlock its playlist (404,
-  // verified 2026-12-29 on MDSR0007-1); the club token unlocks
-  // club + living + study playlists. Rewrite living/study stream
-  // tokens to the club one so all three episodes can start.
-  const clubTok = (out.filter(function (u) { return /dash\.madou\.club\//i.test(u); })
-    .map(function (u) { return (u.match(/[?&]token=([^&]+)/) || [])[1]; })
-    .filter(Boolean))[0];
-  if (clubTok) {
-    for (let i = 0; i < out.length; i++) {
-      if (/dash\.madou\.(living|study)\//i.test(out[i]) && /[?&]token=/.test(out[i]))
-        out[i] = out[i].replace(/([?&]token=)[^&]+/, "$1" + clubTok);
-    }
-  }
-  return out;
+  // Final club-only guard (variants/generic scan included).
+  return out.filter(function (u) {
+    return !/^https?:\/\/(dash\.madou\.(living|study)|dash-madou\.mrst\.one|madou\.(living|study|mrst\.one))\//i.test(String(u));
+  });
 }
 function cacheStreams(link, streams, briefName) {
-  try { Widget.storage.set("madou:streams:v4:" + link,
+  try { Widget.storage.set("madou:streams:v5:" + link,
     JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
 }
 function cachedEntry(link) {
   try {
-    const raw = Widget.storage.get("madou:streams:v4:" + link);
+    const raw = Widget.storage.get("madou:streams:v5:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
@@ -656,27 +643,25 @@ function codeFromParams(params, link) {
   const cm = clean.match(/\b([A-Za-z]{2,10})-(\d{2,6})(?!\d)/);
   return { code: cm ? (cm[1] + "-" + cm[2]).toUpperCase() : "", hay: hay };
 }
+function clubOnlyStreams(streams) {
+  return (streams || []).filter(function (u) {
+    return !/^https?:\/\/(dash\.madou\.(living|study)|dash-madou\.mrst\.one|madou\.(living|study|mrst\.one))\//i.test(String(u));
+  });
+}
 function toResources(streams, briefName, referer) {
-  // Same tier on every dash host, so order by host: club default,
-  // study second, living last (slowest segments on-device
-  // 2026-12-29: living segment connections stall 0-byte via the
-  // Hong Kong egress, study plays but slow).
-  const hostRank = function (u) {
-    const h = (String(u).match(/dash\.madou\.(club|living|study)/i) || [])[1];
-    return h === "club" ? 0 : h === "study" ? 1 : h === "living" ? 2 : 3;
-  };
+  // Club-only (1.0.23): filter here too so a stale cached stream
+  // list can never surface study/living as playback resources.
+  streams = clubOnlyStreams(streams);
   const qualities = streams.filter(function (u) { return qualityOf(u) > 0; })
-    .sort(function (x, y) {
-      return qualityOf(y) - qualityOf(x) || hostRank(x) - hostRank(y);
-    });
+    .sort(function (x, y) { return qualityOf(y) - qualityOf(x); });
   return (qualities.length ? qualities : streams).map(function (u) {
     const q = qualityOf(u);
-    const hostTag = (String(u).match(/dash\.madou\.(club|study|living)/i) || [])[1];
+    const hostTag = (String(u).match(/dash\.madou\.(club)/i) || [])[1];
     return { name: (briefName || "麻豆社") + (hostTag ? " · " + hostTag : ""), url: u,
       description: q ? q + "P" : "自动画质",
       // Referer aligned to the source site (browser-verified path);
       // episode/resource headers override the detail headers, and
-      // dropping Referer stalled all three sources on-device
+      // dropping Referer stalled playback on-device
       // 2026-12-29 while local bare requests still returned 200.
       customHeaders: { Referer: "https://madou." + (hostTag || "club") + "/",
         "User-Agent": HEADERS["User-Agent"] },
@@ -837,25 +822,18 @@ async function loadDetail(link) {
   const streams = await extractStreams(html, link);
   const briefName = briefFrom(html, slug, "");
   if (streams.length) cacheStreams(link, streams, briefName);
-  // Switchable sources must be episodes: Rex excludes the source
-  // module from playback-resource aggregation, so the own source
-  // only shows as a single 其他 card there (device screenshot
-  // 2026-12-29: three sources extracted, no way to switch).
-  // Season per tier, episode per host source within the tier:
-  // club / study / living are episodes 1/2/3 of the 720P season.
-  const hostRank = function (u) {
-    const h = (String(u).match(/dash\.madou\.(club|living|study)/i) || [])[1];
-    return h === "club" ? 0 : h === "study" ? 1 : h === "living" ? 2 : 3;
-  };
-  const sortedStreams = streams.slice().sort(function (x, y) {
-    return qualityOf(y) - qualityOf(x) || hostRank(x) - hostRank(y);
+  // Own source must be an episode: Rex excludes the source module
+  // from playback-resource aggregation, so it only shows as a single
+  // 其他 card there. Club-only (1.0.23): one 720P episode.
+  const sortedStreams = clubOnlyStreams(streams).sort(function (x, y) {
+    return qualityOf(y) - qualityOf(x);
   });
   const tierIdx = {}, epCount = {};
   const episodeItems = sortedStreams.map(function (u) {
     const q = qualityOf(u);
     if (!(q in tierIdx)) tierIdx[q] = Object.keys(tierIdx).length;
     epCount[q] = (epCount[q] || 0) + 1;
-    const hostTag = (String(u).match(/dash\.madou\.(club|study|living)/i) || [])[1];
+    const hostTag = (String(u).match(/dash\.madou\.(club)/i) || [])[1];
     const multi = sortedStreams.filter(function (x) { return qualityOf(x) === q; }).length > 1;
     return { id: slug + "-1" + (q ? "-" + q : "") + (hostTag ? "-" + hostTag : ""),
       type: "url", link: link,

@@ -3,7 +3,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.35",
+  version: "1.4.36",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -46,7 +46,7 @@ var WidgetMetadata = {
     { id: "actresses-ranking-b2", title: "女优排行", functionName: "load_actresses_ranking", type: "video", cacheDuration: 300, params: [] },
     { id: "genres-b2", title: "类型", functionName: "load_genres", type: "video", cacheDuration: 300, params: [] },
     { id: "makers-b2", title: "发行商", functionName: "load_makers", type: "video", cacheDuration: 300, params: [] },
-    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
+    { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
   search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
@@ -59,6 +59,25 @@ var HEADERS = {
   "Accept-Language": "zh-CN,zh;q=0.9"
 };
 
+// Timeout degrade: non-essential detail requests (related / version
+// search / playlist probe) must not hold playback hostage; on timeout
+// or failure the caller gets the fallback (existing streams / []).
+// The underlying request is not cancelled, it just stops blocking.
+function raceTimeout(promise, ms) {
+  return Promise.race([promise, new Promise(function (_, reject) {
+    setTimeout(function () { reject(new Error("请求超时")); }, ms);
+  })]);
+}
+function withTimeout(promise, ms, fallback) {
+  return raceTimeout(Promise.resolve(promise), ms)
+    .catch(function () { return fallback; });
+}
+// A hung request must not block a fallback mirror / next candidate
+// forever; 8s is generous for a page fetch, then move on.
+function httpGetTimeout(url, headers, ms) {
+  return raceTimeout(Widget.http.get(url, { headers: headers }), ms || 8000);
+}
+
 async function fetchHtml(url) {
   // Mirror fallback (123AV pattern): missav.media first, mrst.one second.
   const hostM = String(url).match(/^https?:\/\/(missav\.media|missav\.mrst\.one)(\/.*)?$/i);
@@ -68,7 +87,7 @@ async function fetchHtml(url) {
   let lastErr = null, lastText = "";
   for (const u of tries) {
     try {
-      const r = await Widget.http.get(u, { headers: HEADERS });
+      const r = await httpGetTimeout(u, HEADERS);
       const text = typeof r.data === "string" ? r.data : String(r.data || "");
       lastText = text;
       if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) return text;
@@ -487,7 +506,10 @@ function briefFromHtml(html, slug) {
 // Parse a master playlist URL into per-quality variant URLs.
 async function variantsFromPlaylist(url) {
   try {
-    const r = await Widget.http.get(url, { headers: HEADERS });
+    // Playlist probe is non-essential (master itself plays as 自动画质):
+    // cap at 4s and fall back to the master URL instead of hanging.
+    const r = await withTimeout(Widget.http.get(url, { headers: HEADERS }), 4000, null);
+    if (!r) return [url];
     const text = typeof r.data === "string" ? r.data : String(r.data || "");
     if (text.indexOf("#EXT-X-STREAM-INF") >= 0) {
       const dir = url.replace(/[^/]*$/, ""), origin = url.replace(/^(https?:\/\/[^/]+).*$/, "$1");
@@ -598,7 +620,9 @@ async function loadResource(params) {
   }
   let briefName = sanitizeBrief((isDetail || isCdn) ? ((cachedEntry(link) || {}).briefName || "") : "");
   if (/^MissAV · https?:\/\//i.test(briefName)) briefName = "";
-  if (isDetail && (!streams || !briefName)) {
+  // Streams in hand but brief missing: play now with the fallback
+  // name instead of refetching the detail page just for the brief.
+  if (isDetail && !streams) {
     try {
       const dHtml = await fetchHtml(link);
       if (!streams) streams = extractStreams(dHtml);
@@ -933,7 +957,15 @@ async function loadDetail(link) {
     } catch (e) {}
     return tierUrls;
   })();
-  const parallelResults = await Promise.all([relatedPromise, versionPromise, tierPromise]);
+  // Each non-essential branch capped at 4s: the slowest one no longer
+  // drags the whole detail (probe timeout keeps the streams already
+  // parsed from the page; related/version degrade to empty).
+  const parallelResults = await Promise.all([
+    withTimeout(relatedPromise, 4000, []),
+    withTimeout(versionPromise, 4000, []),
+    withTimeout(tierPromise, 4000,
+      streams.filter(function (u) { return qualityNum(u) > 0; }))
+  ]);
   let relatedItems = parallelResults[0];
   const versionItems = parallelResults[1];
   let tierUrls = parallelResults[2];

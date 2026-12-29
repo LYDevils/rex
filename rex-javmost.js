@@ -15,7 +15,7 @@
 var WidgetMetadata = {
   id: "com.mia.javmost",
   title: "JavMost",
-  version: "1.0.5",
+  version: "1.0.6",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -241,9 +241,11 @@ function searchUrls(kw, page) {
 // the pages that did arrive. No truncation at 50.
 var LIST_PAGES = 3;
 var LIST_TIMEOUT_MS = 45000;
-function withTimeout(promise, ms) {
+function withTimeout(promise, ms, label) {
   return Promise.race([promise, new Promise(function (_, reject) {
-    setTimeout(function () { reject(new Error("列表请求超时")); }, ms);
+    setTimeout(function () {
+      reject(new Error((label || "列表请求") + "超时"));
+    }, ms);
   })]);
 }
 function mergeListPages(results) {
@@ -306,7 +308,9 @@ async function tryMergedCandidates(urlForPageList, page) {
 // the caller can report them instead of silently showing nothing.
 async function tryListUrls(urls) {
   const results = await Promise.all(urls.map(async function (u) {
-    try { return { items: parseList(await fetchHtml(u)), url: u }; }
+    // Bounded like list pages (slow source, 18-36s/page): a hung
+    // page degrades to empty instead of blocking forever.
+    try { return { items: parseList(await withTimeout(fetchHtml(u), LIST_TIMEOUT_MS, "搜索请求")), url: u }; }
     catch (e) { return { items: [], url: u, error: e }; }
   }));
   for (let i = 0; i < results.length; i++) if (results[i].items.length) return results[i];
@@ -557,35 +561,59 @@ function embedUrls(html, $) {
 // at most 8 fetches, visited set; embed failures degrade silently,
 // only the detail fetch itself may throw.
 async function resolveStreams(link) {
-  const queue = [{ url: link, referer: "", depth: 0 }];
+  // Level-parallel BFS (was a serial queue: detail -> embed ->
+  // nested embed each stacked the slow source's 18-36s before
+  // 起播). Same bounds as before -- depth 3, at most 8 fetches,
+  // visited set -- but every frontier level is fetched concurrently.
+  // Per-request deadline: detail/same-site pages keep the 45s list
+  // cap (source is slow; a shorter cap would cut working pages),
+  // external embed hosts (dooplayer/mostplayer) get 10s. The
+  // source's own slowness is not fixable here.
+  let frontier = [{ url: link, referer: "", depth: 0 }];
   const visited = {};
   const streams = [];
   let detailHtml = "";
   let fetches = 0;
-  while (queue.length && fetches < 8) {
-    const job = queue.shift();
-    if (!job.url || visited[job.url]) continue;
-    visited[job.url] = 1;
-    let html;
-    try {
-      html = await fetchHtml(job.url, job.referer || undefined);
-      fetches++;
-    } catch (e) {
-      if (job.depth === 0) throw e;
-      continue;
-    }
-    if (job.depth === 0) detailHtml = html;
-    extractStreams(html).forEach(function (u) {
-      if (streams.indexOf(u) < 0) streams.push(u);
+  while (frontier.length && fetches < 8) {
+    const jobs = [];
+    frontier.forEach(function (job) {
+      if (!job.url || visited[job.url] || jobs.length >= 8 - fetches) return;
+      visited[job.url] = 1;
+      jobs.push(job);
     });
-    if (job.depth < 3) {
-      const $ = Widget.html.load(html);
-      embedUrls(html, $).forEach(function (u) {
-        if (u !== job.url && !visited[u]) {
-          queue.push({ url: u, referer: job.url, depth: job.depth + 1 });
-        }
+    frontier = [];
+    if (!jobs.length) break;
+    fetches += jobs.length;
+    const pages = await Promise.all(jobs.map(async function (job) {
+      const fetchMs = (job.depth === 0 ||
+        /^https?:\/\/(www\.)?javmost\.(com|ws)\//i.test(job.url))
+        ? LIST_TIMEOUT_MS : 10000;
+      try {
+        const html = await withTimeout(
+          fetchHtml(job.url, job.referer || undefined), fetchMs, "详情/播放源请求");
+        return { job: job, html: html };
+      } catch (e) {
+        if (job.depth === 0) throw e;
+        return null; // one dead/timed-out embed must not kill the rest
+      }
+    }));
+    pages.forEach(function (page) {
+      if (!page) return;
+      const job = page.job, html = page.html;
+      if (job.depth === 0) detailHtml = html;
+      extractStreams(html).forEach(function (u) {
+        if (streams.indexOf(u) < 0) streams.push(u);
       });
-    }
+      if (job.depth < 3) {
+        const $ = Widget.html.load(html);
+        embedUrls(html, $).forEach(function (u) {
+          if (u !== job.url && !visited[u] &&
+              !frontier.some(function (f) { return f.url === u; })) {
+            frontier.push({ url: u, referer: job.url, depth: job.depth + 1 });
+          }
+        });
+      }
+    });
   }
   streams.sort(function (x, y) {
     return (/\.m3u8/i.test(y) ? 1 : 0) - (/\.m3u8/i.test(x) ? 1 : 0) ||
@@ -682,7 +710,11 @@ async function loadResource(params) {
   if (!isDetail && !entry) return [];
   let streams = entry ? entry.streams : null;
   let briefName = sanitizeBrief(entry ? (entry.briefName || "") : "");
-  if (isDetail && (!streams || !briefName)) {
+  // Cached streams (300s internal cache, already past the 60s
+  // detail alignment) without a briefName are answered as-is:
+  // re-resolving detail+embeds on this slow source just for the
+  // synopsis blocked 起播.
+  if (isDetail && !streams) {
     try {
       const resolved = await resolveStreams(link);
       if (!streams) streams = resolved.streams;
