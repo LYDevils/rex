@@ -14,7 +14,7 @@
 var WidgetMetadata = {
   id: "com.mia.javday",
   title: "JAVDay",
-  version: "1.0.18",
+  version: "1.0.19",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -53,7 +53,7 @@ function withTimeout(promise, ms, fallback) {
     throw e;
   });
   return Promise.race([guarded, new Promise(function (resolve, reject) {
-    setTimeout(function () {
+    rexSetTimeout(function () {
       if (hasFallback) resolve(fallback);
       else reject(new Error("request timeout"));
     }, ms);
@@ -833,4 +833,12 @@ async function loadDetail(link) {
   if (extra.rating) detail.rating = extra.rating;
   if (extra.duration) { detail.duration = extra.duration; detail.durationText = secToDurText(extra.duration); }
   return detail;
+}
+
+// Rex JS env may not provide setTimeout (flash-then-fail 2026-12-30):
+// never throw; without a timer the race simply never times out and
+// Widget.http's native timeout bounds the request.
+function rexSetTimeout(cb, ms) {
+  if (typeof setTimeout === "function") return setTimeout(cb, ms);
+  return 0;
 }

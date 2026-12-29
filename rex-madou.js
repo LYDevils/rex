@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.24",
+  version: "1.0.25",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -13,19 +13,19 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://madou.club",
   modules: [
-    { id: "new-v3-b4", title: "最新发布", functionName: "load_new_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "madou-chuanmei-v3-b4", title: "麻豆传媒", functionName: "load_madou_chuanmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "guodong-v3-b4", title: "果冻传媒", functionName: "load_guodong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jingdong-v3-b4", title: "精东影业", functionName: "load_jingdong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mitao-v3-b4", title: "蜜桃影像", functionName: "load_mitao_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tianmei-v3-b4", title: "天美传媒", functionName: "load_tianmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "huangjia-v3-b4", title: "皇家华人", functionName: "load_huangjia_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingba-v3-b4", title: "杏吧", functionName: "load_xingba_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lebo-v3-b4", title: "乐播传媒", functionName: "load_lebo_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "wuya-v3-b4", title: "乌鸦传媒", functionName: "load_wuya_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-v3-b5", title: "最新发布", functionName: "load_new_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "madou-chuanmei-v3-b5", title: "麻豆传媒", functionName: "load_madou_chuanmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "guodong-v3-b5", title: "果冻传媒", functionName: "load_guodong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "jingdong-v3-b5", title: "精东影业", functionName: "load_jingdong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mitao-v3-b5", title: "蜜桃影像", functionName: "load_mitao_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tianmei-v3-b5", title: "天美传媒", functionName: "load_tianmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "huangjia-v3-b5", title: "皇家华人", functionName: "load_huangjia_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xingba-v3-b5", title: "杏吧", functionName: "load_xingba_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lebo-v3-b5", title: "乐播传媒", functionName: "load_lebo_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "wuya-v3-b5", title: "乌鸦传媒", functionName: "load_wuya_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-v3-b2-b4", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-v3-b2-b5", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -279,7 +279,7 @@ function raceDeadline(promise, ms, fallback) {
   return Promise.race([
     Promise.resolve(promise).catch(function () { return fallback; }),
     new Promise(function (resolve) {
-      setTimeout(function () { resolve(fallback); }, Math.max(0, ms));
+      rexSetTimeout(function () { resolve(fallback); }, Math.max(0, ms));
     })]);
 }
 async function fetchListPages(urlForPage, page) {
@@ -889,7 +889,7 @@ async function loadDetail(link) {
   // (search runs in parallel with extractStreams; whatever is still
   // pending after that is dropped, related falls back to page cards).
   const versionItems = await Promise.race([versionItemsP,
-    new Promise(function (res) { setTimeout(function () { res([]); }, 4000); })]);
+    new Promise(function (res) { rexSetTimeout(function () { res([]); }, 4000); })]);
   if (versionItems.length) {
     const vIds = {}; versionItems.forEach(function (it) { vIds[it.id] = 1; });
     related = versionItems.concat(related.filter(function (it) { return !vIds[it.id]; }));
@@ -926,3 +926,11 @@ var load_huangjia_v3 = load_huangjia;
 var load_xingba_v3 = load_xingba;
 var load_lebo_v3 = load_lebo;
 var load_wuya_v3 = load_wuya;
+
+// Rex JS env may not provide setTimeout (flash-then-fail 2026-12-30):
+// never throw; without a timer the race simply never times out and
+// Widget.http's native timeout bounds the request.
+function rexSetTimeout(cb, ms) {
+  if (typeof setTimeout === "function") return setTimeout(cb, ms);
+  return 0;
+}

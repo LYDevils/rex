@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.pornhub",
   title: "Pornhub",
-  version: "1.0.20",
+  version: "1.0.21",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -151,7 +151,7 @@ function raceDeadline(promise, ms, fallback) {
   return Promise.race([
     Promise.resolve(promise).catch(function () { return fallback; }),
     new Promise(function (resolve) {
-      setTimeout(function () { resolve(fallback); }, Math.max(0, ms));
+      rexSetTimeout(function () { resolve(fallback); }, Math.max(0, ms));
     })]);
 }
 async function fetchListPages(urlForPage, page, label) {
@@ -360,7 +360,7 @@ function qualityOf(item, url) {
 // blocking playback start; the underlying request may finish in background.
 function withTimeout(promise, ms, fallback) {
   return Promise.race([promise, new Promise(function (resolve) {
-    setTimeout(function () { resolve(fallback); }, ms);
+    rexSetTimeout(function () { resolve(fallback); }, ms);
   })]);
 }
 
@@ -752,4 +752,12 @@ async function loadDetail(link) {
   const briefName = briefFromDetail(title, desc, extra, genreItems);
   cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName);
   return detail;
+}
+
+// Rex JS env may not provide setTimeout (flash-then-fail 2026-12-30):
+// never throw; without a timer the race simply never times out and
+// Widget.http's native timeout bounds the request.
+function rexSetTimeout(cb, ms) {
+  if (typeof setTimeout === "function") return setTimeout(cb, ms);
+  return 0;
 }

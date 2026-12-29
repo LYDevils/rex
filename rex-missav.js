@@ -3,7 +3,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.38",
+  version: "1.4.39",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -68,7 +68,7 @@ var HEADERS = {
 // The underlying request is not cancelled, it just stops blocking.
 function raceTimeout(promise, ms) {
   return Promise.race([promise, new Promise(function (_, reject) {
-    setTimeout(function () { reject(new Error("请求超时")); }, ms);
+    rexSetTimeout(function () { reject(new Error("请求超时")); }, ms);
   })]);
 }
 function withTimeout(promise, ms, fallback) {
@@ -228,6 +228,7 @@ async function fetchListPages(urlForPage, page, stride, parseFn) {
   // parallel only wait the remaining budget (cap 6s) and degrade to
   // fewer items; a fast node still merges ~50.
   const deadline = Date.now() + 12000;
+  const startedAt = Date.now();
   let firstList;
   try { firstList = parse(await fetchHtml(urlForPage(first), 12000)); }
   catch (e) {
@@ -240,6 +241,10 @@ async function fetchListPages(urlForPage, page, stride, parseFn) {
   }
   const extraPages = [];
   for (let i = 1; i < stride; i++) extraPages.push(first + i);
+  // Without setTimeout the extra-page race cannot time out, so only
+  // merge extras when the first page proved the node is fast;
+  // a slow first page returns alone instead of hanging the entry.
+  if (Date.now() - startedAt > 6000) return firstList;
   const extraMs = Math.min(6000, Math.max(0, deadline - Date.now()));
   const extraResults = await Promise.all(extraPages.map(async function (pg) {
     if (extraMs < 300) return null;
@@ -1056,4 +1061,12 @@ async function loadDetail(link) {
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
     episodeItems: episodeItems
   };
+}
+
+// Rex JS env may not provide setTimeout (flash-then-fail 2026-12-30):
+// never throw; without a timer the race simply never times out and
+// Widget.http's native timeout bounds the request.
+function rexSetTimeout(cb, ms) {
+  if (typeof setTimeout === "function") return setTimeout(cb, ms);
+  return 0;
 }

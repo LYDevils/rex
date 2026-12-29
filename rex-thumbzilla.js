@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.21",
+  version: "1.0.22",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -137,7 +137,7 @@ function cacheCover404(url) {
 // Source-unreachable wording so coverAlive's catch keeps the cover).
 function withTimeout(promise, ms, label) {
   return Promise.race([promise, new Promise(function (_, reject) {
-    setTimeout(function () {
+    rexSetTimeout(function () {
       reject(new Error((label || "请求") + "超时"));
     }, ms);
   })]);
@@ -188,7 +188,7 @@ async function fixBrokenCovers(items) {
   // original covers; probes finishing late still cache explicit-404
   // verdicts, so the next refresh swaps known-broken covers at once.
   await Promise.race([probeAll, new Promise(function (resolve) {
-    setTimeout(resolve, COVER_PROBE_TIMEOUT_MS);
+    rexSetTimeout(resolve, COVER_PROBE_TIMEOUT_MS);
   })]);
   return items;
 }
@@ -988,3 +988,11 @@ var load_hardcore_v2 = load_hardcore;
 var load_webcam_v2 = load_webcam;
 var load_female_orgasm_v2 = load_female_orgasm;
 var load_popular_with_women_v2 = load_popular_with_women;
+
+// Rex JS env may not provide setTimeout (flash-then-fail 2026-12-30):
+// never throw; without a timer the race simply never times out and
+// Widget.http's native timeout bounds the request.
+function rexSetTimeout(cb, ms) {
+  if (typeof setTimeout === "function") return setTimeout(cb, ms);
+  return 0;
+}

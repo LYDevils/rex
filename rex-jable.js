@@ -4,7 +4,7 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.22",
+  version: "1.0.23",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -51,7 +51,7 @@ var CF_MSG = "站点触发 Cloudflare 验证：请先在 Rex 内置浏览器打�
 // The underlying request is not cancelled, it just stops blocking.
 function raceTimeout(promise, ms) {
   return Promise.race([promise, new Promise(function (_, reject) {
-    setTimeout(function () { reject(new Error("请求超时")); }, ms);
+    rexSetTimeout(function () { reject(new Error("请求超时")); }, ms);
   })]);
 }
 function withTimeout(promise, ms, fallback) {
@@ -785,4 +785,12 @@ async function loadDetail(link) {
   if (extra.releaseDate) detail.releaseDate = extra.releaseDate;
   if (extra.duration) { detail.duration = extra.duration; detail.durationText = secToDurText(extra.duration); }
   return detail;
+}
+
+// Rex JS env may not provide setTimeout (flash-then-fail 2026-12-30):
+// never throw; without a timer the race simply never times out and
+// Widget.http's native timeout bounds the request.
+function rexSetTimeout(cb, ms) {
+  if (typeof setTimeout === "function") return setTimeout(cb, ms);
+  return 0;
 }

@@ -7,7 +7,7 @@
 var WidgetMetadata = {
   id: "com.mia.erovi",
   title: "erovi",
-  version: "1.0.5",
+  version: "1.0.6",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -53,7 +53,7 @@ function withTimeout(promise, ms, fallback) {
     throw e;
   });
   return Promise.race([guarded, new Promise(function (resolve, reject) {
-    setTimeout(function () {
+    rexSetTimeout(function () {
       if (hasFallback) resolve(fallback);
       else reject(new Error("request timeout"));
     }, ms);
@@ -365,4 +365,12 @@ async function loadDetail(link) {
 async function loadResource(params) {
   // erovi 无正片源（只有样片），永不返回预告；正片靠其他模块跨站聚合
   return [];
+}
+
+// Rex JS env may not provide setTimeout (flash-then-fail 2026-12-30):
+// never throw; without a timer the race simply never times out and
+// Widget.http's native timeout bounds the request.
+function rexSetTimeout(cb, ms) {
+  if (typeof setTimeout === "function") return setTimeout(cb, ms);
+  return 0;
 }

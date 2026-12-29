@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xhamster",
   title: "xHamster",
-  version: "1.0.18",
+  version: "1.0.19",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -78,7 +78,7 @@ async function fetchHtml(url) {
   const isDetail = /\/videos\//.test(url);
   for (let i = 0; i < 2 && html.length < 100000 &&
        !(isDetail && extractStreams(html).length); i++) {
-    await new Promise(function (resolve) { setTimeout(resolve, 300); });
+    await new Promise(function (resolve) { rexSetTimeout(resolve, 300); });
     const r2 = await Widget.http.get(url, { headers: HEADERS });
     const html2 = typeof r2.data === "string" ? r2.data : String(r2.data || "");
     if (html2.length > html.length) html = html2;
@@ -195,7 +195,7 @@ function raceDeadline(promise, ms, fallback) {
   return Promise.race([
     Promise.resolve(promise).catch(function () { return fallback; }),
     new Promise(function (resolve) {
-      setTimeout(function () { resolve(fallback); }, Math.max(0, ms));
+      rexSetTimeout(function () { resolve(fallback); }, Math.max(0, ms));
     })]);
 }
 async function fetchListPages(urlForPage, page, label) {
@@ -703,4 +703,12 @@ async function loadDetail(link) {
       });
     })()
   };
+}
+
+// Rex JS env may not provide setTimeout (flash-then-fail 2026-12-30):
+// never throw; without a timer the race simply never times out and
+// Widget.http's native timeout bounds the request.
+function rexSetTimeout(cb, ms) {
+  if (typeof setTimeout === "function") return setTimeout(cb, ms);
+  return 0;
 }

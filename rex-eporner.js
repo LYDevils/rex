@@ -8,7 +8,7 @@
 var WidgetMetadata = {
   id: "com.mia.eporner",
   title: "Eporner",
-  version: "1.0.12",
+  version: "1.0.13",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -123,7 +123,7 @@ var HEADERS = {
 // no longer blocks the caller.
 function withTimeout(promise, ms, label) {
   return Promise.race([promise, new Promise(function (_, reject) {
-    setTimeout(function () {
+    rexSetTimeout(function () {
       reject(new Error((label || "请求") + "超时，请稍后重试"));
     }, ms);
   })]);
@@ -149,7 +149,7 @@ async function fetchHtml(url) {
       if (!/403|429|terminated|fetch failed|socket|eof|timeout|timed out|network|connection|reset|aborted|closed|-100[15]\b/i.test(msg)) throw e;
       lastErr = e;
     }
-    if (attempt < 3) await new Promise(function (resolve) { setTimeout(resolve, 600); });
+    if (attempt < 3) await new Promise(function (resolve) { if (typeof setTimeout === "function") setTimeout(resolve, 600); else resolve(); });
   }
   if (sawGate) throw new Error("Eporner 年龄验证拦截（当前出口地区要求账号验龄），请切换代理节点/地区后重试");
   throw lastErr;
@@ -205,7 +205,7 @@ function raceDeadline(promise, ms, fallback) {
   return Promise.race([
     Promise.resolve(promise).catch(function () { return fallback; }),
     new Promise(function (resolve) {
-      setTimeout(function () { resolve(fallback); }, Math.max(0, ms));
+      rexSetTimeout(function () { resolve(fallback); }, Math.max(0, ms));
     })]);
 }
 async function fetchListPages(urlForPage, page, label) {
@@ -727,4 +727,12 @@ async function loadDetail(link) {
       });
     })()
   };
+}
+
+// Rex JS env may not provide setTimeout (flash-then-fail 2026-12-30):
+// never throw; without a timer the race simply never times out and
+// Widget.http's native timeout bounds the request.
+function rexSetTimeout(cb, ms) {
+  if (typeof setTimeout === "function") return setTimeout(cb, ms);
+  return 0;
 }

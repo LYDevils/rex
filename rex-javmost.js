@@ -15,7 +15,7 @@
 var WidgetMetadata = {
   id: "com.mia.javmost",
   title: "JavMost",
-  version: "1.0.8",
+  version: "1.0.9",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -250,7 +250,7 @@ var LIST_FALLBACK_TIMEOUT_MS = 3000;
 var DETAIL_TIMEOUT_MS = 45000; // detail/embed keep the old 45s cap
 function withTimeout(promise, ms, label) {
   return Promise.race([promise, new Promise(function (_, reject) {
-    setTimeout(function () {
+    rexSetTimeout(function () {
       reject(new Error((label || "列表请求") + "超时"));
     }, ms);
   })]);
@@ -1087,4 +1087,12 @@ async function loadDetail(link) {
     detail.durationText = secToDurText(extra.duration);
   }
   return detail;
+}
+
+// Rex JS env may not provide setTimeout (flash-then-fail 2026-12-30):
+// never throw; without a timer the race simply never times out and
+// Widget.http's native timeout bounds the request.
+function rexSetTimeout(cb, ms) {
+  if (typeof setTimeout === "function") return setTimeout(cb, ms);
+  return 0;
 }

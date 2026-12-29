@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.15",
+  version: "1.0.16",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -181,7 +181,7 @@ var LIST_EXTRA_TIMEOUT_MS = 6000;
 var LIST_FALLBACK_TIMEOUT_MS = 3000;
 function withTimeout(promise, ms, label) {
   return Promise.race([promise, new Promise(function (_, reject) {
-    setTimeout(function () {
+    rexSetTimeout(function () {
       reject(new Error((label || "列表请求") + "超时"));
     }, ms);
   })]);
@@ -569,7 +569,7 @@ async function fetchText(url, referer, maxAttempts) {
       else if (!ownHost || !/terminated|fetch failed|socket|eof|timeout|timed out|network|connection|reset|aborted|closed|-100[15]\b/i.test(msg)) throw e;
       lastErr = e;
     }
-    if (attempt < attempts - 1) await new Promise(function (resolve) { setTimeout(resolve, 600); });
+    if (attempt < attempts - 1) await new Promise(function (resolve) { if (typeof setTimeout === "function") setTimeout(resolve, 600); else resolve(); });
   }
   if (sawCf) throw new Error("iXXX 被 Cloudflare 拦截，请确认当前网络/代理可访问 ixxx.com");
   if (ownHost) throw new Error("iXXX 连接被重置（疑似 Cloudflare 拦截），请确认当前网络/代理可访问 ixxx.com 后重试");
@@ -1398,4 +1398,12 @@ async function loadResource(params) {
       customHeaders: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] },
       headers: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] } };
   });
+}
+
+// Rex JS env may not provide setTimeout (flash-then-fail 2026-12-30):
+// never throw; without a timer the race simply never times out and
+// Widget.http's native timeout bounds the request.
+function rexSetTimeout(cb, ms) {
+  if (typeof setTimeout === "function") return setTimeout(cb, ms);
+  return 0;
 }

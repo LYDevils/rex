@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.123av",
   title: "123AV",
-  version: "1.0.14",
+  version: "1.0.15",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -67,7 +67,7 @@ var HEADERS = {
 // The underlying request is not cancelled, it just stops blocking.
 function raceTimeout(promise, ms) {
   return Promise.race([promise, new Promise(function (_, reject) {
-    setTimeout(function () { reject(new Error("请求超时")); }, ms);
+    rexSetTimeout(function () { reject(new Error("请求超时")); }, ms);
   })]);
 }
 function withTimeout(promise, ms, fallback) {
@@ -974,4 +974,12 @@ async function loadDetail(link) {
     detail.durationText = secToDurText(extra.duration);
   }
   return detail;
+}
+
+// Rex JS env may not provide setTimeout (flash-then-fail 2026-12-30):
+// never throw; without a timer the race simply never times out and
+// Widget.http's native timeout bounds the request.
+function rexSetTimeout(cb, ms) {
+  if (typeof setTimeout === "function") return setTimeout(cb, ms);
+  return 0;
 }

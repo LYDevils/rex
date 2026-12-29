@@ -7,7 +7,7 @@
 var WidgetMetadata = {
   id: "com.mia.misstv",
   title: "MissTV",
-  version: "1.0.8",
+  version: "1.0.9",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -43,7 +43,7 @@ function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { retur
 // The underlying request is not cancelled, it just stops blocking.
 function raceTimeout(promise, ms) {
   return Promise.race([promise, new Promise(function (_, reject) {
-    setTimeout(function () { reject(new Error("请求超时")); }, ms);
+    rexSetTimeout(function () { reject(new Error("请求超时")); }, ms);
   })]);
 }
 function withTimeout(promise, ms, fallback) {
@@ -144,7 +144,7 @@ function raceDeadline(promise, ms, fallback) {
   return Promise.race([
     Promise.resolve(promise).catch(function () { return fallback; }),
     new Promise(function (resolve) {
-      setTimeout(function () { resolve(fallback); }, Math.max(0, ms));
+      rexSetTimeout(function () { resolve(fallback); }, Math.max(0, ms));
     })]);
 }
 async function fetchListPages(urlForPage, page, stride) {
@@ -640,4 +640,12 @@ async function loadDetail(link) {
   }
   if (related.length) detail.relatedItems = related;
   return detail;
+}
+
+// Rex JS env may not provide setTimeout (flash-then-fail 2026-12-30):
+// never throw; without a timer the race simply never times out and
+// Widget.http's native timeout bounds the request.
+function rexSetTimeout(cb, ms) {
+  if (typeof setTimeout === "function") return setTimeout(cb, ms);
+  return 0;
 }
