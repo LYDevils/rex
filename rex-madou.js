@@ -1,11 +1,11 @@
-// Rex module: Madou 麻豆社 (madou.club, madou.mrst.one, madou.living mirrors) - public
+// Rex module: Madou 麻豆社 (madou.club, madou.study, madou.mrst.one, madou.living mirrors) - public
 // Verified 2026-12-27 via page text: home 最新发布 + /page/2 pagination;
 // card/detail markup not visible in text fetch, so parsing is generic
 // (image anchors + m3u8/mp4/iframe extraction), unverified on-device.
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.15",
+  version: "1.0.16",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -31,12 +31,19 @@ var WidgetMetadata = {
 };
 
 var BASE = "https://madou.mrst.one";
-// Club first, living last: on Mia's route madou.living page
-// connections hang for minutes and dash.madou.living playlist
-// requests repeat every ~3s with no segments (Loon log 2026-12-29
-// 15:45-15:46, unplayable), while the club chain was device-verified
-// playable. Same backend/share ids, so living is only a fallback.
-var MIRRORS = ["madou.club", "madou.mrst.one", "madou.living"];
+// Club first (device-verified playable), study second, living last:
+// on Mia's route madou.living page connections hang for minutes and
+// dash.madou.living playlist requests repeat every ~3s with no
+// segments (Loon log 2026-12-29 15:45-15:46, unplayable) even though
+// it shares club's proxy node - the living dash host stalls her
+// egress, headers/token are not the cause (playlist/segment/key all
+// serve bare requests; living token does not unlock club, club token
+// is required there). madou.study verified 2026-12-29 same backend:
+// same title/categories/covers, same share id for the same title,
+// dash.madou.study playlist/segment/key bare 200 like living.
+// Whether study plays on Mia's route is unverified - it is exposed
+// as a second labelled source so she can test it on-device.
+var MIRRORS = ["madou.club", "madou.study", "madou.mrst.one", "madou.living"];
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
   "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8"
@@ -46,7 +53,7 @@ function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { retur
 async function fetchHtml(url, referer) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
-  const hostM = String(url).match(/^https?:\/\/(madou\.living|madou\.mrst\.one|madou\.club)(\/.*)?$/i);
+  const hostM = String(url).match(/^https?:\/\/(madou\.living|madou\.study|madou\.mrst\.one|madou\.club)(\/.*)?$/i);
   const tries = hostM ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); }) : [url];
   let lastErr = null;
   // madou.mrst.one intermittently Cloudflare-403s (verified on-device
@@ -120,7 +127,7 @@ function proxyCover(u) {
   // host (verified 2026-12-29: living cover + mrst Referer = 403,
   // bare or club = 200; Mia black covers after living went first).
   return String(u).replace(/\/wp-content\/uploads\//i, "/covers/")
-    .replace(/^https?:\/\/madou\.(mrst\.one|living)\//i, "https://madou.club/");
+    .replace(/^https?:\/\/madou\.(mrst\.one|study|living)\//i, "https://madou.club/");
 }
 function coverNearSlug(html, slug) {
   // Card markup unseen in text fetch and cover attrs vary; the cover URL
@@ -159,7 +166,7 @@ function parseList(html) {
     // Detail pages all end .html; nav anchors (/tags /likes /week
     // /month) otherwise become coverless black cards in the list.
     if (!/\.html$/i.test(path)) return;
-    if (/^https?:\/\//i.test(href) && !/madou\.(mrst\.one|club|living)/i.test(href)) return;
+    if (/^https?:\/\//i.test(href) && !/madou\.(mrst\.one|club|study|living)/i.test(href)) return;
     const slug = path.replace(/\/$/, "").split("/").pop();
     if (!slug) return;
     const card = a.closest("article, li, div");
@@ -333,7 +340,7 @@ function qualityOf(u) {
   // Dash share playlist is a single-tier 720P index.m3u8 with no
   // quality marker in the URL (verified living+club 2026-12-29);
   // label it 720P so it groups under 720P instead of 其他.
-  return qualityNum(u) || (/dash\.madou\.(club|living)/i.test(String(u)) ? 720 : 0);
+  return qualityNum(u) || (/dash\.madou\.(club|study|living)/i.test(String(u)) ? 720 : 0);
 }
 async function variantsFromPlaylist(url, referer) {
   try {
@@ -420,11 +427,14 @@ async function extractStreams(html, referer) {
       // segments are bare 200). Token lives ~100s; loadResource
       // re-extracts with 10s cache at play time, so it is fresh.
       const tokM = t.match(/var token\s*=\s*["']([^"']+)["']/i);
-      // Always play from dash.madou.club (device-verified); the
-      // living dash host stalls on Mia's route (see MIRRORS note).
-      const origin = "https://dash.madou.club";
+      // Play from the share page's own dash host: club needs its
+      // token (living/study tokens do not unlock club, verified
+      // 2026-12-29), study/living playlists serve bare. Candidate
+      // order below puts club first, study second as fallback.
+      const hostM2 = String(baseUrl || "").match(/^https?:\/\/(dash\.madou\.(?:club|study|living))/i);
+      const origin = hostM2 ? "https://" + hostM2[1] : "https://dash.madou.club";
       let u = /^https?:\/\//i.test(m3M[1]) ? m3M[1] : origin + (m3M[1].charAt(0) === "/" ? m3M[1] : "/" + m3M[1]);
-      u = u.replace(/^https?:\/\/(dash-madou\.mrst\.one|dash\.madou\.living)/i, origin);
+      u = u.replace(/^https?:\/\/(dash-madou\.mrst\.one|dash\.madou\.(?:club|study|living))/i, origin);
       if (tokM && u.indexOf("token=") < 0)
         u += (u.indexOf("?") >= 0 ? "&" : "?") + "token=" + tokM[1];
       pushUrl(u);
@@ -455,34 +465,46 @@ async function extractStreams(html, referer) {
     const ifrRe = /<iframe[^>]+(?:src|data-src)\s*=\s*(?:["']([^"']+)["']|([^\s>]+))/gi;
     let im;
     while ((im = ifrRe.exec(String(html || ""))) !== null) candidates.push(im[1] || im[2]);
-    const anyPlay = String(html || "").match(/https?:\/\/(?:playrandom\.click|dash-madou\.mrst\.one|dash\.madou\.club|dash\.madou\.living)\/[^\s'"<>\\]+/gi) || [];
+    const anyPlay = String(html || "").match(/https?:\/\/(?:playrandom\.click|dash-madou\.mrst\.one|dash\.madou\.club|dash\.madou\.study|dash\.madou\.living)\/[^\s'"<>\\]+/gi) || [];
     anyPlay.forEach(function (u) { candidates.push(u); });
     const seenC = {};
     for (const cand of candidates) {
-      // Fetch the club share page: its token unlocks the club
-      // playlist, and club is not Cloudflare-challenged on-device.
-      const u = cand.replace(/&amp;/g, "&")
-        .replace(/^https?:\/\/(dash-madou\.mrst\.one|dash\.madou\.living)/i, "https://dash.madou.club");
-      if (seenC[u]) continue;
-      seenC[u] = 1;
-      try {
-        const page = await fetchHtml(u, referer);
-        collect(page, u);
-        if (!urls.length) {
-          const nested = page.match(/<iframe[^>]+(?:src|data-src)\s*=\s*(?:["']([^"']+)["']|([^\s>]+))/i);
-          if (nested) {
-            const nu = (nested[1] || nested[2]).replace(/&amp;/g, "&");
-            try { collect(await fetchHtml(nu, u), nu); } catch (e) {}
+      // Same share id on every dash host. Try club first (its token
+      // unlocks the club playlist, device-verified playable), then
+      // study as the fallback source, living last (stalls on Mia's
+      // route). Keep club + study both when available, labelled in
+      // toResources, so a club outage still leaves a playable pick
+      // and Mia can device-test study while club is up.
+      const sharePath = cand.replace(/&amp;/g, "&")
+        .replace(/^https?:\/\/[^/]+/i, "");
+      if (!/^\/share\//i.test(sharePath)) continue;
+      for (const dashHost of ["dash.madou.club", "dash.madou.study", "dash.madou.living"]) {
+        const u = "https://" + dashHost + sharePath;
+        if (seenC[u]) continue;
+        seenC[u] = 1;
+        const before = urls.length;
+        try {
+          const page = await fetchHtml(u, referer);
+          collect(page, u);
+          if (urls.length === before) {
+            const nested = page.match(/<iframe[^>]+(?:src|data-src)\s*=\s*(?:["']([^"']+)["']|([^\s>]+))/i);
+            if (nested) {
+              const nu = (nested[1] || nested[2]).replace(/&amp;/g, "&");
+              try { collect(await fetchHtml(nu, u), nu); } catch (e) {}
+            }
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+        // Club + study is enough; living only if both failed.
+        if (dashHost === "dash.madou.study" && urls.length) break;
+        if (dashHost === "dash.madou.club" && !urls.length) continue;
+      }
       if (urls.length) break;
     }
   }
   const deduped = urls.filter(function (u, i, a) { return a.indexOf(u) === i; });
   const out = [];
   for (const u of deduped) {
-    if (/dash\.madou\.(club|living)\/videos\/[^/]+\/index\.m3u8/i.test(u)) {
+    if (/dash\.madou\.(club|study|living)\/videos\/[^/]+\/index\.m3u8/i.test(u)) {
       // Known single-tier 720P playlist: hand it to the player
       // untouched. Pre-fetching it (1.0.11) only burns token life
       // (~100s) and an extra request on a challenge-prone host;
@@ -580,7 +602,8 @@ function toResources(streams, briefName, referer) {
     .sort(function (x, y) { return qualityOf(y) - qualityOf(x); });
   return (qualities.length ? qualities : streams).map(function (u) {
     const q = qualityOf(u);
-    return { name: briefName || "麻豆社", url: u,
+    const hostTag = (String(u).match(/dash\.madou\.(club|study|living)/i) || [])[1];
+    return { name: (briefName || "麻豆社") + (hostTag ? " · " + hostTag : ""), url: u,
       description: q ? q + "P" : "自动画质",
       // No Referer: playlist/segment/key all serve bare requests,
       // and extra headers only help Cloudflare fingerprint the player.
@@ -609,7 +632,7 @@ async function expandVersionsLimit2(versions, fn) {
 }
 async function loadResource(params) {
   const link = String((params && params.link) || "");
-  const isOwn = /^https?:\/\/(madou\.living|madou\.mrst\.one|madou\.club)\//i.test(link);
+  const isOwn = /^https?:\/\/(madou\.living|madou\.study|madou\.mrst\.one|madou\.club)\//i.test(link);
   const entry = (isOwn || /\.m3u8(\?|$)/i.test(link)) ? cachedEntry(link) : null;
   if (!isOwn && !entry) {
     const cp = codeFromParams(params, link);
@@ -671,7 +694,7 @@ async function loadResource(params) {
 
 async function loadDetail(link) {
   link = String(link || "").trim();
-  if (/^https?:\/\//i.test(link) && !/^https?:\/\/(madou\.living|madou\.mrst\.one|madou\.club)\//i.test(link)) {
+  if (/^https?:\/\//i.test(link) && !/^https?:\/\/(madou\.living|madou\.study|madou\.mrst\.one|madou\.club)\//i.test(link)) {
     throw new Error("不是麻豆社详情链接");
   }
   if (/^[a-z0-9][a-z0-9_-]*$/i.test(link)) link = BASE + "/" + link.toLowerCase();
@@ -700,7 +723,7 @@ async function loadDetail(link) {
     // No og:image on this site and the first <img> is the site logo
     // (that was the black detail cover). The share id's poster.jpg
     // on the dash host is the real cover (verified 200 on-device).
-    const shareM = html.match(/dash(?:-madou\.mrst\.one|\.madou\.club|\.madou\.living)\/share\/([A-Za-z0-9]+)/i);
+    const shareM = html.match(/dash(?:-madou\.mrst\.one|\.madou\.club|\.madou\.study|\.madou\.living)\/share\/([A-Za-z0-9]+)/i);
     if (shareM) cover = "https://dash.madou.club/videos/" + shareM[1] + "/poster.jpg";
   }
   if (!cover) {
