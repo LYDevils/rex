@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.123av",
   title: "123AV",
-  version: "1.0.10",
+  version: "1.0.11",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -14,37 +14,37 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://123av.online",
   modules: [
-    { id: "kawakita-saika-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-b1", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-leaked-b1", title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-b1", title: "新发布", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "recent-b1", title: "最近添加", functionName: "load_recent", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hot-b1", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "today-hot-b1", title: "今日热门", functionName: "load_today_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "week-hot-b1", title: "本周热门", functionName: "load_week_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "month-hot-b1", title: "本月热门", functionName: "load_month_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored-b1", title: "有码", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "fc2-b1", title: "FC2", functionName: "load_fc2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "heyzo-b1", title: "HEYZO", functionName: "load_heyzo", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "1pondo-b1", title: "一本道", functionName: "load_1pondo", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tokyo-hot-b1", title: "东京热", functionName: "load_tokyo_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "caribbeancom-b1", title: "Caribbeancom", functionName: "load_caribbeancom", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "10musume-b1", title: "10musume", functionName: "load_10musume", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "s-cute-b1", title: "S-CUTE", functionName: "load_s_cute", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pacopacomama-b1", title: "pacopacomama", functionName: "load_pacopacomama", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xxx-av-b1", title: "XXX-AV", functionName: "load_xxx_av", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "siro-b1", title: "SIRO", functionName: "load_siro", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "luxu-b1", title: "LUXU", functionName: "load_luxu", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "gana-b1", title: "GANA", functionName: "load_gana", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ara-b1", title: "ARA", functionName: "load_ara", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "prestige-premium-b1", title: "PRESTIGE PREMIUM", functionName: "load_prestige_premium", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "actresses-b1", title: "女优一览", functionName: "load_actresses", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "genres-b1", title: "类别", functionName: "load_genres", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "makers-b1", title: "制作商", functionName: "load_makers", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "series-b1", title: "系列", functionName: "load_series", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-b2", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-leaked-b2", title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b2", title: "新发布", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "recent-b2", title: "最近添加", functionName: "load_recent", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hot-b2", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "today-hot-b2", title: "今日热门", functionName: "load_today_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "week-hot-b2", title: "本周热门", functionName: "load_week_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "month-hot-b2", title: "本月热门", functionName: "load_month_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored-b2", title: "有码", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "fc2-b2", title: "FC2", functionName: "load_fc2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "heyzo-b2", title: "HEYZO", functionName: "load_heyzo", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "1pondo-b2", title: "一本道", functionName: "load_1pondo", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tokyo-hot-b2", title: "东京热", functionName: "load_tokyo_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "caribbeancom-b2", title: "Caribbeancom", functionName: "load_caribbeancom", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "10musume-b2", title: "10musume", functionName: "load_10musume", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "s-cute-b2", title: "S-CUTE", functionName: "load_s_cute", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pacopacomama-b2", title: "pacopacomama", functionName: "load_pacopacomama", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xxx-av-b2", title: "XXX-AV", functionName: "load_xxx_av", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "siro-b2", title: "SIRO", functionName: "load_siro", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "luxu-b2", title: "LUXU", functionName: "load_luxu", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "gana-b2", title: "GANA", functionName: "load_gana", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ara-b2", title: "ARA", functionName: "load_ara", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "prestige-premium-b2", title: "PRESTIGE PREMIUM", functionName: "load_prestige_premium", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "actresses-b2", title: "女优一览", functionName: "load_actresses", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "genres-b2", title: "类别", functionName: "load_genres", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "makers-b2", title: "制作商", functionName: "load_makers", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "series-b2", title: "系列", functionName: "load_series", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -170,6 +170,49 @@ function labelVersions(items) {
     .map(function (x) { return x[2]; });
 }
 
+
+// ~50 items per Rex page (2026-12-29): site video lists hold 12 per
+// page (verified locally via mirror), so each Rex page merges
+// LIST_PAGES=4 site pages fetched in parallel (Rex page N -> site
+// pages 4N-3..4N, no overlap when paging), deduped by id/link, never
+// truncated. Index lists pass their own stride (actresses ~29/page
+// -> 2; series 41, makers 59, genres 538 on one page -> 1, already
+// ~50 or more). Later pages failing/empty (end of list) degrade to
+// what loaded; the first page of a batch failing, or Rex page 1
+// parsing empty, throws explicitly. Rex page >1 with an empty/404
+// first site page is end-of-list ([]).
+var LIST_PAGES = 4;
+async function fetchListPages(urlForPage, page, stride, parseFn) {
+  page = Math.max(1, Math.floor(Number(page)) || 1);
+  stride = Math.max(1, Math.floor(Number(stride)) || LIST_PAGES);
+  const parse = parseFn || parseList;
+  const first = (page - 1) * stride + 1;
+  const sitePages = [];
+  for (let i = 0; i < stride; i++) sitePages.push(first + i);
+  let firstErr = null;
+  const results = await Promise.all(sitePages.map(async function (pg) {
+    try { return parse(await fetchHtml(urlForPage(pg))); }
+    catch (e) { if (pg === first) firstErr = e; return null; }
+  }));
+  if (firstErr) {
+    if (page > 1 && /404/.test(String(firstErr && firstErr.message))) return [];
+    throw firstErr;
+  }
+  if (!results[0] || !results[0].length) {
+    if (page > 1) return [];
+    throw new Error("列表第一页没有解析到影片：" + urlForPage(1));
+  }
+  const seen = {}, items = [];
+  results.forEach(function (list) {
+    (list || []).forEach(function (it) {
+      const key = String(it.id || it.link || "").toLowerCase();
+      if (!key || seen[key]) return;
+      seen[key] = 1; items.push(it);
+    });
+  });
+  return items;
+}
+
 // Rex genre/peoples click: list entry receives genreId/peopleId params,
 // NOT loadDetail(link). Ids are site paths (/cn/actresses/<slug>,
 // /cn/genres|makers|series|tags/<slug>, front-tag /cn/censored,
@@ -194,10 +237,10 @@ function filterValue(params) {
   return null;
 }
 function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
-function resolveFilterUrl(params) {
+function resolveFilterUrl(params, pageOverride) {
   const f = filterValue(params);
   if (!f) throw new Error("无法识别的分类/女优标识");
-  const page = Number(params.page) || 1;
+  const page = Number(pageOverride) || Number(params.page) || 1;
   let v = f.value.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
   let path = "";
   let m = v.match(/^\/?(?:cn\/)?search\/(.+?)\/?$/i) || v.match(/^search[:\/](.+)$/i);
@@ -218,10 +261,10 @@ function resolveFilterUrl(params) {
   return "https://123av.online" + encodeURI(safeDecode(path)) + (page > 1 ? "?page=" + page : "");
 }
 async function loadFilterList(params) {
-  const url = resolveFilterUrl(params);
-  const items = labelVersions(parseList(await fetchHtml(url)));
-  if (!items.length) throw new Error("该分类/女优页面没有解析到影片：" + url);
-  return items;
+  const page = Number(params.page) || 1;
+  return labelVersions(await fetchListPages(function (pg) {
+    return resolveFilterUrl(params, pg);
+  }, page));
 }
 
 async function loadCatalog(params) {
@@ -229,10 +272,9 @@ async function loadCatalog(params) {
   const path = params.path || "/new";
   const page = Number(params.page) || 1;
   const sep = path.indexOf("?") >= 0 ? "&" : "?";
-  const url = BASE + path + (page > 1 ? sep + "page=" + page : "");
-  const items = labelVersions(parseList(await fetchHtml(url)));
-  if (!items.length && page === 1) throw new Error("该分类没有解析到影片：" + url);
-  return items;
+  return labelVersions(await fetchListPages(function (pg) {
+    return BASE + path + (pg > 1 ? sep + "page=" + pg : "");
+  }, page));
 }
 function catalogFn(path) {
   return async function (params) { return loadCatalog(Object.assign({}, params, { path: path })); };
@@ -302,16 +344,17 @@ function parseIndex(html, kind) {
   }
   return items;
 }
-async function loadIndex(params, kind) {
+async function loadIndex(params, kind, stride) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
-  const url = BASE + "/" + kind + (page > 1 ? "?page=" + page : "");
-  return parseIndex(await fetchHtml(url), kind);
+  return fetchListPages(function (pg) {
+    return BASE + "/" + kind + (pg > 1 ? "?page=" + pg : "");
+  }, page, stride, function (html) { return parseIndex(html, kind); });
 }
-async function load_actresses(params) { return loadIndex(params, "actresses"); }
-async function load_genres(params) { return loadIndex(params, "genres"); }
-async function load_makers(params) { return loadIndex(params, "makers"); }
-async function load_series(params) { return loadIndex(params, "series"); }
+async function load_actresses(params) { return loadIndex(params, "actresses", 2); }
+async function load_genres(params) { return loadIndex(params, "genres", 1); }
+async function load_makers(params) { return loadIndex(params, "makers", 1); }
+async function load_series(params) { return loadIndex(params, "series", 1); }
 
 
 // 河北彩花入口: fixed search keyword; genre/people taps still take
@@ -325,9 +368,10 @@ async function search(params) {
   const kw = String((params && (params.keyword || params.query)) || "").trim();
   if (!kw) return [];
   const page = Number(params.page) || 1;
-  const url = BASE + "/search?keyword=" + encodeURIComponent(kw) +
-    (page > 1 ? "&page=" + page : "");
-  return labelVersions(parseList(await fetchHtml(url)));
+  return labelVersions(await fetchListPages(function (pg) {
+    return BASE + "/search?keyword=" + encodeURIComponent(kw) +
+      (pg > 1 ? "&page=" + pg : "");
+  }, page));
 }
 
 // Detail player episodes: x-data="player(JSON.parse('[{\"url\":\"https:

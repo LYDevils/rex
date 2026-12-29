@@ -9,7 +9,7 @@
 var WidgetMetadata = {
   id: "com.mia.missrun",
   title: "MissRun",
-  version: "1.0.5",
+  version: "1.0.6",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -17,13 +17,13 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://missrun.mrst.one",
   modules: [
-    { id: "kawakita-saika-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-leaked-b1", title: "无码流出", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-b1", title: "最近更新", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle-b1", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-leaked-b2", title: "无码流出", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b2", title: "最近更新", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle-b2", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -110,6 +110,51 @@ function labelVersions(items) {
     .map(function (x) { return x[2]; });
 }
 
+
+// ~50 items per Rex page (2026-12-29, verified locally): site lists
+// hold 24 per page, so each Rex page merges LIST_PAGES=2 site pages
+// fetched in parallel (Rex page N -> site pages 2N-1, 2N, no overlap
+// when paging), deduped by id/link, never truncated. Pagination is
+// path-based /page-N (the old ?page=N was ignored by the site, so
+// every Rex page repeated page 1). Later pages failing/empty (end
+// of list; this host intermittently 503s) degrade to what loaded;
+// the first page of a batch failing, or Rex page 1 parsing empty,
+// throws explicitly. Rex page >1 with an empty/404 first site page
+// is end-of-list ([]).
+var LIST_PAGES = 2;
+async function fetchListPages(urlForPage, page, stride) {
+  page = Math.max(1, Math.floor(Number(page)) || 1);
+  stride = Math.max(1, Math.floor(Number(stride)) || LIST_PAGES);
+  const first = (page - 1) * stride + 1;
+  const sitePages = [];
+  for (let i = 0; i < stride; i++) sitePages.push(first + i);
+  let firstErr = null;
+  const results = await Promise.all(sitePages.map(async function (pg) {
+    try { return parseList(await fetchHtml(urlForPage(pg))); }
+    catch (e) { if (pg === first) firstErr = e; return null; }
+  }));
+  if (firstErr) {
+    if (page > 1 && /404/.test(String(firstErr && firstErr.message))) return [];
+    throw firstErr;
+  }
+  if (!results[0] || !results[0].length) {
+    if (page > 1) return [];
+    throw new Error("列表第一页没有解析到影片：" + urlForPage(1));
+  }
+  const seen = {}, items = [];
+  results.forEach(function (list) {
+    (list || []).forEach(function (it) {
+      const key = String(it.id || it.link || "").toLowerCase();
+      if (!key || seen[key]) return;
+      seen[key] = 1; items.push(it);
+    });
+  });
+  return labelVersions(items);
+}
+function pagedUrl(baseUrl, pg) {
+  return baseUrl + (pg > 1 ? "/page-" + pg : "");
+}
+
 // genre/people click: genreId=/category/<slug> or /censored etc.,
 // peopleId=/search/<name>; never fall back to entry list.
 function hasFilterParams(params) {
@@ -126,26 +171,26 @@ async function loadFilterList(params) {
   let url = "";
   let m = v.match(/^\/?search\/(.+?)\/?$/i) || v.match(/^search[:\/](.+)$/i);
   if (m) url = BASE + "/search/" + encodeURIComponent(safeDecode(m[1]));
-  else if (/^\/?(category\/[^/]+|censored|uncensored|uncensored-leaked|chinese|amateur|hentai|actress\/[^/]+)\/?$/i.test(v))
+  else if (/^\/?(category\/[^/]+|cate\/\d+|tag\/[^/]+|censored|uncensored|uncensored-leaked|chinese|amateur|hentai|actress\/[^/]+|new|releases|weekly|monthly|hot)\/?$/i.test(v))
     url = BASE + "/" + v.replace(/^\//, "").replace(/\/$/, "");
   else if (v.charAt(0) !== "/") url = BASE + "/search/" + encodeURIComponent(safeDecode(v));
   if (!url) throw new Error("无法识别的分类/女优标识：" + raw);
-  if (page > 1) url += "?page=" + page;
-  const items = labelVersions(parseList(await fetchHtml(url)));
-  if (!items.length) throw new Error("该分类/女优页面没有解析到影片：" + url);
-  return items;
+  return fetchListPages(function (pg) { return pagedUrl(url, pg); }, page);
 }
 async function loadCatalog(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
-  const path = params.path || "/";
+  const path = params.path || "/new";
   const page = Number(params.page) || 1;
-  const url = BASE + path + (page > 1 ? (path.indexOf("?") >= 0 ? "&" : "?") + "page=" + page : "");
-  return labelVersions(parseList(await fetchHtml(url)));
+  return fetchListPages(function (pg) { return pagedUrl(BASE + path, pg); }, page);
 }
 function catalogFn(path) {
   return async function (params) { return loadCatalog(Object.assign({}, params, { path: path })); };
 }
-var load_new = catalogFn("/");
+// 最近更新 uses /new （最新上线， 24/page, /page-N) instead of the home
+// aggregate (22 items, ?page= mostly repeats static sections), so
+// merged Rex pages reach ~48 without overlap. Home head items match
+// /new head (verified locally 2026-12-29).
+var load_new = catalogFn("/new");
 async function load_uncensored_leaked(params) { return search(Object.assign({}, params, { keyword: "无码流出" })); }
 async function load_chinese_subtitle(params) { return search(Object.assign({}, params, { keyword: "中文字幕" })); }
 async function load_kawakita_saika(params) {
@@ -157,8 +202,9 @@ async function search(params) {
   const kw = String((params && (params.keyword || params.query)) || "").trim();
   if (!kw) return [];
   const page = Number(params.page) || 1;
-  const url = BASE + "/search/" + encodeURIComponent(kw) + (page > 1 ? "?page=" + page : "");
-  return labelVersions(parseList(await fetchHtml(url)));
+  return fetchListPages(function (pg) {
+    return pagedUrl(BASE + "/search/" + encodeURIComponent(kw), pg);
+  }, page);
 }
 
 // Streams: detail page / player iframe -> m3u8/mp4 in page
@@ -432,7 +478,7 @@ async function loadDetail(link) {
   }
   if (/^[a-z0-9][a-z0-9_-]*$/i.test(link)) link = BASE + "/videos/" + link.toLowerCase();
   const pathOnly = link.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
-  if (/^\/(category\/[^/]+|censored|uncensored|uncensored-leaked|chinese|amateur|hentai|search\/[^/]+|actress\/[^/]+)\/?$/i.test(pathOnly)) {
+  if (/^\/(category\/[^/]+|cate\/\d+|tag\/[^/]+|censored|uncensored|uncensored-leaked|chinese|amateur|hentai|search\/[^/]+|actress\/[^/]+|new|releases|weekly|monthly|hot)\/?$/i.test(pathOnly)) {
     const children = await loadFilterList({ genreId: link, page: 1 });
     const seg = safeDecode(pathOnly.replace(/\/$/, "").split("/").pop() || "");
     return { id: pathOnly, type: "url",

@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.38",
+  version: "1.4.39",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -14,23 +14,23 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://www.javrate.com",
   modules: [
-    { id: "kawakita-saika-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-b1", title: "无码A片", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "demosaic-b1", title: "无码破解", functionName: "load_demosaic", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "home-b1", title: "首页", functionName: "load_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-b1", title: "最新A片", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "best-b1", title: "热门A片", functionName: "load_best", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored-b1", title: "日本A片", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-b1", title: "国产AV", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "subtitle-b1", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "actors-b1", title: "AV女优", functionName: "load_actors", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "issuers-b1", title: "A片厂商", functionName: "load_issuers", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "keywords-b1", title: "全部标签", functionName: "load_keywords", type: "video", cacheDuration: 300, params: [] },
-    { id: "moviesets-b1", title: "全部专辑", functionName: "load_moviesets", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-b2", title: "无码A片", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "demosaic-b2", title: "无码破解", functionName: "load_demosaic", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "home-b2", title: "首页", functionName: "load_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b2", title: "最新A片", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "best-b2", title: "热门A片", functionName: "load_best", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored-b2", title: "日本A片", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-b2", title: "国产AV", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "subtitle-b2", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "actors-b2", title: "AV女优", functionName: "load_actors", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "issuers-b2", title: "A片厂商", functionName: "load_issuers", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "keywords-b2", title: "全部标签", functionName: "load_keywords", type: "video", cacheDuration: 300, params: [] },
+    { id: "moviesets-b2", title: "全部专辑", functionName: "load_moviesets", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] },
     { id: "loadSubtitle", title: "字幕", functionName: "loadSubtitle", type: "subtitle", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -160,22 +160,9 @@ async function loadFilterList(params, path) {
   const page = Number(params.page) || 1;
   path = await resolveActorListPath(b, path);
   const enc = encodeURI(decodeURI(path));
-  const candidates = page > 1 ? [b + enc + "?page=" + page] : [b + enc];
-  let lastErr = null;
-  for (const url of candidates) {
-    try {
-      const html = await fetchHtml(url, b + "/");
-      // Beyond-last page clamps to the last page (title 第N頁/第N页);
-      // signal end-of-list instead of repeating the last page's items.
-      const pm = html.match(/第(\d+)[頁页]/);
-      if (page > 1 && pm && Number(pm[1]) < page) return [];
-      const items = labelVersions(parseList(html, b));
-      if (items.length) return items;
-      if (page > 1) return [];
-    } catch (e) { lastErr = e; }
-  }
-  if (lastErr) throw lastErr;
-  throw new Error("该分类/女优页面没有解析到影片：" + path);
+  return fetchListPages(function (pg) {
+    return b + enc + (pg > 1 ? "?page=" + pg : "");
+  }, page, b, {});
 }
 
 // Cards only: /movie/detail/<UUID>.html anchors with cover image.
@@ -267,24 +254,107 @@ function labelVersions(items) {
     .map(function (x) { return x[2]; });
 }
 
+
+// ~50 items per Rex page (2026-12-29): site video lists hold 20 per
+// page (verified via Loon, see search), so each Rex page merges
+// LIST_PAGES=3 site pages fetched in parallel (~60; Rex page N ->
+// site pages 3N-2..3N, no overlap when paging), deduped by id/link,
+// never truncated. Home/best and index lists have no verified page
+// size (locally Cloudflare-blocked), so they probe site page 1 and
+// size a fixed stride from it (round(50/count), capped at 5; a page
+// already >=50 keeps stride 1). Beyond-last site pages clamp to the
+// last page (title 第N頁/第N页) and search pages clamp too, so a
+// clamped page reads as empty instead of repeating items. Later
+// pages failing/empty degrade to what loaded; the first page of a
+// batch failing, or Rex page 1 parsing empty, throws explicitly.
+// Rex page >1 with an empty/404 first site page is end-of-list ([]).
+var LIST_PAGES = 3;
+async function fetchSiteListPage(url, pg, b, parseFn, searchTotal) {
+  const html = await fetchHtml(url, b + "/");
+  if (pg > 1) {
+    const pm = html.match(/第(\d+)[頁页]/);
+    if (pm && Number(pm[1]) < pg) return [];
+    if (searchTotal) {
+      const tm = html.match(/找到\s*-\s*(\d+)\s*部/);
+      if (tm && pg > Math.ceil(Number(tm[1]) / 20)) return [];
+    }
+  }
+  return parseFn(html);
+}
+async function fetchListPages(urlForPage, page, b, opts) {
+  opts = opts || {};
+  page = Math.max(1, Math.floor(Number(page)) || 1);
+  const parseFn = opts.parseFn || function (html) { return parseList(html, b); };
+  const finish = opts.finishFn || labelVersions;
+  let stride = Math.max(1, Math.floor(Number(opts.stride)) || LIST_PAGES);
+  let probe = null;
+  if (opts.adaptive) {
+    probe = await fetchSiteListPage(urlForPage(1), 1, b, parseFn, opts.searchTotal);
+    if (!probe.length) {
+      if (page > 1) return [];
+      throw new Error("列表第一页没有解析到影片：" + urlForPage(1));
+    }
+    stride = probe.length >= 50 ? 1 :
+      Math.min(5, Math.max(1, Math.round(50 / probe.length)));
+  }
+  const first = (page - 1) * stride + 1;
+  const sitePages = [];
+  for (let i = 0; i < stride; i++) sitePages.push(first + i);
+  let firstErr = null;
+  const results = await Promise.all(sitePages.map(async function (pg) {
+    if (probe && pg === 1) return probe;
+    try { return await fetchSiteListPage(urlForPage(pg), pg, b, parseFn, opts.searchTotal); }
+    catch (e) { if (pg === first) firstErr = e; return null; }
+  }));
+  if (firstErr) {
+    if (page > 1 && /404/.test(String(firstErr && firstErr.message))) return [];
+    throw firstErr;
+  }
+  if (!results[0] || !results[0].length) {
+    if (page > 1) return [];
+    throw new Error("列表第一页没有解析到影片：" + urlForPage(1));
+  }
+  const seen = {}, items = [];
+  results.forEach(function (list) {
+    (list || []).forEach(function (it) {
+      const key = String(it.id || it.link || "").toLowerCase();
+      if (!key || seen[key]) return;
+      seen[key] = 1; items.push(it);
+    });
+  });
+  return finish(items);
+}
+
 async function loadCatalog(params) {
   const fp = filterPath(params);
   if (fp) return loadFilterList(params, fp);
   const b = base(params);
   const page = Number(params.page) || 1;
   const path = params.path || "/";
-  const candidates = page > 1
-    ? [b + path + "?page=" + page, b + path + "/page/" + page]
-    : [b + path];
-  let lastErr = null;
-  for (const url of candidates) {
-    try {
-      const items = labelVersions(parseList(await fetchHtml(url, b + "/"), b));
-      if (items.length) return items;
-    } catch (e) { lastErr = e; }
+  // Home/best page size unverified (aggregate/ranking): adaptive
+  // stride. Menu/movie lists are 20/page: fixed LIST_PAGES merge.
+  const opts = (path === "/" || path === "/best") ? { adaptive: true } : {};
+  let primaryErr = null;
+  try {
+    const items = await fetchListPages(function (pg) {
+      return b + path + (pg > 1 ? "?page=" + pg : "");
+    }, page, b, opts);
+    if (items.length || page <= 1) return items;
+  } catch (e) {
+    // Only a 404/empty primary earns the /page/N fallback; a
+    // Cloudflare failure would just repeat on the fallback and
+    // burst more requests at the challenge.
+    if (!/404|没有解析到/.test(String(e && e.message))) throw e;
+    primaryErr = e;
   }
-  if (lastErr) throw lastErr;
-  return [];
+  try {
+    return await fetchListPages(function (pg) {
+      return b + path + (pg > 1 ? "/page/" + pg : "");
+    }, page, b, opts);
+  } catch (e) {
+    if (primaryErr) throw primaryErr;
+    return [];
+  }
 }
 
 async function load_home(params) { return loadCatalog(Object.assign({}, params, { path: "/" })); }
@@ -325,32 +395,44 @@ function parseIndex(html, b, re) {
   });
   return items;
 }
+function indexOpts(b, re) {
+  return { adaptive: true,
+    parseFn: function (html) { return parseIndex(html, b, re); },
+    finishFn: function (items) { return items; } };
+}
 async function load_actors(params) {
   const fp = filterPath(params);
   if (fp) return loadFilterList(params, fp);
   const b = base(params); const page = Number(params.page) || 1;
-  const url = b + (page > 1 ? "/actor/list/1-0-" + page + ".html" : "/actor/list");
-  return parseIndex(await fetchHtml(url, b + "/"), b, /^\/actor\/detail\/[0-9a-f-]{36}\.html$/i);
+  return fetchListPages(function (pg) {
+    return b + (pg > 1 ? "/actor/list/1-0-" + pg + ".html" : "/actor/list");
+  }, page, b, indexOpts(b, /^\/actor\/detail\/[0-9a-f-]{36}\.html$/i));
 }
 async function load_issuers(params) {
   const fp = filterPath(params);
   if (fp) return loadFilterList(params, fp);
   const b = base(params); const page = Number(params.page) || 1;
-  const url = b + "/issuer" + (page > 1 ? "?page=" + page : "");
-  return parseIndex(await fetchHtml(url, b + "/"), b, /^\/issuer\/[^/?#]+$/);
+  return fetchListPages(function (pg) {
+    return b + "/issuer" + (pg > 1 ? "?page=" + pg : "");
+  }, page, b, indexOpts(b, /^\/issuer\/[^/?#]+$/));
 }
 async function load_keywords(params) {
   const fp = filterPath(params);
   if (fp) return loadFilterList(params, fp);
   const b = base(params);
-  return parseIndex(await fetchHtml(b + "/keywords/movie", b + "/"), b, /^\/keywords\/movie\/[^/?#]+$/);
+  // All tags on one page (no page param): single fetch, no truncation.
+  const items = parseIndex(await fetchHtml(b + "/keywords/movie", b + "/"), b,
+    /^\/keywords\/movie\/[^/?#]+$/);
+  if (!items.length) throw new Error("列表第一页没有解析到影片：" + b + "/keywords/movie");
+  return items;
 }
 async function load_moviesets(params) {
   const fp = filterPath(params);
   if (fp) return loadFilterList(params, fp);
   const b = base(params); const page = Number(params.page) || 1;
-  const url = b + "/moviesets" + (page > 1 ? "?page=" + page : "");
-  return parseIndex(await fetchHtml(url, b + "/"), b, /^\/moviesets\/[^/?#]+$/);
+  return fetchListPages(function (pg) {
+    return b + "/moviesets" + (pg > 1 ? "?page=" + pg : "");
+  }, page, b, indexOpts(b, /^\/moviesets\/[^/?#]+$/));
 }
 
 
@@ -369,14 +451,11 @@ async function search(params) {
   const page = Number(params.page) || 1;
   // Verified 2026-12-25 via Loon: pagination is ?page=N (20/page); /page/N
   // is 404, and page beyond the last clamps to the last page, so use the
-  // total in the title ("<kw>找到 - 46部A片") to signal end-of-list.
-  const url = b + "/search/" + encodeURIComponent(kw) + (page > 1 ? "?page=" + page : "");
-  const html = await fetchHtml(url, b + "/");
-  if (page > 1) {
-    const tm = html.match(/找到\s*-\s*(\d+)\s*部/);
-    if (tm && page > Math.ceil(Number(tm[1]) / 20)) return [];
-  }
-  return labelVersions(parseList(html, b));
+  // total in the title ("<kw>找到 - 46部A片") to signal end-of-list
+  // (fetchSiteListPage searchTotal check, per merged site page).
+  return fetchListPages(function (pg) {
+    return b + "/search/" + encodeURIComponent(kw) + (pg > 1 ? "?page=" + pg : "");
+  }, page, b, { searchTotal: true });
 }
 
 function unpackPacked(html) {

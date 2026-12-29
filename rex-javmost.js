@@ -15,7 +15,7 @@
 var WidgetMetadata = {
   id: "com.mia.javmost",
   title: "JavMost",
-  version: "1.0.4",
+  version: "1.0.5",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -23,14 +23,14 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://www.javmost.ws",
   modules: [
-    { id: "kawakita-saika-v3-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensor-v3-b1", title: "无码", functionName: "load_uncensor", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-release-v3-b1", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censor-v3-b1", title: "有码", functionName: "load_censor", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "best-rated-v3-b1", title: "最佳评分", functionName: "load_best_rated", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v3-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensor-v3-b2", title: "无码", functionName: "load_uncensor", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-release-v3-b2", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censor-v3-b2", title: "有码", functionName: "load_censor", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "best-rated-v3-b2", title: "最佳评分", functionName: "load_best_rated", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -233,6 +233,75 @@ function searchUrls(kw, page) {
     BASE + "/search/" + q + "/" + (page > 1 ? "page/" + page + "/" : "")
   ];
 }
+// Mia 2026-12-29: ~50 per category/search/list. The site is slow
+// (18-36s/page), so merge LIST_PAGES site pages fetched in PARALLEL
+// per Rex page (Rex page N -> site pages (N-1)*LIST_PAGES+1 ..
+// N*LIST_PAGES, paging never overlaps); never fetch pages serially.
+// Each page has its own timeout: a failed/timed-out page degrades to
+// the pages that did arrive. No truncation at 50.
+var LIST_PAGES = 3;
+var LIST_TIMEOUT_MS = 45000;
+function withTimeout(promise, ms) {
+  return Promise.race([promise, new Promise(function (_, reject) {
+    setTimeout(function () { reject(new Error("列表请求超时")); }, ms);
+  })]);
+}
+function mergeListPages(results) {
+  const seen = {}, items = [];
+  (results || []).forEach(function (list) {
+    (list || []).forEach(function (it) {
+      const key = String(it.id || it.link || "").toLowerCase();
+      if (!key || seen[key]) return;
+      seen[key] = 1; items.push(it);
+    });
+  });
+  return sortUncensoredFirst(items);
+}
+async function fetchListPage(url) {
+  try { return await withTimeout((async function () {
+    return parseList(await fetchHtml(url));
+  })(), LIST_TIMEOUT_MS); } catch (e) { return null; }
+}
+async function fetchListPages(urlForPage, page) {
+  const rexPage = Math.max(1, Math.floor(Number(page)) || 1);
+  const first = (rexPage - 1) * LIST_PAGES + 1;
+  const sitePages = [];
+  for (let i = 0; i < LIST_PAGES; i++) sitePages.push(first + i);
+  const results = await Promise.all(sitePages.map(function (pg) {
+    return fetchListPage(urlForPage(pg));
+  }));
+  return mergeListPages(results);
+}
+// Candidate sources in priority order without serial timeout stacking:
+// the primary candidate's LIST_PAGES pages and every other candidate's
+// first site page all start in parallel (candidate detection stays
+// parallel as before, page merging adds no serial round in the normal
+// case). Only if a non-primary candidate wins are its remaining pages
+// fetched, also in parallel and degrading on failure/timeout.
+async function tryMergedCandidates(urlForPageList, page) {
+  const rexPage = Math.max(1, Math.floor(Number(page)) || 1);
+  const first = (rexPage - 1) * LIST_PAGES + 1;
+  const jobs = [];
+  for (let i = 0; i < LIST_PAGES; i++)
+    jobs.push(fetchListPage(urlForPageList[0](first + i)));
+  for (let c = 1; c < urlForPageList.length; c++)
+    jobs.push(fetchListPage(urlForPageList[c](first)));
+  const results = await Promise.all(jobs);
+  const primary = mergeListPages(results.slice(0, LIST_PAGES));
+  if (primary.length) return primary;
+  for (let c = 1; c < urlForPageList.length; c++) {
+    const head = results[LIST_PAGES + c - 1];
+    if (!head || !head.length) continue;
+    const restPages = [];
+    for (let i = 1; i < LIST_PAGES; i++) restPages.push(first + i);
+    const rest = await Promise.all(restPages.map(function (pg) {
+      return fetchListPage(urlForPageList[c](pg));
+    }));
+    return mergeListPages([head].concat(rest));
+  }
+  return [];
+}
+
 // Try each URL in order; first non-empty list wins. Errors are kept so
 // the caller can report them instead of silently showing nothing.
 async function tryListUrls(urls) {
@@ -252,13 +321,20 @@ async function loadCatalog(params, path, fallbackKw, label) {
   const page = Math.max(1, Math.floor(Number(params && params.page)) || 1);
   const slug = path.replace(/^\/|\/$/g, "");
   const cands = slug ? [path, "/category/" + slug + "/"] : [path];
-  // de-dup preserving order
-  const urls = []; cands.forEach(function(c){ const u=pagedUrl(c,page); if(urls.indexOf(u)<0) urls.push(u); });
-  if (fallbackKw) urls.push(searchUrls(fallbackKw, page)[0]);
-  let items = (await tryListUrls(urls)).items;
+  const generators = [];
+  cands.forEach(function (c) {
+    const gen = function (pg) { return pagedUrl(c, pg); };
+    if (!generators.some(function (g) { return g(1) === gen(1); }))
+      generators.push(gen);
+  });
+  if (fallbackKw) generators.push(function (pg) {
+    return searchUrls(fallbackKw, pg)[0];
+  });
+  let items = await tryMergedCandidates(generators, page);
   if (label === "有码") items = items.filter(function(it){ return !/uncensored|leak/i.test(it.id); });
   if (!items.length) {
-    if (page === 1) throw new Error(label + "没有解析到影片（分类路径未命中，未回退首页）：" + urls.join(" , "));
+    if (page === 1) throw new Error(label + "没有解析到影片（分类路径未命中，未回退首页）：" +
+      generators.map(function (g) { return g(page); }).join(" , "));
     return [];
   }
   return items;
@@ -268,21 +344,24 @@ async function load_kawakita_saika(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Math.max(1, Math.floor(Number(params && params.page)) || 1);
   // 河北彩花 first: her /star/ page. Fallback chain if that path fails
-  // or parses empty: site search "Saika Kawakita" (both search forms),
-  // then New Release (homepage) as a last resort so the entrance is
-  // never blank -- that last step shows general new releases, NOT her
-  // films, and only happens if both her page and search are broken.
-  const star = await tryListUrls([pagedUrl("/star/Saika-Kawakita/", page),
-    pagedUrl("/star/kawakita-saika/", page), searchUrls("Saika Kawakita", page)[0]]);
-  if (star.items.length) return star.items;
-  const home = await tryListUrls([pagedUrl("/", page)]);
-  if (home.items.length) { home.items.forEach(function(it){ it.title="【回退新作·非河北彩花】"+it.title; }); return home.items; }
+  // or parses empty: site search "Saika Kawakita", then New Release
+  // (homepage) as a last resort so the entrance is never blank -- that
+  // last step shows general new releases, NOT her films, and only
+  // happens if both her page and search are broken.
+  let items = await tryMergedCandidates([
+    function (pg) { return pagedUrl("/star/Saika-Kawakita/", pg); },
+    function (pg) { return pagedUrl("/star/kawakita-saika/", pg); },
+    function (pg) { return searchUrls("Saika Kawakita", pg)[0]; }
+  ], page);
+  if (items.length) return items;
+  items = await fetchListPages(function (pg) { return pagedUrl("/", pg); }, page);
+  if (items.length) { items.forEach(function(it){ it.title="【回退新作·非河北彩花】"+it.title; }); return items; }
   if (page === 1) {
-    throw new Error("河北彩花列表没有解析到影片：" + pagedUrl("/star/Saika-Kawakita/", page) +
-      (star.error ? "（" + star.error.message + "）" : ""));
+    throw new Error("河北彩花列表没有解析到影片：" + pagedUrl("/star/Saika-Kawakita/", page));
   }
   return [];
 }
+
 async function load_new_release(params) { return loadCatalog(params, "/", "new release", "新作上市"); }
 async function load_uncensor(params) { return loadCatalog(params, "/uncensor/", "uncensored", "无码"); }
 async function load_censor(params) { return loadCatalog(params, "/censor/", "censored", "有码"); }
@@ -315,51 +394,65 @@ function filterValue(params) {
 function slugifyName(name) {
   return String(name || "").trim().replace(/\s+/g, "-");
 }
-function resolveFilterUrls(params) {
+function resolveFilterGenerators(params) {
   const f = filterValue(params);
   if (!f) throw new Error("无法识别的分类/女优标识");
-  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
   // Search form "search:<kw>" (front 中文字幕 tag, director/maker with
   // no site page), "/search/<kw>/" and "/?s=<kw>" all mean site search.
   const sm = f.value.match(/^search[:\/](.+)$/i) ||
     f.value.match(/^\/?search\/([^/?#]+)\/?$/i) ||
     f.value.match(/[?&]s=([^&#]+)/);
-  if (sm) return searchUrls(safeDecode(sm[1].replace(/\/$/, "")), page);
+  if (sm) {
+    const kw = safeDecode(sm[1]);
+    return [function (pg) { return searchUrls(kw, pg)[0]; },
+            function (pg) { return searchUrls(kw, pg)[1]; }];
+  }
   const v = f.value.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
   if (/^\/(star|director|maker|category|tag|code|actress|model|actor)\/[^/]+\/?$/i.test(v) ||
       /^\/(censor|uncensor|best-rated|new-release)\/?$/i.test(v)) {
-    return [pagedUrl(encodeURI(safeDecode(v)), page)];
+    const path = encodeURI(safeDecode(v));
+    return [function (pg) { return pagedUrl(path, pg); }];
   }
   let m = v.match(/^(star|director|maker|category|tag|code)[:\/](.+)$/i);
-  if (m) return [pagedUrl("/" + m[1].toLowerCase() + "/" + slugifyName(m[2]) + "/", page)];
+  if (m) {
+    const path2 = "/" + m[1].toLowerCase() + "/" + slugifyName(m[2]) + "/";
+    return [function (pg) { return pagedUrl(path2, pg); }];
+  }
   if ((m = v.match(/^(?:genre)[:\/](.+)$/i))) {
-    return [pagedUrl("/category/" + slugifyName(m[1]) + "/", page)];
+    const path3 = "/category/" + slugifyName(m[1]) + "/";
+    return [function (pg) { return pagedUrl(path3, pg); }];
   }
   if ((m = v.match(/^(?:people|person|actress)[:\/](.+)$/i))) {
-    return [pagedUrl("/star/" + slugifyName(m[1]) + "/", page)];
+    const path4 = "/star/" + slugifyName(m[1]) + "/";
+    return [function (pg) { return pagedUrl(path4, pg); }];
   }
   if (v.charAt(0) !== "/") {
     // Bare people id is a star name/slug; bare genre id is a category.
-    return [pagedUrl((f.kind === "people" ? "/star/" : "/category/") +
-      slugifyName(v) + "/", page)];
+    const path5 = (f.kind === "people" ? "/star/" : "/category/") +
+      slugifyName(v) + "/";
+    return [function (pg) { return pagedUrl(path5, pg); }];
   }
   throw new Error("无法识别的分类/女优标识：" + f.value);
 }
+
 async function loadFilterList(params) {
-  const urls = resolveFilterUrls(params);
-  const got = await tryListUrls(urls);
-  if (got.items.length) return got.items;
+  const generators = resolveFilterGenerators(params);
+  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  const items = await tryMergedCandidates(generators, page);
+  if (items.length) return items;
   // Category-style ids get the same site-search fallback as entrances.
-  const path = urls[0].replace(/^https?:\/\/[^/]+/i, "");
+  const path = generators[0](1).replace(/^https?:\/\/[^/]+/i, "");
   const kw = { "/uncensor/": "uncensored", "/censor/": "censored",
     "/best-rated/": "Best Rated" }[path.replace(/page\/\d+\/$/, "")];
   if (kw) {
-    const page = Math.max(1, Math.floor(Number(params.page)) || 1);
-    const viaSearch = await tryListUrls(searchUrls(kw, page));
-    if (viaSearch.items.length) return viaSearch.items;
+    const viaSearch = await tryMergedCandidates([
+      function (pg) { return searchUrls(kw, pg)[0]; },
+      function (pg) { return searchUrls(kw, pg)[1]; }
+    ], page);
+    if (viaSearch.length) return viaSearch;
   }
-  throw new Error("该分类/女优页面没有解析到影片：" + urls[0] +
-    (got.error ? "（" + got.error.message + "）" : ""));
+  if (page > 1) return [];
+  throw new Error("该分类/女优页面没有解析到影片：" + generators[0](page));
 }
 
 async function search(params) {
@@ -389,8 +482,11 @@ async function search(params) {
         customHeaders: coverHeaders(), headers: coverHeaders() }];
     }
   }
-  const got = await tryListUrls(searchUrls(kw, page));
-  if (got.items.length) return got.items;
+  const items = await tryMergedCandidates([
+    function (pg) { return searchUrls(kw, pg)[0]; },
+    function (pg) { return searchUrls(kw, pg)[1]; }
+  ], page);
+  if (items.length) return items;
   if (page === 1) throw new Error("没有搜到：" + kw);
   return [];
 }
@@ -675,7 +771,7 @@ function infoFromText(text) {
 // Detail parsing: meta/JSON-LD first, scoped /star/ /director/ /maker/
 // and category links second, info-block text last. 女优 and category
 // (incl. maker/code/censor) entries stay clickable via peoples /
-// genreItems ids that resolveFilterUrls understands.
+// genreItems ids that resolveFilterGenerators understands.
 function detailExtra(html, $, slug, cover) {
   const extra = { peoples: [], genreItems: [], relatedItems: [],
     backdropPaths: [], lines: [], maker: "" };
@@ -889,7 +985,7 @@ async function loadDetail(link) {
   // Front tags 无码/有码/中文字幕 from slug/title/description/tags.
   // Ids: /uncensor/ and /censor/ section paths; 中文字幕 has no known
   // section page, so the search form "search:中文字幕". All three are
-  // accepted by resolveFilterUrls and by the list branch above.
+  // accepted by resolveFilterGenerators and by the list branch above.
   extra.genreItems = prependFrontGenres(extra.genreItems, [
     slug, title, desc, description,
     $("meta[name='keywords']").attr("content") || "",

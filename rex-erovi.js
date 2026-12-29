@@ -7,7 +7,7 @@
 var WidgetMetadata = {
   id: "com.mia.erovi",
   title: "erovi",
-  version: "1.0.1",
+  version: "1.0.2",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -15,16 +15,16 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://erovi.jp",
   modules: [
-    { id: "kawakita-saika-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-b1", title: "新着配信", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "kyonyu-b1", title: "巨乳", functionName: "load_kyonyu", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jukujo-b1", title: "熟女", functionName: "load_jukujo", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hitozuma-b1", title: "人妻・主婦", functionName: "load_hitozuma", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "nakadashi-b1", title: "中出し", functionName: "load_nakadashi", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "vr-b1", title: "VR専用", functionName: "load_vr", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b2", title: "新着配信", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kyonyu-b2", title: "巨乳", functionName: "load_kyonyu", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "jukujo-b2", title: "熟女", functionName: "load_jukujo", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hitozuma-b2", title: "人妻・主婦", functionName: "load_hitozuma", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "nakadashi-b2", title: "中出し", functionName: "load_nakadashi", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "vr-b2", title: "VR専用", functionName: "load_vr", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -87,10 +87,55 @@ function parseList(html) {
   }
   return items;
 }
-async function loadListUrl(url, page) {
-  const items = parseList(await fetchHtml(url));
-  if (!items.length && page <= 1) throw new Error("erovi 列表为空（可能被地区拦截或结构变化）");
+// ~50 items per Rex page (2026-12-29): the site page size is not fixed
+// in code, so site page 1 is probed to size a fixed stride
+// (ceil(50/perPage), capped at 5 site pages; a single page already
+// >=50 keeps stride 1 and is never truncated). Rex page N merges site
+// pages (N-1)*stride+1 .. N*stride (fetched in parallel, deduped by
+// id/link), so paging never overlaps. Later pages failing/empty
+// degrade to what loaded; the first page of a batch failing, or Rex
+// page 1 parsing empty, throws instead of silently returning less.
+async function fetchListPages(urlForPage, page, label) {
+  page = Math.max(1, Math.floor(Number(page)) || 1);
+  let firstItems;
+  try { firstItems = parseList(await fetchHtml(urlForPage(1))); }
+  catch (e) {
+    throw new Error((label || "列表") + "第一页加载失败：" +
+      String(e && e.message || e));
+  }
+  if (!firstItems.length) {
+    if (page <= 1) throw new Error((label || "列表") +
+      "第一页没有解析到影片：" + urlForPage(1));
+    return [];
+  }
+  const stride = firstItems.length >= 50 ? 1 :
+    Math.min(5, Math.ceil(50 / firstItems.length));
+  const start = (page - 1) * stride + 1;
+  const pages = [];
+  for (let i = 0; i < stride; i++) pages.push(start + i);
+  const results = await Promise.all(pages.map(async function (pg) {
+    if (pg === 1) return firstItems;
+    try { return parseList(await fetchHtml(urlForPage(pg))); }
+    catch (e) { return pg === start ? null : []; }
+  }));
+  if (!results[0]) throw new Error((label || "列表") +
+    "第" + start + "页加载失败，请稍后重试");
+  const seen = {}, items = [];
+  results.forEach(function (list) {
+    (list || []).forEach(function (it) {
+      const key = it.id || it.link;
+      if (!key || seen[key]) return;
+      seen[key] = 1; items.push(it);
+    });
+  });
+  if (!items.length && page <= 1) throw new Error((label || "列表") +
+    "第一页没有解析到影片：" + urlForPage(1));
   return items;
+}
+// urlForPage(pg) builds the site URL for site page pg (for load_new
+// that is a date, not a page number; stride = days merged per Rex page).
+async function loadListUrl(urlForPage, page) {
+  return fetchListPages(urlForPage, page, "erovi 列表");
 }
 function listPage(path, page) {
   // /list/dv_actress-1044864_n1.html style pagination
@@ -108,13 +153,13 @@ async function loadFilterList(params) {
   const page = Number(params.page) || 1;
   const v = raw.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
   if (/^\/list\/dv_[a-z]+-[^/]+\.html$/i.test(v))
-    return loadListUrl(listPage(v, page), page);
+    return loadListUrl(function (pg) { return listPage(v, pg); }, page);
   throw new Error("无法识别的分类/女优标识: " + raw);
 }
 async function entry(params, path) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params && params.page) || 1;
-  return loadListUrl(listPage(path, page), page);
+  return loadListUrl(function (pg) { return listPage(path, pg); }, page);
 }
 async function load_kawakita_saika(params) {
   return entry(params, "/list/dv_actress-1044864_n1.html");
@@ -122,19 +167,23 @@ async function load_kawakita_saika(params) {
 async function load_new(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params && params.page) || 1;
-  // 按配信日翻页：第1页=今日(JST)，之后逐日往前
-  const d = new Date(Date.now() + 9 * 3600 * 1000 - (page - 1) * 86400 * 1000);
-  const ymd = d.getUTCFullYear() +
-    ("0" + (d.getUTCMonth() + 1)).slice(-2) + ("0" + d.getUTCDate()).slice(-2);
-  return loadListUrl(BASE + "/list/dv_saledate-" + ymd + "_n1.html", page);
+  // 按配信日翻页：第1页=今日(JST)，之后逐日往前；~50条/页时一个
+  // Rex 页合并 stride 天（stride 由今日条数定），翻页不重叠。
+  return loadListUrl(function (pg) {
+    const d = new Date(Date.now() + 9 * 3600 * 1000 - (pg - 1) * 86400 * 1000);
+    const ymd = d.getUTCFullYear() +
+      ("0" + (d.getUTCMonth() + 1)).slice(-2) + ("0" + d.getUTCDate()).slice(-2);
+    return BASE + "/list/dv_saledate-" + ymd + "_n1.html";
+  }, page);
 }
 function searchEntry(kw) {
   return async function (params) {
     if (hasFilterParams(params)) return loadFilterList(params);
     const page = Number(params && params.page) || 1;
-    const url = BASE + "/list/dv_search-" + encodeURIComponent(kw) +
-      (page > 1 ? "_n" + page : "") + ".html";
-    return loadListUrl(url, page);
+    return loadListUrl(function (pg) {
+      return BASE + "/list/dv_search-" + encodeURIComponent(kw) +
+        (pg > 1 ? "_n" + pg : "") + ".html";
+    }, page);
   };
 }
 var load_kyonyu = searchEntry("巨乳");
@@ -147,9 +196,10 @@ async function search(params) {
   if (!kw) throw new Error("请输入关键词");
   const page = Number(params && params.page) || 1;
   // 番号搜索去掉连字符更准：SNOS-535 -> snos00535 形式站内也能搜原样，先原样
-  const url = BASE + "/list/dv_search-" + encodeURIComponent(kw) +
-    (page > 1 ? "_n" + page : "") + ".html";
-  return loadListUrl(url, page);
+  return loadListUrl(function (pg) {
+    return BASE + "/list/dv_search-" + encodeURIComponent(kw) +
+      (pg > 1 ? "_n" + pg : "") + ".html";
+  }, page);
 }
 function sanitizeBrief(s) {
   return String(s || "")

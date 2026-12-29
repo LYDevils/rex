@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xvideos",
   title: "XVideos",
-  version: "1.0.17",
+  version: "1.0.18",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -10,50 +10,50 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://www.xvideos.com",
   modules: [
-    { id: "kawakita-saika-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "asian-b1", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "newest-b1", title: "最新", functionName: "load_newest", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "best-b1", title: "本月最佳", functionName: "load_best", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "gay-b1", title: "Gay", functionName: "load_gay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "trans-b1", title: "跨性别", functionName: "load_trans", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "indian-b1", title: "印度", functionName: "load_indian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "arab-b1", title: "阿拉伯", functionName: "load_arab", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur-b1", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mature-b1", title: "熟女", functionName: "load_mature", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "milf-b1", title: "MILF", functionName: "load_milf", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lesbian-b1", title: "女同", functionName: "load_lesbian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "anal-b1", title: "肛交", functionName: "load_anal", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-tits-b1", title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-ass-b1", title: "巨臀", functionName: "load_big_ass", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-cock-b1", title: "巨根", functionName: "load_big_cock", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "blonde-b1", title: "金发", functionName: "load_blonde", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "brunette-b1", title: "黑发", functionName: "load_brunette", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "redhead-b1", title: "红发", functionName: "load_redhead", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "bbw-b1", title: "丰满", functionName: "load_bbw", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "black-b1", title: "黑人", functionName: "load_black", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "latina-b1", title: "拉丁", functionName: "load_latina", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "interracial-b1", title: "跨种族", functionName: "load_interracial", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "creampie-b1", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "gangbang-b1", title: "群交", functionName: "load_gangbang", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "blowjob-b1", title: "口交", functionName: "load_blowjob", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cumshot-b1", title: "射精", functionName: "load_cumshot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "squirting-b1", title: "潮吹", functionName: "load_squirting", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "solo-b1", title: "单人", functionName: "load_solo", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ass-b1", title: "美臀", functionName: "load_ass", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "stockings-b1", title: "丝袜", functionName: "load_stockings", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lingerie-b1", title: "内衣", functionName: "load_lingerie", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "oiled-b1", title: "抹油", functionName: "load_oiled", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "asmr-b1", title: "ASMR", functionName: "load_asmr", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ai-b1", title: "AI", functionName: "load_ai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cam-porn-b1", title: "摄像头", functionName: "load_cam_porn", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cuckold-b1", title: "绿帽", functionName: "load_cuckold", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "femdom-b1", title: "女王", functionName: "load_femdom", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "teen-b1", title: "青年(18+)", functionName: "load_teen", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "bi-b1", title: "双性", functionName: "load_bi", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "east-asian-b1", title: "日韩国产", functionName: "load_east_asian_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "asian-b2", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "newest-b2", title: "最新", functionName: "load_newest", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "best-b2", title: "本月最佳", functionName: "load_best", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "gay-b2", title: "Gay", functionName: "load_gay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "trans-b2", title: "跨性别", functionName: "load_trans", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "indian-b2", title: "印度", functionName: "load_indian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "arab-b2", title: "阿拉伯", functionName: "load_arab", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-b2", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mature-b2", title: "熟女", functionName: "load_mature", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "milf-b2", title: "MILF", functionName: "load_milf", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lesbian-b2", title: "女同", functionName: "load_lesbian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "anal-b2", title: "肛交", functionName: "load_anal", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-tits-b2", title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-ass-b2", title: "巨臀", functionName: "load_big_ass", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-cock-b2", title: "巨根", functionName: "load_big_cock", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "blonde-b2", title: "金发", functionName: "load_blonde", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "brunette-b2", title: "黑发", functionName: "load_brunette", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "redhead-b2", title: "红发", functionName: "load_redhead", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "bbw-b2", title: "丰满", functionName: "load_bbw", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "black-b2", title: "黑人", functionName: "load_black", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "latina-b2", title: "拉丁", functionName: "load_latina", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "interracial-b2", title: "跨种族", functionName: "load_interracial", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "creampie-b2", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "gangbang-b2", title: "群交", functionName: "load_gangbang", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "blowjob-b2", title: "口交", functionName: "load_blowjob", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cumshot-b2", title: "射精", functionName: "load_cumshot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "squirting-b2", title: "潮吹", functionName: "load_squirting", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "solo-b2", title: "单人", functionName: "load_solo", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ass-b2", title: "美臀", functionName: "load_ass", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "stockings-b2", title: "丝袜", functionName: "load_stockings", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lingerie-b2", title: "内衣", functionName: "load_lingerie", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "oiled-b2", title: "抹油", functionName: "load_oiled", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "asmr-b2", title: "ASMR", functionName: "load_asmr", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ai-b2", title: "AI", functionName: "load_ai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cam-porn-b2", title: "摄像头", functionName: "load_cam_porn", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cuckold-b2", title: "绿帽", functionName: "load_cuckold", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "femdom-b2", title: "女王", functionName: "load_femdom", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "teen-b2", title: "青年(18+)", functionName: "load_teen", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "bi-b2", title: "双性", functionName: "load_bi", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "east-asian-b2", title: "日韩国产", functionName: "load_east_asian_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -121,17 +121,48 @@ function filterValue(params) {
   return null;
 }
 function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
-async function loadFilterList(params) {
-  const url = resolveFilterUrl(params);
-  const items = parseList(await fetchHtml(url));
-  if (!items.length) throw new Error("该分类/作者页面没有解析到影片：" + url);
+// ~50 items per Rex page (2026-12-29): site category page holds ~27, search ~25, newest home ~48 (2026-12-29 实测), so each Rex page merges
+// LIST_PAGES site pages fetched in parallel (Rex page N -> site pages
+// (N-1)*LIST_PAGES+1 .. N*LIST_PAGES, no overlap when paging), deduped
+// by link/id and never truncated. A later site page failing/empty
+// degrades to what loaded; the batch's first site page failing, or
+// Rex page 1 parsing empty, throws instead of silently returning less
+// (Rex page >1 empty just means end of list).
+var LIST_PAGES = 2;
+async function fetchListPages(urlForPage, page, label) {
+  page = Math.max(1, Math.floor(Number(page)) || 1);
+  const first = (page - 1) * LIST_PAGES + 1;
+  const urls = [];
+  for (let i = 0; i < LIST_PAGES; i++) urls.push(urlForPage(first + i));
+  const results = await Promise.all(urls.map(async function (url, i) {
+    try { return parseList(await fetchHtml(url)); }
+    catch (e) { return i === 0 ? null : []; }
+  }));
+  if (!results[0]) throw new Error((label || "列表") + "第" + first +
+    "页加载失败，请稍后重试：" + urls[0]);
+  if (!results[0].length && page <= 1) throw new Error((label || "列表") +
+    "第一页没有解析到影片：" + urls[0]);
+  const seen = {}, items = [];
+  results.forEach(function (list) {
+    (list || []).forEach(function (it) {
+      const key = it.link || it.id;
+      if (!key || seen[key]) return;
+      seen[key] = 1; items.push(it);
+    });
+  });
   return items;
 }
+async function loadFilterList(params) {
+  const page = Number(params.page) || 1;
+  return fetchListPages(function (pg) {
+    return resolveFilterUrl(params, pg);
+  }, page, "该分类/作者页面");
+}
 
-function resolveFilterUrl(params) {
+function resolveFilterUrl(params, pageOverride) {
   const f = filterValue(params);
   if (!f) throw new Error("无法识别的分类/作者标识");
-  const page = Number(params.page) || 1;
+  const page = Number(pageOverride) || Number(params.page) || 1;
   // Search ids ("search:<kw>", "/?k=<kw>", full search URL) open the site
   // search list; XVideos search paging is 0-based (?p=0,1,...), like search().
   const sm = f.value.match(/^search[:\/](.+)$/i) ||
@@ -159,18 +190,16 @@ function resolveFilterUrl(params) {
 async function loadCatalog(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
-  if (params.path === "__newest__") {
-    return parseList(await fetchHtml(page > 1 ? BASE + "/new/" + (page - 1) : BASE + "/"));
-  }
-  if (params.path === "__best__") {
-    if (page <= 1) return parseList(await fetchHtml(BASE + "/best"));
-    // /best redirects to last month's chart: /best/YYYY-MM, then /best/YYYY-MM/<page-1>
-    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
-    const ym = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
-    return parseList(await fetchHtml(BASE + "/best/" + ym + "/" + (page - 1)));
-  }
-  const url = BASE + params.path + (page > 1 ? "/" + (page - 1) : "");
-  return parseList(await fetchHtml(url));
+  // /best redirects to last month's chart: /best/YYYY-MM, then /best/YYYY-MM/<pg-1>
+  const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
+  const ym = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  return fetchListPages(function (pg) {
+    if (params.path === "__newest__")
+      return pg > 1 ? BASE + "/new/" + (pg - 1) : BASE + "/";
+    if (params.path === "__best__")
+      return pg <= 1 ? BASE + "/best" : BASE + "/best/" + ym + "/" + (pg - 1);
+    return BASE + params.path + (pg > 1 ? "/" + (pg - 1) : "");
+  }, page, "该分类");
 }
 
 async function load_newest(params) { return loadCatalog(Object.assign({}, params, { path: "__newest__" })); }
@@ -191,11 +220,20 @@ function isEastAsianTitle(t) {
   if (/\b(jav|kbj|korean bj|japanese uncensored|uncensored japanese|chinese subtitle|madou)\b/i.test(t)) return true;
   return false;
 }
+// East-Asian home: 1 page/keyword yielded only ~34 strong, so 2 pages/keyword (8 parallel fetches, speed cap) to reach ~64. Rex page N takes site search pages
+// (N-1)*EAST_PAGES+1 .. N*EAST_PAGES per keyword, so paging never
+// overlaps; single raw search pages are aggregated here, not the
+// merged search() (which would multiply fetches by LIST_PAGES).
+var EAST_PAGES = 2;
 async function loadEastAsian(params, keywords) {
-  const page = Number(params && params.page) || 1;
-  const lists = await Promise.all(keywords.map(function (k) {
-    return search({ keyword: k, page: page }).catch(function () { return []; });
-  }));
+  const page = Math.max(1, Math.floor(Number(params && params.page)) || 1);
+  const jobs = [];
+  keywords.forEach(function (k) {
+    for (let i = 0; i < EAST_PAGES; i++)
+      jobs.push(searchRawPage(k, (page - 1) * EAST_PAGES + 1 + i)
+        .catch(function () { return []; }));
+  });
+  const lists = await Promise.all(jobs);
   const seen = {}, strong = [], rest = [];
   lists.forEach(function (list) {
     (list || []).forEach(function (it) {
@@ -253,13 +291,22 @@ async function load_kawakita_saika(params) {
   return search(Object.assign({}, params, { keyword: "Saika Kawakita" }));
 }
 
+// One raw site search page; loadEastAsian aggregates these itself.
+function searchRawUrl(kw, pg) {
+  return BASE + "/?k=" + encodeURIComponent(kw) + "&p=" + (pg - 1);
+}
+async function searchRawPage(kw, pg) {
+  return parseList(await fetchHtml(searchRawUrl(kw, pg)));
+}
+
 async function search(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const kw = String((params && (params.keyword || params.query)) || "").trim();
   if (!kw) return [];
-  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
-  const url = BASE + "/?k=" + encodeURIComponent(kw) + "&p=" + (page - 1);
-  return parseList(await fetchHtml(url));
+  const page = Number(params.page) || 1;
+  return fetchListPages(function (pg) {
+    return searchRawUrl(kw, pg);
+  }, page, "搜索");
 }
 
 function detailId(link) {

@@ -4,7 +4,7 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.18",
+  version: "1.0.19",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -12,24 +12,24 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://jable.space",
   modules: [
-    { id: "kawakita-saika-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-b1", title: "无码解放", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "latest-updates-b1", title: "最近更新", functionName: "load_latest", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hot-b1", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle-b1", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "roleplay-b1", title: "角色剧情", functionName: "load_roleplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uniform-b1", title: "制服诱惑", functionName: "load_uniform", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pantyhose-b1", title: "丝袜美腿", functionName: "load_pantyhose", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "bdsm-b1", title: "主奴调教", functionName: "load_bdsm", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "sex-only-b1", title: "直接开啪", functionName: "load_sex_only", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "insult-b1", title: "凌辱快感", functionName: "load_insult", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "private-cam-b1", title: "盗摄偷拍", functionName: "load_private_cam", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pov-b1", title: "男友视角", functionName: "load_pov", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "groupsex-b1", title: "多P群交", functionName: "load_groupsex", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lesbian-b1", title: "女同欢愉", functionName: "load_lesbian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-b2", title: "无码解放", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "latest-updates-b2", title: "最近更新", functionName: "load_latest", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hot-b2", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle-b2", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "roleplay-b2", title: "角色剧情", functionName: "load_roleplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uniform-b2", title: "制服诱惑", functionName: "load_uniform", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pantyhose-b2", title: "丝袜美腿", functionName: "load_pantyhose", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "bdsm-b2", title: "主奴调教", functionName: "load_bdsm", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "sex-only-b2", title: "直接开啪", functionName: "load_sex_only", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "insult-b2", title: "凌辱快感", functionName: "load_insult", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "private-cam-b2", title: "盗摄偷拍", functionName: "load_private_cam", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pov-b2", title: "男友视角", functionName: "load_pov", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "groupsex-b2", title: "多P群交", functionName: "load_groupsex", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lesbian-b2", title: "女同欢愉", functionName: "load_lesbian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -112,6 +112,47 @@ function parseList(html) {
   return sortUncensoredFirst(items);
 }
 
+
+// ~50 items per Rex page (2026-12-29): site lists hold 24 per page
+// (verified locally), so each Rex page merges LIST_PAGES=2 site
+// pages fetched in parallel (Rex page N -> site pages 2N-1, 2N, no
+// overlap when paging), deduped by id/link, never truncated, then
+// uncensored-first across the merged batch. Later pages
+// failing/empty (end of list, incl. 404) degrade to what loaded;
+// the first page of a batch failing, or Rex page 1 parsing empty,
+// throws explicitly. Rex page >1 with an empty/404 first site page
+// is end-of-list ([]).
+var LIST_PAGES = 2;
+async function fetchListPages(urlForPage, page, stride) {
+  page = Math.max(1, Math.floor(Number(page)) || 1);
+  stride = Math.max(1, Math.floor(Number(stride)) || LIST_PAGES);
+  const first = (page - 1) * stride + 1;
+  const sitePages = [];
+  for (let i = 0; i < stride; i++) sitePages.push(first + i);
+  let firstErr = null;
+  const results = await Promise.all(sitePages.map(async function (pg) {
+    try { return parseList(await fetchHtml(urlForPage(pg))); }
+    catch (e) { if (pg === first) firstErr = e; return null; }
+  }));
+  if (firstErr) {
+    if (page > 1 && /404/.test(String(firstErr && firstErr.message))) return [];
+    throw firstErr;
+  }
+  if (!results[0] || !results[0].length) {
+    if (page > 1) return [];
+    throw new Error("列表第一页没有解析到影片：" + urlForPage(1));
+  }
+  const seen = {}, items = [];
+  results.forEach(function (list) {
+    (list || []).forEach(function (it) {
+      const key = String(it.id || it.link || "").toLowerCase();
+      if (!key || seen[key]) return;
+      seen[key] = 1; items.push(it);
+    });
+  });
+  return sortUncensoredFirst(items);
+}
+
 // Pagination is path-based: /latest-updates/2/, /hot/2/, /categories/<slug>/2/
 
 // Rex genre/peoples click: detail page uses genreItems/peoples id to open a
@@ -139,16 +180,16 @@ function filterValue(params) {
 }
 function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
 async function loadFilterList(params) {
-  const url = resolveFilterUrl(params);
-  const items = parseList(await fetchHtml(url));
-  if (!items.length) throw new Error("该分类/作者页面没有解析到影片：" + url);
-  return items;
+  const page = Number(params.page) || 1;
+  return fetchListPages(function (pg) {
+    return resolveFilterUrl(params, pg);
+  }, page);
 }
 
-function resolveFilterUrl(params) {
+function resolveFilterUrl(params, pageOverride) {
   const f = filterValue(params);
   if (!f) throw new Error("无法识别的分类/女优标识");
-  const page = Number(params.page) || 1;
+  const page = Number(pageOverride) || Number(params.page) || 1;
   let v = f.value.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
   let path = "";
   // Front-tag ids: /categories/uncensored/ (无码解放), /categories/chinese-subtitle/;
@@ -170,12 +211,11 @@ async function loadCatalog(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const path = params.path || "/latest-updates/";
   const page = Number(params.page) || 1;
-  const url = BASE + path + (page > 1 ? page + "/" : "");
-  const items = parseList(await fetchHtml(url));
-  // Empty first page = parse failure, not end-of-list: throw so Rex
-  // shows an error instead of flashing the categories then blanking.
-  if (!items.length && page <= 1) throw new Error("该分类没有解析到影片（站点结构可能已变化）：" + url);
-  return items;
+  // Empty first page = parse failure, not end-of-list: fetchListPages
+  // throws so Rex shows an error instead of flashing then blanking.
+  return fetchListPages(function (pg) {
+    return BASE + path + (pg > 1 ? pg + "/" : "");
+  }, page);
 }
 
 async function load_kawakita_saika(params) {
@@ -199,18 +239,15 @@ async function load_lesbian(params) { return loadCatalog(Object.assign({}, param
 
 async function search(params) {
   // Verified 2026-12-25 via Loon: /search/<kw>/ and /search/<kw>/<page>/;
-  // page beyond the last is HTTP 404, which must read as end-of-list [].
-  try {
-    if (hasFilterParams(params)) return await loadFilterList(params);
-    const kw = String((params && (params.keyword || params.query)) || "").trim();
-    if (!kw) return [];
-    const page = Number(params.page) || 1;
-    const url = BASE + "/search/" + encodeURIComponent(kw) + "/" + (page > 1 ? page + "/" : "");
-    return parseList(await fetchHtml(url));
-  } catch (e) {
-    if (/404/.test(String(e && e.message))) return [];
-    throw e;
-  }
+  // page beyond the last is HTTP 404, which fetchListPages reads as
+  // end-of-list [] for Rex page >1 (later merged pages degrade too).
+  if (hasFilterParams(params)) return loadFilterList(params);
+  const kw = String((params && (params.keyword || params.query)) || "").trim();
+  if (!kw) return [];
+  const page = Number(params.page) || 1;
+  return fetchListPages(function (pg) {
+    return BASE + "/search/" + encodeURIComponent(kw) + "/" + (pg > 1 ? pg + "/" : "");
+  }, page);
 }
 
 // Detail page sets `var hlsUrl = '...m3u8'`; related videos add many

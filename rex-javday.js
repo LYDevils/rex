@@ -14,7 +14,7 @@
 var WidgetMetadata = {
   id: "com.mia.javday",
   title: "JAVDay",
-  version: "1.0.14",
+  version: "1.0.15",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -22,15 +22,15 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://javday.app",
   modules: [
-    { id: "kawakita-saika-v2-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-v2-b1", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-release-v2-b1", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored-v2-b1", title: "日本中字", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-av-v2-b1", title: "国产AV", functionName: "load_chinese_av", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "aiav-v2-b1", title: "AI短剧", functionName: "load_aiav", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v2-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-v2-b2", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-release-v2-b2", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored-v2-b2", title: "日本中字", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-av-v2-b2", title: "国产AV", functionName: "load_chinese_av", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "aiav-v2-b2", title: "AI短剧", functionName: "load_aiav", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -229,17 +229,68 @@ function filterValue(params) {
   return null;
 }
 function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
-async function loadFilterList(params) {
-  const url = resolveFilterUrl(params);
-  const items = await fixBrokenCovers(parseList(await fetchHtml(url)));
-  if (!items.length) throw new Error("该分类/作者页面没有解析到影片：" + url);
+// ~50 items per Rex page (2026-12-29): the site page size is not fixed
+// in code, so site page 1 is probed to size a fixed stride
+// (ceil(50/perPage), capped at 5 site pages; a single page already
+// >=50 keeps stride 1 and is never truncated). Rex page N merges site
+// pages (N-1)*stride+1 .. N*stride (fetched in parallel, deduped by
+// id/link), so paging never overlaps. Later pages failing/empty
+// degrade to what loaded; the first page of a batch failing, or Rex
+// page 1 parsing empty, throws instead of silently returning less.
+async function fetchListPages(urlForPage, page, label) {
+  page = Math.max(1, Math.floor(Number(page)) || 1);
+  let firstItems;
+  try { firstItems = parseList(await fetchHtml(urlForPage(1))); }
+  catch (e) {
+    throw new Error((label || "列表") + "第一页加载失败：" +
+      String(e && e.message || e));
+  }
+  if (!firstItems.length) {
+    if (page <= 1) throw new Error((label || "列表") +
+      "第一页没有解析到影片：" + urlForPage(1));
+    return [];
+  }
+  const stride = firstItems.length >= 50 ? 1 :
+    Math.min(5, Math.ceil(50 / firstItems.length));
+  const start = (page - 1) * stride + 1;
+  const pages = [];
+  for (let i = 0; i < stride; i++) pages.push(start + i);
+  const results = await Promise.all(pages.map(async function (pg) {
+    if (pg === 1) return firstItems;
+    try { return parseList(await fetchHtml(urlForPage(pg))); }
+    catch (e) { return pg === start ? null : []; }
+  }));
+  if (!results[0]) throw new Error((label || "列表") +
+    "第" + start + "页加载失败，请稍后重试");
+  const seen = {}, items = [];
+  results.forEach(function (list) {
+    (list || []).forEach(function (it) {
+      const key = it.id || it.link;
+      if (!key || seen[key]) return;
+      seen[key] = 1; items.push(it);
+    });
+  });
+  if (!items.length && page <= 1) throw new Error((label || "列表") +
+    "第一页没有解析到影片：" + urlForPage(1));
   return items;
 }
 
-function resolveFilterUrl(params) {
+// Merged batch is re-sorted whole (uncensored first) after cover fixing.
+async function mergedList(urlForPage, page, label) {
+  return sortUncensoredFirst(
+    await fixBrokenCovers(await fetchListPages(urlForPage, page, label)));
+}
+async function loadFilterList(params) {
+  const page = Number(params.page) || 1;
+  return mergedList(
+    function (pg) { return resolveFilterUrl(params, pg); },
+    page, "该分类/作者页面");
+}
+
+function resolveFilterUrl(params, pageOverride) {
   const f = filterValue(params);
   if (!f) throw new Error("无法识别的分类/女优标识");
-  const page = Number(params.page) || 1;
+  const page = Number(pageOverride) || Number(params.page) || 1;
   // Front-tag ids: /category/uncensored/, /category/censored/; 中文字幕 has
   // no category page, so it uses the search form "search:中文字幕"
   // ("/search/中文字幕/" and the site's own "/?s=中文字幕" also accepted),
@@ -271,19 +322,18 @@ async function loadCatalog(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const path = params.path || "/";
   const page = Number(params.page) || 1;
-  const url = BASE + path + (page > 1 ? "page/" + page + "/" : "");
-  const items = await fixBrokenCovers(parseList(await fetchHtml(url)));
-  if (!items.length && page === 1) throw new Error("该分类没有解析到影片：" + url);
-  return items;
+  return mergedList(function (pg) {
+    return BASE + path + (pg > 1 ? "page/" + pg + "/" : "");
+  }, page, "该分类");
 }
 
 async function load_kawakita_saika(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
-  const url = BASE + "/search/actor/" + encodeURIComponent("河北彩花") + "/" + (page > 1 ? "page/" + page + "/" : "");
-  const items = await fixBrokenCovers(parseList(await fetchHtml(url)));
-  if (!items.length && page === 1) throw new Error("河北彩花列表没有解析到影片：" + url);
-  return items;
+  return mergedList(function (pg) {
+    return BASE + "/search/actor/" + encodeURIComponent("河北彩花") + "/" +
+      (pg > 1 ? "page/" + pg + "/" : "");
+  }, page, "河北彩花列表");
 }
 async function load_uncensored(params) { return loadCatalog(Object.assign({}, params, { path: "/category/uncensored/" })); }
 async function load_new_release(params) { return loadCatalog(Object.assign({}, params, { path: "/category/new-release/" })); }
@@ -303,15 +353,26 @@ async function search(params) {
     return [{ id: slug, type: "url", link: BASE + "/videos/" + slug + "/",
       title: code, mediaType: "movie" }];
   }
-  const urls = [
-    BASE + "/search/actor/" + encodeURIComponent(kw) + "/" + (page > 1 ? "page/" + page + "/" : ""),
-    BASE + "/search/" + encodeURIComponent(kw) + "/" + (page > 1 ? "page/" + page + "/" : "")
+  const forms = [
+    function (pg) {
+      return BASE + "/search/actor/" + encodeURIComponent(kw) + "/" +
+        (pg > 1 ? "page/" + pg + "/" : "");
+    },
+    function (pg) {
+      return BASE + "/search/" + encodeURIComponent(kw) + "/" +
+        (pg > 1 ? "page/" + pg + "/" : "");
+    }
   ];
-  for (let i = 0; i < urls.length; i++) {
+  for (let i = 0; i < forms.length; i++) {
     try {
-      const items = await fixBrokenCovers(parseList(await fetchHtml(urls[i])));
+      const items = await mergedList(forms[i], page, "搜索");
       if (items.length) return items;
-    } catch (e) { if (i === urls.length - 1) throw e; }
+    } catch (e) {
+      if (i === forms.length - 1) {
+        if (page === 1) throw new Error("没有搜到：" + kw);
+        throw e;
+      }
+    }
   }
   if (page === 1) throw new Error("没有搜到：" + kw);
   return [];

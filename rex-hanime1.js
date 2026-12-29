@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.hanime1",
   title: "Hanime1",
-  version: "1.0.4",
+  version: "1.0.5",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -14,18 +14,18 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://hanime1.baby",
   modules: [
-    { id: "kawakita-saika-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-b1", title: "最新上市", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "upload-b1", title: "最新上传", functionName: "load_upload", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ribang-b1", title: "里番", functionName: "load_ribang", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "motion-b1", title: "Motion Anime", functionName: "load_motion", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "3dcg-b1", title: "3DCG", functionName: "load_3dcg", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ai-b1", title: "AI生成", functionName: "load_ai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mmd-b1", title: "MMD", functionName: "load_mmd", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cosplay-b1", title: "Cosplay", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b2", title: "最新上市", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "upload-b2", title: "最新上传", functionName: "load_upload", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ribang-b2", title: "里番", functionName: "load_ribang", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "motion-b2", title: "Motion Anime", functionName: "load_motion", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "3dcg-b2", title: "3DCG", functionName: "load_3dcg", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ai-b2", title: "AI生成", functionName: "load_ai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mmd-b2", title: "MMD", functionName: "load_mmd", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cosplay-b2", title: "Cosplay", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -107,6 +107,51 @@ function hasFilterParams(params) {
   return !!(params && (params.genreId || params.genre_id || params.genre ||
     params.peopleId || params.people_id || params.people || params.personId || params.actorId));
 }
+// ~50 items per Rex page (2026-12-29): the site page size is not fixed
+// in code, so site page 1 is probed to size a fixed stride
+// (ceil(50/perPage), capped at 5 site pages; a single page already
+// >=50 keeps stride 1 and is never truncated). Rex page N merges site
+// pages (N-1)*stride+1 .. N*stride (fetched in parallel, deduped by
+// id/link), so paging never overlaps. Later pages failing/empty
+// degrade to what loaded; the first page of a batch failing, or Rex
+// page 1 parsing empty, throws instead of silently returning less.
+async function fetchListPages(urlForPage, page, label) {
+  page = Math.max(1, Math.floor(Number(page)) || 1);
+  let firstItems;
+  try { firstItems = parseList(await fetchHtml(urlForPage(1))); }
+  catch (e) {
+    throw new Error((label || "列表") + "第一页加载失败：" +
+      String(e && e.message || e));
+  }
+  if (!firstItems.length) {
+    if (page <= 1) throw new Error((label || "列表") +
+      "第一页没有解析到影片：" + urlForPage(1));
+    return [];
+  }
+  const stride = firstItems.length >= 50 ? 1 :
+    Math.min(5, Math.ceil(50 / firstItems.length));
+  const start = (page - 1) * stride + 1;
+  const pages = [];
+  for (let i = 0; i < stride; i++) pages.push(start + i);
+  const results = await Promise.all(pages.map(async function (pg) {
+    if (pg === 1) return firstItems;
+    try { return parseList(await fetchHtml(urlForPage(pg))); }
+    catch (e) { return pg === start ? null : []; }
+  }));
+  if (!results[0]) throw new Error((label || "列表") +
+    "第" + start + "页加载失败，请稍后重试");
+  const seen = {}, items = [];
+  results.forEach(function (list) {
+    (list || []).forEach(function (it) {
+      const key = it.id || it.link;
+      if (!key || seen[key]) return;
+      seen[key] = 1; items.push(it);
+    });
+  });
+  if (!items.length && page <= 1) throw new Error((label || "列表") +
+    "第一页没有解析到影片：" + urlForPage(1));
+  return items;
+}
 async function loadFilterList(params) {
   const pick = function (v) { return v && typeof v === "object" ? (v.id || v.title || "") : (v || ""); };
   const raw = String(pick(params.genreId || params.genre_id || params.genre ||
@@ -121,17 +166,17 @@ async function loadFilterList(params) {
     url = BASE + "/" + v.replace(/^\//, "").replace(/\/$/, "");
   else if (v.charAt(0) !== "/") url = BASE + "/search?query=" + encodeURIComponent(safeDecode(v));
   if (!url) throw new Error("无法识别的分类/女优标识：" + raw);
-  if (page > 1) url += "&page=" + page;
-  const items = labelVersions(parseList(await fetchHtml(url)));
-  if (!items.length) throw new Error("该分类/女优页面没有解析到影片：" + url);
-  return items;
+  return labelVersions(await fetchListPages(function (pg) {
+    return url + (pg > 1 ? (url.indexOf("?") >= 0 ? "&" : "?") + "page=" + pg : "");
+  }, page, "该分类/女优页面"));
 }
 async function loadCatalog(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const path = params.path || "/";
   const page = Number(params.page) || 1;
-  const url = BASE + path + (page > 1 ? (path.indexOf("?") >= 0 ? "&" : "?") + "page=" + page : "");
-  return labelVersions(parseList(await fetchHtml(url)));
+  return labelVersions(await fetchListPages(function (pg) {
+    return BASE + path + (pg > 1 ? (path.indexOf("?") >= 0 ? "&" : "?") + "page=" + pg : "");
+  }, page, "该分类"));
 }
 function catalogFn(path) {
   return async function (params) { return loadCatalog(Object.assign({}, params, { path: path })); };
@@ -139,14 +184,16 @@ function catalogFn(path) {
 function genreFn(g) { return async function (params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
-  const url = BASE + "/search?genre=" + encodeURIComponent(g) + (page > 1 ? "&page=" + page : "");
-  return labelVersions(parseList(await fetchHtml(url)));
+  return labelVersions(await fetchListPages(function (pg) {
+    return BASE + "/search?genre=" + encodeURIComponent(g) + (pg > 1 ? "&page=" + pg : "");
+  }, page, "该分类"));
 }; }
 function sortFn(g) { return async function (params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
-  const url = BASE + "/search?sort=" + encodeURIComponent(g) + (page > 1 ? "&page=" + page : "");
-  return labelVersions(parseList(await fetchHtml(url)));
+  return labelVersions(await fetchListPages(function (pg) {
+    return BASE + "/search?sort=" + encodeURIComponent(g) + (pg > 1 ? "&page=" + pg : "");
+  }, page, "该分类"));
 }; }
 var load_new = sortFn("最新上市");
 var load_upload = sortFn("最新上传");
@@ -165,8 +212,9 @@ async function search(params) {
   const kw = String((params && (params.keyword || params.query)) || "").trim();
   if (!kw) return [];
   const page = Number(params.page) || 1;
-  const url = BASE + "/search?query=" + encodeURIComponent(kw) + (page > 1 ? "&page=" + page : "");
-  return labelVersions(parseList(await fetchHtml(url)));
+  return labelVersions(await fetchListPages(function (pg) {
+    return BASE + "/search?query=" + encodeURIComponent(kw) + (pg > 1 ? "&page=" + pg : "");
+  }, page, "搜索"));
 }
 
 // Streams: detail page / player iframe -> m3u8/mp4 in page

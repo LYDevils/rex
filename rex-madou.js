@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.20",
+  version: "1.0.21",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -13,19 +13,19 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://madou.club",
   modules: [
-    { id: "new-v3-b2", title: "最新发布", functionName: "load_new_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "madou-chuanmei-v3-b2", title: "麻豆传媒", functionName: "load_madou_chuanmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "guodong-v3-b2", title: "果冻传媒", functionName: "load_guodong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jingdong-v3-b2", title: "精东影业", functionName: "load_jingdong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mitao-v3-b2", title: "蜜桃影像", functionName: "load_mitao_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tianmei-v3-b2", title: "天美传媒", functionName: "load_tianmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "huangjia-v3-b2", title: "皇家华人", functionName: "load_huangjia_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingba-v3-b2", title: "杏吧", functionName: "load_xingba_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lebo-v3-b2", title: "乐播传媒", functionName: "load_lebo_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "wuya-v3-b2", title: "乌鸦传媒", functionName: "load_wuya_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-v3-b3", title: "最新发布", functionName: "load_new_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "madou-chuanmei-v3-b3", title: "麻豆传媒", functionName: "load_madou_chuanmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "guodong-v3-b3", title: "果冻传媒", functionName: "load_guodong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "jingdong-v3-b3", title: "精东影业", functionName: "load_jingdong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mitao-v3-b3", title: "蜜桃影像", functionName: "load_mitao_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tianmei-v3-b3", title: "天美传媒", functionName: "load_tianmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "huangjia-v3-b3", title: "皇家华人", functionName: "load_huangjia_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xingba-v3-b3", title: "杏吧", functionName: "load_xingba_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lebo-v3-b3", title: "乐播传媒", functionName: "load_lebo_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "wuya-v3-b3", title: "乌鸦传媒", functionName: "load_wuya_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-v3-b1-b1", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-v3-b2-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -262,17 +262,20 @@ function hasFilterParams(params) {
     params.peopleId || params.people_id || params.people || params.personId || params.actorId));
 }
 
-// Site lists hold 20 per page; Mia asked for more per category
-// (2026-12-29), so each Rex page merges two site pages fetched in
-// parallel (Rex page N -> site pages 2N-1, 2N, no overlap when
-// paging). Second page failing (end of list) keeps the first.
+// Site lists hold 20 per page; ~50 per Rex page (2026-12-29), so each
+// Rex page merges three site pages fetched in parallel (~60 items;
+// Rex page N -> site pages 3N-2, 3N-1, 3N, no overlap when paging).
+// Later pages failing/empty (end of list) keep what loaded; the first
+// page of a batch failing, or Rex page 1 parsing empty, throws.
 async function fetchListPages(urlForPage, page) {
-  const first = (page - 1) * 2 + 1;
-  const results = await Promise.all([first, first + 1].map(async function (pg) {
-    try { return parseList(await fetchHtml(urlForPage(pg))); }
-    catch (e) { return pg === first ? null : []; }
-  }));
-  if (!results[0]) throw new Error("列表加载失败");
+  page = Math.max(1, Math.floor(Number(page)) || 1);
+  const first = (page - 1) * 3 + 1;
+  const results = await Promise.all(
+    [first, first + 1, first + 2].map(async function (pg) {
+      try { return parseList(await fetchHtml(urlForPage(pg))); }
+      catch (e) { return pg === first ? null : []; }
+    }));
+  if (!results[0]) throw new Error("列表第" + first + "页加载失败，请稍后重试");
   const seen = {}, items = [];
   results.forEach(function (list) {
     (list || []).forEach(function (it) {
@@ -280,6 +283,8 @@ async function fetchListPages(urlForPage, page) {
       seen[it.id] = 1; items.push(it);
     });
   });
+  if (!items.length && page <= 1)
+    throw new Error("列表第一页没有解析到影片：" + urlForPage(1));
   return labelVersions(items);
 }
 async function loadFilterList(params) {
@@ -296,11 +301,9 @@ async function loadFilterList(params) {
     url = BASE + "/" + v.replace(/^\//, "").replace(/\/$/, "");
   else if (v.charAt(0) !== "/") url = BASE + "/?s=" + encodeURIComponent(safeDecode(v));
   if (!url) throw new Error("无法识别的分类/女优标识：" + raw);
-  const items = await fetchListPages(function (pg) {
+  return fetchListPages(function (pg) {
     return pg > 1 ? url + (url.indexOf("?s=") >= 0 ? "&paged=" + pg : "/page/" + pg) : url;
   }, page);
-  if (!items.length) throw new Error("该分类/女优页面没有解析到影片：" + url);
-  return items;
 }
 async function loadCatalog(params) {
   if (hasFilterParams(params)) return loadFilterList(params);

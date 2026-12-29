@@ -7,7 +7,7 @@
 var WidgetMetadata = {
   id: "com.mia.misstv",
   title: "MissTV",
-  version: "1.0.5",
+  version: "1.0.6",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -15,17 +15,17 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://misstv.mrst.one",
   modules: [
-    { id: "kawakita-saika-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-b1", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-leaked-b1", title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-b1", title: "新发布", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored-b1", title: "有码", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-b1", title: "中文字幕", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur-b1", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hentai-b1", title: "Hentai", functionName: "load_hentai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-b2", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-leaked-b2", title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b2", title: "新发布", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored-b2", title: "有码", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-b2", title: "中文字幕", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-b2", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hentai-b2", title: "Hentai", functionName: "load_hentai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -100,6 +100,50 @@ function labelVersions(items) {
     .map(function (x) { return x[2]; });
 }
 
+
+// ~50 items per Rex page (2026-12-29, verified locally): category
+// lists hold 24 per page -> merge 2 site pages; search holds 12 per
+// page -> merge 4; the home aggregate already holds ~42 on one page
+// (static sections repeat across ?page=, merging would mostly
+// duplicate), so home keeps stride 1 and is never truncated. Merged
+// pages are fetched in parallel (Rex page N -> site pages
+// (N-1)*stride+1..N*stride, no overlap when paging), deduped by
+// id/link. Later pages failing/empty (end of list) degrade to what
+// loaded; the first page of a batch failing, or Rex page 1 parsing
+// empty, throws explicitly. Rex page >1 with an empty/404 first
+// site page is end-of-list ([]).
+var LIST_PAGES = 2;
+var SEARCH_LIST_PAGES = 4;
+async function fetchListPages(urlForPage, page, stride) {
+  page = Math.max(1, Math.floor(Number(page)) || 1);
+  stride = Math.max(1, Math.floor(Number(stride)) || LIST_PAGES);
+  const first = (page - 1) * stride + 1;
+  const sitePages = [];
+  for (let i = 0; i < stride; i++) sitePages.push(first + i);
+  let firstErr = null;
+  const results = await Promise.all(sitePages.map(async function (pg) {
+    try { return parseList(await fetchHtml(urlForPage(pg))); }
+    catch (e) { if (pg === first) firstErr = e; return null; }
+  }));
+  if (firstErr) {
+    if (page > 1 && /404/.test(String(firstErr && firstErr.message))) return [];
+    throw firstErr;
+  }
+  if (!results[0] || !results[0].length) {
+    if (page > 1) return [];
+    throw new Error("列表第一页没有解析到影片：" + urlForPage(1));
+  }
+  const seen = {}, items = [];
+  results.forEach(function (list) {
+    (list || []).forEach(function (it) {
+      const key = String(it.id || it.link || "").toLowerCase();
+      if (!key || seen[key]) return;
+      seen[key] = 1; items.push(it);
+    });
+  });
+  return labelVersions(items);
+}
+
 // genre/people click: genreId=/category/<slug> or /censored etc.,
 // peopleId=/search/<name>; never fall back to entry list.
 function hasFilterParams(params) {
@@ -120,17 +164,20 @@ async function loadFilterList(params) {
     url = BASE + "/" + v.replace(/^\//, "").replace(/\/$/, "");
   else if (v.charAt(0) !== "/") url = BASE + "/search?keyword=" + encodeURIComponent(safeDecode(v));
   if (!url) throw new Error("无法识别的分类/女优标识：" + raw);
-  if (page > 1) url += (url.indexOf("?") >= 0 ? "&" : "?") + "page=" + page;
-  const items = labelVersions(parseList(await fetchHtml(url)));
-  if (!items.length) throw new Error("该分类/女优页面没有解析到影片：" + url);
-  return items;
+  // Search-backed filter (people / keyword) pages hold 12, category
+  // pages hold 24: stride follows the resolved URL form.
+  const stride = url.indexOf("/search?") >= 0 ? SEARCH_LIST_PAGES : LIST_PAGES;
+  return fetchListPages(function (pg) {
+    return url + (pg > 1 ? (url.indexOf("?") >= 0 ? "&" : "?") + "page=" + pg : "");
+  }, page, stride);
 }
 async function loadCatalog(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const path = params.path || "/";
   const page = Number(params.page) || 1;
-  const url = BASE + path + (page > 1 ? (path.indexOf("?") >= 0 ? "&" : "?") + "page=" + page : "");
-  return labelVersions(parseList(await fetchHtml(url)));
+  return fetchListPages(function (pg) {
+    return BASE + path + (pg > 1 ? (path.indexOf("?") >= 0 ? "&" : "?") + "page=" + pg : "");
+  }, page, path === "/" ? 1 : LIST_PAGES);
 }
 function catalogFn(path) {
   return async function (params) { return loadCatalog(Object.assign({}, params, { path: path })); };
@@ -150,8 +197,9 @@ async function search(params) {
   const kw = String((params && (params.keyword || params.query)) || "").trim();
   if (!kw) return [];
   const page = Number(params.page) || 1;
-  const url = BASE + "/search?keyword=" + encodeURIComponent(kw) + (page > 1 ? "&page=" + page : "");
-  return labelVersions(parseList(await fetchHtml(url)));
+  return fetchListPages(function (pg) {
+    return BASE + "/search?keyword=" + encodeURIComponent(kw) + (pg > 1 ? "&page=" + pg : "");
+  }, page, SEARCH_LIST_PAGES);
 }
 
 // Streams: detail iframe -> playrandom player page -> m3u8/mp4 in page

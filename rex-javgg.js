@@ -16,7 +16,7 @@
 var WidgetMetadata = {
   id: "com.mia.javgg",
   title: "JavGG",
-  version: "1.0.4",
+  version: "1.0.5",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -24,16 +24,16 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://javgg.net",
   modules: [
-    { id: "kawakita-saika-v3-b1", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-v3-b1", title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "decensored-v3-b1", title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-post-v3-b1", title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "english-subtitle-v3-b1", title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle-v3-b1", title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur-v3-b1", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v3-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-v3-b2", title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "decensored-v3-b2", title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-post-v3-b2", title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "english-subtitle-v3-b2", title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle-v3-b2", title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-v3-b2", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -219,6 +219,75 @@ function searchUrl(kw, page) {
     "?s=" + encodeURIComponent(kw);
 }
 
+// Mia 2026-12-29: ~50 per category/search/list. The site is slow
+// (18-36s/page), so merge LIST_PAGES site pages fetched in PARALLEL
+// per Rex page (Rex page N -> site pages (N-1)*LIST_PAGES+1 ..
+// N*LIST_PAGES, paging never overlaps); never fetch pages serially.
+// Each page has its own timeout: a failed/timed-out page degrades to
+// the pages that did arrive. No truncation at 50.
+var LIST_PAGES = 3;
+var LIST_TIMEOUT_MS = 45000;
+function withTimeout(promise, ms) {
+  return Promise.race([promise, new Promise(function (_, reject) {
+    setTimeout(function () { reject(new Error("列表请求超时")); }, ms);
+  })]);
+}
+function mergeListPages(results) {
+  const seen = {}, items = [];
+  (results || []).forEach(function (list) {
+    (list || []).forEach(function (it) {
+      const key = String(it.id || it.link || "").toLowerCase();
+      if (!key || seen[key]) return;
+      seen[key] = 1; items.push(it);
+    });
+  });
+  return sortUncensoredFirst(items);
+}
+async function fetchListPage(url) {
+  try { return await withTimeout((async function () {
+    return parseList(await fetchHtml(url));
+  })(), LIST_TIMEOUT_MS); } catch (e) { return null; }
+}
+async function fetchListPages(urlForPage, page) {
+  const rexPage = Math.max(1, Math.floor(Number(page)) || 1);
+  const first = (rexPage - 1) * LIST_PAGES + 1;
+  const sitePages = [];
+  for (let i = 0; i < LIST_PAGES; i++) sitePages.push(first + i);
+  const results = await Promise.all(sitePages.map(function (pg) {
+    return fetchListPage(urlForPage(pg));
+  }));
+  return mergeListPages(results);
+}
+// Candidate sources in priority order without serial timeout stacking:
+// the primary candidate's LIST_PAGES pages and every other candidate's
+// first site page all start in parallel (candidate detection stays
+// parallel as before, page merging adds no serial round in the normal
+// case). Only if a non-primary candidate wins are its remaining pages
+// fetched, also in parallel and degrading on failure/timeout.
+async function tryMergedCandidates(urlForPageList, page) {
+  const rexPage = Math.max(1, Math.floor(Number(page)) || 1);
+  const first = (rexPage - 1) * LIST_PAGES + 1;
+  const jobs = [];
+  for (let i = 0; i < LIST_PAGES; i++)
+    jobs.push(fetchListPage(urlForPageList[0](first + i)));
+  for (let c = 1; c < urlForPageList.length; c++)
+    jobs.push(fetchListPage(urlForPageList[c](first)));
+  const results = await Promise.all(jobs);
+  const primary = mergeListPages(results.slice(0, LIST_PAGES));
+  if (primary.length) return primary;
+  for (let c = 1; c < urlForPageList.length; c++) {
+    const head = results[LIST_PAGES + c - 1];
+    if (!head || !head.length) continue;
+    const restPages = [];
+    for (let i = 1; i < LIST_PAGES; i++) restPages.push(first + i);
+    const rest = await Promise.all(restPages.map(function (pg) {
+      return fetchListPage(urlForPageList[c](pg));
+    }));
+    return mergeListPages([head].concat(rest));
+  }
+  return [];
+}
+
 // Try candidate URLs in order; a fetch failure or an empty parse moves
 // on to the next candidate (category slug guesses must not end empty).
 async function tryUrls(urls) {
@@ -263,13 +332,15 @@ function resolveFilter(params) {
     f.value.match(/[?&]s=([^&#]+)/);
   if (sm) {
     const kw = safeDecode(sm[1].replace(/\/$/, ""));
-    return { urls: [searchUrl(kw, page)], keyword: kw, page: page };
+    return { generators: [function (pg) { return searchUrl(kw, pg); }],
+      keyword: kw, page: page };
   }
   const v = f.value.replace(/^https?:\/\/[^/?#]+/i, "").split(/[?#]/)[0];
   let m = v.match(/^\/?(tag|genre|category|actress(?:es)?|actor|model|star|cast|directors?)\/([^/]+)\/?$/i);
   if (m) {
     const slug = safeDecode(m[2]);
-    return { urls: [pagedPath("/" + m[1].toLowerCase() + "/" + encodeURIComponent(slug) + "/", page)],
+    const taxPath = "/" + m[1].toLowerCase() + "/" + encodeURIComponent(slug) + "/";
+    return { generators: [function (pg) { return pagedPath(taxPath, pg); }],
       keyword: slug.replace(/[-_]+/g, " "), page: page };
   }
   m = v.match(/^(tag|genre|category|actress|people|person|directors?)[:\/](.+)$/i);
@@ -278,34 +349,39 @@ function resolveFilter(params) {
     const slug = safeDecode(m[2].replace(/\/$/, ""));
     const tax = kind === "people" || kind === "person" || kind === "actress" ? "actress"
       : kind.indexOf("director") === 0 ? "director" : kind;
-    return { urls: [pagedPath("/" + tax + "/" + encodeURIComponent(slug) + "/", page)],
+    const taxPath2 = "/" + tax + "/" + encodeURIComponent(slug) + "/";
+    return { generators: [function (pg) { return pagedPath(taxPath2, pg); }],
       keyword: slug.replace(/[-_]+/g, " "), page: page };
   }
   if (v.charAt(0) !== "/" && v) {
     const slug = safeDecode(v.replace(/\/$/, ""));
     if (/\s/.test(slug)) {
-      return { urls: [searchUrl(slug, page)], keyword: slug, page: page };
+      return { generators: [function (pg) { return searchUrl(slug, pg); }],
+        keyword: slug, page: page };
     }
     // Bare slug: genre entries try /genre/ then /tag/; people /actress/.
     const paths = f.kind === "people"
       ? ["/actress/" + encodeURIComponent(slug) + "/"]
       : ["/genre/" + encodeURIComponent(slug) + "/",
          "/tag/" + encodeURIComponent(slug) + "/"];
-    return { urls: paths.map(function (p) { return pagedPath(p, page); }),
-      keyword: slug.replace(/[-_]+/g, " "), page: page };
+    return { generators: paths.map(function (p) {
+        return function (pg) { return pagedPath(p, pg); };
+      }), keyword: slug.replace(/[-_]+/g, " "), page: page };
   }
   throw new Error("无法识别的分类/女优标识：" + f.value);
 }
 async function loadFilterList(params) {
   const r = resolveFilter(params);
-  let items = await tryUrls(r.urls);
+  let items = await tryMergedCandidates(r.generators, r.page);
   if (!items.length && r.keyword) {
-    const su = searchUrl(r.keyword, r.page);
-    if (r.urls.indexOf(su) < 0) items = await tryUrls([su]);
+    items = await fetchListPages(function (pg) {
+      return searchUrl(r.keyword, pg);
+    }, r.page);
   }
   if (!items.length) {
     if (r.page > 1) return [];
-    throw new Error("该分类/女优页面没有解析到影片：" + r.urls.join(" , "));
+    throw new Error("该分类/女优页面没有解析到影片：" +
+      r.generators.map(function (g) { return g(r.page); }).join(" , "));
   }
   return items;
 }
@@ -314,12 +390,15 @@ async function loadFilterList(params) {
 async function loadCatalog(params, paths, keyword, label) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Math.max(1, Math.floor(Number(params.page)) || 1);
-  const urls = paths.map(function (p) { return pagedPath(p, page); });
-  if (keyword) urls.push(searchUrl(keyword, page));
-  let items = await tryUrls(urls);
+  const generators = paths.map(function (p) {
+    return function (pg) { return pagedPath(p, pg); };
+  });
+  if (keyword) generators.push(function (pg) { return searchUrl(keyword, pg); });
+  let items = await tryMergedCandidates(generators, page);
   if (!items.length) {
     if (page > 1) return [];
-    throw new Error(label + " 没有解析到影片：" + urls.join(" , "));
+    throw new Error(label + " 没有解析到影片：" +
+      generators.map(function (g) { return g(page); }).join(" , "));
   }
   return items;
 }
@@ -327,16 +406,19 @@ async function loadCatalog(params, paths, keyword, label) {
 async function load_kawakita_saika(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Math.max(1, Math.floor(Number(params.page)) || 1);
-  let items = await tryUrls([searchUrl("Saika Kawakita", page),
-    pagedPath("/star/saika-kawakita/", page),
-    pagedPath("/actress/saika-kawakita/", page)]);
+  let items = await tryMergedCandidates([
+    function (pg) { return searchUrl("Saika Kawakita", pg); },
+    function (pg) { return pagedPath("/star/saika-kawakita/", pg); },
+    function (pg) { return pagedPath("/actress/saika-kawakita/", pg); }
+  ], page);
   if (!items.length) {
-    items = await tryUrls([pagedPath("/", page)]);
+    items = await fetchListPages(function (pg) { return pagedPath("/", pg); }, page);
     items.forEach(function(it){ it.title = "【回退最新帖·非河北彩花】" + it.title; });
   }
   if (!items.length) { if (page > 1) return []; throw new Error("河北彩花列表没有解析到影片"); }
   return items;
 }
+
 async function load_new_post(params) {
   return loadCatalog(params, ["/", "/new-post/"], "", "New Post");
 }
@@ -416,7 +498,9 @@ async function search(params) {
     if (hits.length) return hits;
     throw new Error("没有搜到：" + kw);
   }
-  const items = await tryUrls([searchUrl(kw, page)]);
+  const items = await fetchListPages(function (pg) {
+    return searchUrl(kw, pg);
+  }, page);
   if (!items.length) {
     if (page > 1) return [];
     throw new Error("没有搜到：" + kw);
