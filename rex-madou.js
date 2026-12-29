@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.13",
+  version: "1.0.14",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -13,20 +13,20 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://madou.living",
   modules: [
-    { id: "kawakita-saika-v2-b1", title: "河北彩花", functionName: "load_kawakita_saika_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-v2-b1", title: "最新发布", functionName: "load_new_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "madou-chuanmei-v2-b1", title: "麻豆传媒", functionName: "load_madou_chuanmei_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "guodong-v2-b1", title: "果冻传媒", functionName: "load_guodong_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jingdong-v2-b1", title: "精东影业", functionName: "load_jingdong_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mitao-v2-b1", title: "蜜桃影像", functionName: "load_mitao_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tianmei-v2-b1", title: "天美传媒", functionName: "load_tianmei_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "huangjia-v2-b1", title: "皇家华人", functionName: "load_huangjia_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingba-v2-b1", title: "杏吧", functionName: "load_xingba_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lebo-v2-b1", title: "乐播传媒", functionName: "load_lebo_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "wuya-v2-b1", title: "乌鸦传媒", functionName: "load_wuya_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v3-b1", title: "河北彩花", functionName: "load_kawakita_saika_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-v3-b1", title: "最新发布", functionName: "load_new_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "madou-chuanmei-v3-b1", title: "麻豆传媒", functionName: "load_madou_chuanmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "guodong-v3-b1", title: "果冻传媒", functionName: "load_guodong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "jingdong-v3-b1", title: "精东影业", functionName: "load_jingdong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mitao-v3-b1", title: "蜜桃影像", functionName: "load_mitao_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tianmei-v3-b1", title: "天美传媒", functionName: "load_tianmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "huangjia-v3-b1", title: "皇家华人", functionName: "load_huangjia_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xingba-v3-b1", title: "杏吧", functionName: "load_xingba_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lebo-v3-b1", title: "乐播传媒", functionName: "load_lebo_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "wuya-v3-b1", title: "乌鸦传媒", functionName: "load_wuya_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-v2-b1-b1", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-v3-b1-b1", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -109,10 +109,13 @@ function proxyCover(u) {
   // returns 200 without Referer. weserv cannot proxy this domain
   // (400 "Domain or TLD blocked by policy"), so covers go direct.
   if (!u) return "";
-  // Serve covers from madou.club: same files, but mrst.one
-  // intermittently Cloudflare-403s image requests on-device.
+  // Serve covers from madou.club: same files. mrst.one
+  // intermittently Cloudflare-403s image requests on-device, and
+  // madou.living hotlink-403s covers whose Referer is another madou
+  // host (verified 2026-12-29: living cover + mrst Referer = 403,
+  // bare or club = 200; Mia black covers after living went first).
   return String(u).replace(/\/wp-content\/uploads\//i, "/covers/")
-    .replace(/^https?:\/\/madou\.mrst\.one\//i, "https://madou.club/");
+    .replace(/^https?:\/\/madou\.(mrst\.one|living)\//i, "https://madou.club/");
 }
 function coverNearSlug(html, slug) {
   // Card markup unseen in text fetch and cover attrs vary; the cover URL
@@ -192,8 +195,8 @@ function parseList(html) {
       item = { id: slug, type: "url",
         link: /^https?:\/\//i.test(href) ? href : absUrl(path),
         title: "", posterPath: "", coverUrl: "", mediaType: "movie",
-        customHeaders: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] },
-        headers: { Referer: BASE + "/", "User-Agent": HEADERS["User-Agent"] } };
+        customHeaders: { Referer: "https://madou.club/", "User-Agent": HEADERS["User-Agent"] },
+        headers: { Referer: "https://madou.club/", "User-Agent": HEADERS["User-Agent"] } };
       bySlug[slug] = item;
       items.push(item);
     }
@@ -754,7 +757,7 @@ async function loadDetail(link) {
     backdropPaths: cover ? [cover] : [],
     description: [info.lines.join("\n"), desc].filter(Boolean).join("\n\n"),
     mediaType: "movie", playerType: "app", episodeItems: episodeItems,
-    customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] } };
+    customHeaders: { Referer: "https://madou.club/", "User-Agent": HEADERS["User-Agent"] } };
   if (streams.length) detail.videoUrl = (tiers[0] || streams[0]);
   if (!info.genreItems.length) {
     if (/-uncensored/.test(slug)) info.genreItems.push({ id: "/search/无码流出", title: "无码" });
@@ -793,3 +796,17 @@ var load_huangjia_v2 = load_huangjia;
 var load_xingba_v2 = load_xingba;
 var load_lebo_v2 = load_lebo;
 var load_wuya_v2 = load_wuya;
+// 1.0.14: -v3/_v3 busts list caches holding living-host covers that
+// 403 under a cross-host Referer. _v2 aliases stay for the home
+// package, which references entries by functionName.
+var load_kawakita_saika_v3 = load_kawakita_saika;
+var load_new_v3 = load_new;
+var load_madou_chuanmei_v3 = load_madou_chuanmei;
+var load_guodong_v3 = load_guodong;
+var load_jingdong_v3 = load_jingdong;
+var load_mitao_v3 = load_mitao;
+var load_tianmei_v3 = load_tianmei;
+var load_huangjia_v3 = load_huangjia;
+var load_xingba_v3 = load_xingba;
+var load_lebo_v3 = load_lebo;
+var load_wuya_v3 = load_wuya;
