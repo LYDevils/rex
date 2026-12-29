@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xvideos",
   title: "XVideos",
-  version: "1.0.16",
+  version: "1.0.17",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -656,14 +656,26 @@ async function loadDetail(link) {
     durationText: fmtDuration(extra.duration),
     videoUrl: videoUrl, playerType: "app",
     customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
+    // Same-tier HLS/MP4 sources as episodes (season per tier,
+    // episode per source): Rex excludes the source module from
+    // playback-resource aggregation, own source shows as one 其他
+    // card there, so episodes are the switchable surface.
     episodeItems: (function () {
-      var seen = {}, tiers = streams.filter(function (s) { if (!s.q || seen[s.q]) return false; seen[s.q] = 1; return true; })
+      var sorted = streams.filter(function (s) { return s.q; }).slice()
         .sort(function (x, y) { return y.q - x.q; });
-      return (tiers.length ? tiers : [{ url: videoUrl, q: 0 }]).map(function (s, i) {
+      var list = sorted.length ? sorted : [{ url: videoUrl, q: 0 }];
+      var tierIdx = {}, epCount = {};
+      return list.map(function (s) {
+        var q = s.q || 0;
+        if (!(q in tierIdx)) tierIdx[q] = Object.keys(tierIdx).length;
+        epCount[q] = (epCount[q] || 0) + 1;
+        var multi = list.filter(function (x) { return (x.q || 0) === q; }).length > 1;
+        var tag = s.f ? s.f.toUpperCase() : "";
         return {
-          id: id + "-1" + (s.q ? "-" + s.q : ""), type: "url", link: link,
-          title: s.q ? "正片 " + s.q + "P" : "正片",
-          season: i + 1, episode: 1, videoUrl: s.url, playerType: "app",
+          id: id + "-1" + (q ? "-" + q : "") + (multi ? "-" + epCount[q] : ""),
+          type: "url", link: link,
+          title: (q ? "正片 " + q + "P" : "正片") + (multi && tag ? " · " + tag : ""),
+          season: tierIdx[q] + 1, episode: epCount[q], videoUrl: s.url, playerType: "app",
           posterPath: cover, coverUrl: cover,
           customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
         };

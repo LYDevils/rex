@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.10",
+  version: "1.0.11",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -1159,20 +1159,30 @@ async function buildDetail(link) {
     videoUrl: main.url, playerType: "app",
     customHeaders: { Referer: main.referer || link, "User-Agent": HEADERS["User-Agent"] },
     headers: { Referer: main.referer || link, "User-Agent": HEADERS["User-Agent"] },
-    episodeItems: streams.filter(function (s, i, a) {
-      return a.findIndex(function (x) { return streamTier(x) === streamTier(s); }) === i;
-    }).map(function (s, i) {
-      return {
-        id: id + "-1-" + streamTier(s), type: "url", link: link,
-        title: "正片 " + streamTier(s),
-        season: i + 1, episode: 1, videoUrl: s.url, playerType: "app",
+    // Same-tier HLS/MP4 sources as episodes (season per tier,
+    // episode per source): Rex excludes the source module from
+    // playback-resource aggregation, own source shows as one 其他
+    // card there, so episodes are the switchable surface.
+    episodeItems: (function () {
+      var tierIdx = {}, epCount = {};
+      return streams.map(function (s) {
+        var tier = streamTier(s);
+        if (!(tier in tierIdx)) tierIdx[tier] = Object.keys(tierIdx).length;
+        epCount[tier] = (epCount[tier] || 0) + 1;
+        var multi = streams.filter(function (x) { return streamTier(x) === tier; }).length > 1;
+        var tag = s.hls ? "HLS" : "MP4";
+        return {
+        id: id + "-1-" + tier + (multi ? "-" + epCount[tier] : ""), type: "url", link: link,
+        title: "正片 " + tier + (multi ? " · " + tag : ""),
+        season: tierIdx[tier] + 1, episode: epCount[tier], videoUrl: s.url, playerType: "app",
         posterPath: cover, coverUrl: cover,
         backdropPath: cover || undefined,
         backdropPaths: cover ? [cover] : undefined,
         customHeaders: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] },
         headers: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] }
-      };
-    })
+        };
+      });
+    })()
   };
 }
 

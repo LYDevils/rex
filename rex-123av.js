@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.123av",
   title: "123AV",
-  version: "1.0.9",
+  version: "1.0.10",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -783,18 +783,25 @@ async function loadDetail(link) {
     videoUrl: streams[0], playerType: "app",
     customHeaders: { Referer: lastEmbedReferer || link, "User-Agent": HEADERS["User-Agent"] },
     // One season per quality tier (same season/episode is deduped by Rex).
+    // Same-tier dual-CDN sources as episodes (season per tier,
+    // episode per source): Rex excludes the source module from
+    // playback-resource aggregation, own source shows as one 其他
+    // card there, so episodes are the switchable surface.
     episodeItems: (function () {
-      const seen = {}, tiers = streams.filter(function (u) {
+      const sorted = streams.filter(function (u) { return qualityNum(u) > 0; })
+        .slice().sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
+      const list = sorted.length ? sorted : streams.slice(0, 1);
+      const tierIdx = {}, epCount = {};
+      return list.map(function (u) {
         const q = qualityNum(u);
-        if (!q || seen[q]) return false;
-        seen[q] = 1; return true;
-      }).sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
-      return (tiers.length ? tiers : [streams[0]]).map(function (u, i) {
-        const q = qualityNum(u);
+        if (!(q in tierIdx)) tierIdx[q] = Object.keys(tierIdx).length;
+        epCount[q] = (epCount[q] || 0) + 1;
+        const multi = list.filter(function (x) { return qualityNum(x) === q; }).length > 1;
         return {
-          id: slug + "-1" + (q ? "-" + q : ""), type: "url", link: link,
-          title: q ? "正片 " + q + "P" : "正片",
-          season: i + 1, episode: 1, videoUrl: u, playerType: "app",
+          id: slug + "-1" + (q ? "-" + q : "") + (multi ? "-" + epCount[q] : ""),
+          type: "url", link: link,
+          title: (q ? "正片 " + q + "P" : "正片") + (multi ? " · " + streamHostTag(u) : ""),
+          season: tierIdx[q] + 1, episode: epCount[q], videoUrl: u, playerType: "app",
           posterPath: cover, coverUrl: cover,
           customHeaders: { Referer: lastEmbedReferer || link, "User-Agent": HEADERS["User-Agent"] }
         };

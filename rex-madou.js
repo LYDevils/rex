@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.17",
+  version: "1.0.18",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -770,15 +770,30 @@ async function loadDetail(link) {
   const streams = await extractStreams(html, link);
   const briefName = briefFrom(html, slug, "");
   if (streams.length) cacheStreams(link, streams, briefName);
-  const seenQ = {}, tiers = streams.filter(function (u) {
+  // Switchable sources must be episodes: Rex excludes the source
+  // module from playback-resource aggregation, so the own source
+  // only shows as a single 其他 card there (device screenshot
+  // 2026-12-29: three sources extracted, no way to switch).
+  // Season per tier, episode per host source within the tier:
+  // club / living / study are episodes 1/2/3 of the 720P season.
+  const hostRank = function (u) {
+    const h = (String(u).match(/dash\.madou\.(club|living|study)/i) || [])[1];
+    return h === "club" ? 0 : h === "living" ? 1 : h === "study" ? 2 : 3;
+  };
+  const sortedStreams = streams.slice().sort(function (x, y) {
+    return qualityOf(y) - qualityOf(x) || hostRank(x) - hostRank(y);
+  });
+  const tierIdx = {}, epCount = {};
+  const episodeItems = sortedStreams.map(function (u) {
     const q = qualityOf(u);
-    if (!q || seenQ[q]) return false;
-    seenQ[q] = 1; return true;
-  }).sort(function (x, y) { return qualityOf(y) - qualityOf(x); });
-  const episodeItems = (tiers.length ? tiers : streams.slice(0, 1)).map(function (u, i) {
-    const q = qualityOf(u);
-    return { id: slug + "-1" + (q ? "-" + q : ""), type: "url", link: link,
-      title: q ? "正片 " + q + "P" : "正片", season: i + 1, episode: 1,
+    if (!(q in tierIdx)) tierIdx[q] = Object.keys(tierIdx).length;
+    epCount[q] = (epCount[q] || 0) + 1;
+    const hostTag = (String(u).match(/dash\.madou\.(club|study|living)/i) || [])[1];
+    const multi = sortedStreams.filter(function (x) { return qualityOf(x) === q; }).length > 1;
+    return { id: slug + "-1" + (q ? "-" + q : "") + (hostTag ? "-" + hostTag : ""),
+      type: "url", link: link,
+      title: (q ? "正片 " + q + "P" : "正片") + (multi && hostTag ? " · " + hostTag : ""),
+      season: tierIdx[q] + 1, episode: epCount[q],
       videoUrl: u, playerType: "app", description: briefName,
       posterPath: cover, coverUrl: cover,
       customHeaders: { "User-Agent": HEADERS["User-Agent"] } };
@@ -796,7 +811,7 @@ async function loadDetail(link) {
     description: [info.lines.join("\n"), desc].filter(Boolean).join("\n\n"),
     mediaType: "movie", playerType: "app", episodeItems: episodeItems,
     customHeaders: { Referer: "https://madou.club/", "User-Agent": HEADERS["User-Agent"] } };
-  if (streams.length) detail.videoUrl = (tiers[0] || streams[0]);
+  if (streams.length) detail.videoUrl = sortedStreams[0];
   if (!info.genreItems.length) {
     if (/-uncensored/.test(slug)) info.genreItems.push({ id: "/search/无码流出", title: "无码" });
     if (/-chinese-subtitle/.test(slug)) info.genreItems.push({ id: "/search/中文字幕", title: "中文字幕" });
