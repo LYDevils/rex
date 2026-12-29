@@ -16,7 +16,7 @@
 var WidgetMetadata = {
   id: "com.mia.javgg",
   title: "JavGG",
-  version: "1.0.7",
+  version: "1.0.8",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -24,16 +24,16 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://javgg.net",
   modules: [
-    { id: "kawakita-saika-v3-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-v3-b2", title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "decensored-v3-b2", title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-post-v3-b2", title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "english-subtitle-v3-b2", title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle-v3-b2", title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur-v3-b2", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v3-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-v3-b3", title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "decensored-v3-b3", title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-post-v3-b3", title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "english-subtitle-v3-b3", title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle-v3-b3", title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-v3-b3", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -219,22 +219,20 @@ function searchUrl(kw, page) {
     "?s=" + encodeURIComponent(kw);
 }
 
-// 2026-12-29 regression fix (device: list 暂时无法加载 after the
-// ~50-item merge): merging 3 slow pages (18-36s each) in parallel,
-// plus candidate URLs racing alongside, saturated the slow source and
-// nothing arrived. Now: merge only LIST_PAGES=2 site pages (~40
-// items); the batch's FIRST page is fetched ALONE first with a 30s
-// cap, extra pages only afterwards in parallel with a 10s cap and
-// degrade to nothing on timeout/failure (never error the list).
-// Candidates are tried SEQUENTIALLY (primary first; a fallback
-// candidate's first page gets a shorter 15s cap) so candidates never
-// compete with the first page for bandwidth. Rex page N -> site
-// pages (N-1)*LIST_PAGES+1 .. N*LIST_PAGES, paging never overlaps.
+// Entry deadline 12s total (2026-12-29 night): ea67's 30s first
+// page + 10s extra + 15s candidates stacked serially (35-65s+)
+// likely exceeded Rex's unpublished function limit on this slow
+// source. Now every entry chain shares one 12s deadline: primary
+// candidate first page cap 6s (single path full budget), fallback
+// candidates cap 3s, extras parallel wait only the remaining
+// budget (cap 6s) and degrade to fewer items. Merge LIST_PAGES=2
+// site pages (~40 items); Rex page N -> site pages
+// (N-1)*LIST_PAGES+1 .. N*LIST_PAGES, paging never overlaps.
 // Detail/same-site embed fetches keep DETAIL_TIMEOUT_MS=45s.
 var LIST_PAGES = 2;
-var LIST_TIMEOUT_MS = 30000;
-var LIST_EXTRA_TIMEOUT_MS = 10000;
-var LIST_FALLBACK_TIMEOUT_MS = 15000;
+var LIST_TIMEOUT_MS = 6000;
+var LIST_EXTRA_TIMEOUT_MS = 6000;
+var LIST_FALLBACK_TIMEOUT_MS = 3000;
 var DETAIL_TIMEOUT_MS = 45000; // detail/embed keep the old 45s cap
 function withTimeout(promise, ms, label) {
   return Promise.race([promise, new Promise(function (_, reject) {
@@ -259,30 +257,35 @@ async function fetchListPage(url, ms) {
     return parseList(await fetchHtml(url));
   })(), ms || LIST_TIMEOUT_MS); } catch (e) { return null; }
 }
-async function fetchListPages(urlForPage, page, firstTimeoutMs) {
+async function fetchListPages(urlForPage, page, firstCapMs, deadline) {
   const rexPage = Math.max(1, Math.floor(Number(page)) || 1);
   const first = (rexPage - 1) * LIST_PAGES + 1;
+  deadline = deadline || Date.now() + 12000;
+  const remainMs = function () { return Math.max(0, deadline - Date.now()); };
   // First page alone first: no extra page / candidate shares the
   // slow source until it has answered.
   const head = await fetchListPage(urlForPage(first),
-    firstTimeoutMs || LIST_TIMEOUT_MS);
+    Math.min(firstCapMs || 12000, Math.max(1000, remainMs())));
   if (!head || !head.length) return [];
   if (LIST_PAGES <= 1) return mergeListPages([head]);
   const extraPages = [];
   for (let i = 1; i < LIST_PAGES; i++) extraPages.push(first + i);
+  const extraMs = Math.min(LIST_EXTRA_TIMEOUT_MS, remainMs());
   const rest = await Promise.all(extraPages.map(function (pg) {
-    return fetchListPage(urlForPage(pg), LIST_EXTRA_TIMEOUT_MS);
+    return extraMs < 300 ? null : fetchListPage(urlForPage(pg), extraMs);
   }));
   return mergeListPages([head].concat(rest));
 }
-// Candidates in priority order, SEQUENTIALLY: primary first (30s
-// first page); only if it fails/parses empty is the next candidate
-// tried (15s first page), so fallbacks never steal bandwidth from
-// the primary first page on this slow source.
-async function tryMergedCandidates(urlForPageList, page) {
+// Candidates in priority order, SEQUENTIALLY within the shared
+// deadline: primary first page cap 6s, fallbacks cap 3s, so
+// fallbacks never steal bandwidth from the primary first page.
+async function tryMergedCandidates(urlForPageList, page, deadline) {
+  deadline = deadline || Date.now() + 12000;
   for (let c = 0; c < urlForPageList.length; c++) {
+    if (deadline - Date.now() < 1200) break;
     const items = await fetchListPages(urlForPageList[c], page,
-      c === 0 ? LIST_TIMEOUT_MS : LIST_FALLBACK_TIMEOUT_MS);
+      c === 0 ? (urlForPageList.length > 1 ? LIST_TIMEOUT_MS : 9000)
+              : LIST_FALLBACK_TIMEOUT_MS, deadline);
     if (items.length) return items;
   }
   return [];
@@ -290,14 +293,16 @@ async function tryMergedCandidates(urlForPageList, page) {
 
 // Try candidate URLs in order; a fetch failure or an empty parse moves
 // on to the next candidate (category slug guesses must not end empty).
-async function tryUrls(urls) {
-  // Sequential, primary first (30s), fallbacks 15s: candidates must
-  // not race each other on this slow source. A hung/empty page
-  // degrades to the next candidate instead of blocking forever.
+async function tryUrls(urls, deadline) {
+  // Sequential within the shared deadline, primary cap 6s,
+  // fallbacks cap 3s: candidates must not race each other.
+  deadline = deadline || Date.now() + 12000;
   for (let i = 0; i < urls.length; i++) {
+    if (deadline - Date.now() < 800) break;
     try {
       const items = parseList(await withTimeout(fetchHtml(urls[i]),
-        i === 0 ? LIST_TIMEOUT_MS : LIST_FALLBACK_TIMEOUT_MS, "搜索请求"));
+        Math.min(i === 0 ? LIST_TIMEOUT_MS : LIST_FALLBACK_TIMEOUT_MS,
+          Math.max(500, deadline - Date.now())), "搜索请求"));
       if (items.length) return items;
     } catch (e) { /* next candidate */ }
   }
@@ -376,13 +381,14 @@ function resolveFilter(params) {
   }
   throw new Error("无法识别的分类/女优标识：" + f.value);
 }
-async function loadFilterList(params) {
+async function loadFilterList(params, deadline) {
+  deadline = deadline || Date.now() + 12000;
   const r = resolveFilter(params);
-  let items = await tryMergedCandidates(r.generators, r.page);
-  if (!items.length && r.keyword) {
+  let items = await tryMergedCandidates(r.generators, r.page, deadline);
+  if (!items.length && r.keyword && deadline - Date.now() > 1200) {
     items = await fetchListPages(function (pg) {
       return searchUrl(r.keyword, pg);
-    }, r.page);
+    }, r.page, LIST_FALLBACK_TIMEOUT_MS, deadline);
   }
   if (!items.length) {
     if (r.page > 1) return [];
@@ -412,13 +418,15 @@ async function loadCatalog(params, paths, keyword, label) {
 async function load_kawakita_saika(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  const deadline = Date.now() + 12000;
   let items = await tryMergedCandidates([
     function (pg) { return searchUrl("Saika Kawakita", pg); },
     function (pg) { return pagedPath("/star/saika-kawakita/", pg); },
     function (pg) { return pagedPath("/actress/saika-kawakita/", pg); }
-  ], page);
-  if (!items.length) {
-    items = await fetchListPages(function (pg) { return pagedPath("/", pg); }, page);
+  ], page, deadline);
+  if (!items.length && deadline - Date.now() > 1200) {
+    items = await fetchListPages(function (pg) { return pagedPath("/", pg); },
+      page, LIST_FALLBACK_TIMEOUT_MS, deadline);
     items.forEach(function(it){ it.title = "【回退最新帖·非河北彩花】" + it.title; });
   }
   if (!items.length) { if (page > 1) return []; throw new Error("河北彩花列表没有解析到影片"); }
@@ -468,7 +476,8 @@ async function search(params) {
     // 番号: search first so every version (有码/无码/中字) is kept for
     // Mia to choose; exact-code matches win over loose search hits.
     const flat = code.replace(/[^A-Z0-9]/g, "");
-    const hits = await tryUrls([searchUrl(code, 1)]);
+    const deadline = Date.now() + 12000;
+    const hits = await tryUrls([searchUrl(code, 1)], deadline);
     const exact = hits.filter(function (it) {
       return (it.id + " " + it.title).toUpperCase().replace(/[^A-Z0-9]/g, "")
         .indexOf(flat) >= 0;
@@ -477,14 +486,15 @@ async function search(params) {
     // 番号直达: WP root slug starts with the code, so try the bare code
     // slugs; only accept when the page canonical/og confirms the code.
     const cands = [code.toLowerCase(), code.toLowerCase().replace(/-/g, "")];
-    // Slug spellings probed SEQUENTIALLY (15s cap each), first
-    // confirmed wins; parallel probes competed with each other on
-    // this slow source. Degrades to the loose search hits.
+    // Slug spellings probed SEQUENTIALLY (cap 3s each within the
+    // shared deadline), first confirmed wins. Degrades to hits.
     for (let ci = 0; ci < cands.length; ci++) {
+      if (deadline - Date.now() < 800) break;
       try {
         const url = BASE + "/label/" + cands[ci] + "/";
         const html = await withTimeout(fetchHtml(url),
-          LIST_FALLBACK_TIMEOUT_MS, "搜索请求");
+          Math.min(LIST_FALLBACK_TIMEOUT_MS,
+            Math.max(500, deadline - Date.now())), "搜索请求");
         const $ = Widget.html.load(html);
         const canon = absUrl($("link[rel='canonical']").attr("href") ||
           $("meta[property='og:url']").attr("content") || "");

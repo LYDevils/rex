@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.40",
+  version: "1.4.41",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -14,23 +14,23 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://www.javrate.com",
   modules: [
-    { id: "kawakita-saika-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-b2", title: "无码A片", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "demosaic-b2", title: "无码破解", functionName: "load_demosaic", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "home-b2", title: "首页", functionName: "load_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-b2", title: "最新A片", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "best-b2", title: "热门A片", functionName: "load_best", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored-b2", title: "日本A片", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-b2", title: "国产AV", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "subtitle-b2", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "actors-b2", title: "AV女优", functionName: "load_actors", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "issuers-b2", title: "A片厂商", functionName: "load_issuers", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "keywords-b2", title: "全部标签", functionName: "load_keywords", type: "video", cacheDuration: 300, params: [] },
-    { id: "moviesets-b2", title: "全部专辑", functionName: "load_moviesets", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-b3", title: "无码A片", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "demosaic-b3", title: "无码破解", functionName: "load_demosaic", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "home-b3", title: "首页", functionName: "load_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b3", title: "最新A片", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "best-b3", title: "热门A片", functionName: "load_best", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored-b3", title: "日本A片", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-b3", title: "国产AV", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "subtitle-b3", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "actors-b3", title: "AV女优", functionName: "load_actors", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "issuers-b3", title: "A片厂商", functionName: "load_issuers", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "keywords-b3", title: "全部标签", functionName: "load_keywords", type: "video", cacheDuration: 300, params: [] },
+    { id: "moviesets-b3", title: "全部专辑", functionName: "load_moviesets", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] },
     { id: "loadSubtitle", title: "字幕", functionName: "loadSubtitle", type: "subtitle", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -300,6 +300,20 @@ async function fetchSiteListPage(url, pg, b, parseFn, searchTotal) {
   }
   return parseFn(html);
 }
+// Entry deadline 12s (2026-12-29 night, minimal protection for a
+// working site): fetchHtml here is a bare http.get with no timeout,
+// so one hung merged page held Promise.all (and the whole entry)
+// until Rex's unpublished function limit killed it. Parallel merge
+// order/count is unchanged; each page only waits the remaining
+// budget, extras degrade to fewer items, first page timeout errors.
+function raceDeadline(promise, ms, fallback) {
+  return Promise.race([
+    Promise.resolve(promise).catch(function () { return fallback; }),
+    new Promise(function (resolve) {
+      setTimeout(function () { resolve(fallback); }, Math.max(0, ms));
+    })]);
+}
+var lastListStride = 0;
 async function fetchListPages(urlForPage, page, b, opts) {
   opts = opts || {};
   page = Math.max(1, Math.floor(Number(page)) || 1);
@@ -307,24 +321,38 @@ async function fetchListPages(urlForPage, page, b, opts) {
   const finish = opts.finishFn || labelVersions;
   let stride = Math.max(1, Math.floor(Number(opts.stride)) || LIST_PAGES);
   let probe = null;
+  const deadline = opts.deadline || Date.now() + 12000;
+  const remainMs = function () { return Math.max(0, deadline - Date.now()); };
   if (opts.adaptive) {
-    probe = await fetchSiteListPage(urlForPage(1), 1, b, parseFn, opts.searchTotal);
-    if (!probe.length) {
-      if (page > 1) return [];
-      throw new Error("列表第一页没有解析到影片：" + urlForPage(1));
+    // Page 1 probe is the first page itself (full budget, extras
+    // extras); page >1 probe only sizes stride, cap 3s, failure
+    // reuses the cached stride instead of erroring the entry.
+    probe = await raceDeadline(
+      fetchSiteListPage(urlForPage(1), 1, b, parseFn, opts.searchTotal),
+      page <= 1 ? Math.max(1000, remainMs()) : 3000,
+      null);
+    if (!probe || !probe.length) {
+      if (page > 1 && !probe) { stride = lastListStride || LIST_PAGES; }
+      else if (page > 1) return [];
+      else throw new Error("列表第一页没有解析到影片：" + urlForPage(1));
+    } else {
+      stride = probe.length >= 50 ? 1 :
+        Math.min(5, Math.max(1, Math.round(50 / probe.length)));
+      lastListStride = stride;
     }
-    stride = probe.length >= 50 ? 1 :
-      Math.min(5, Math.max(1, Math.round(50 / probe.length)));
   }
   const first = (page - 1) * stride + 1;
   const sitePages = [];
   for (let i = 0; i < stride; i++) sitePages.push(first + i);
   let firstErr = null;
-  const results = await Promise.all(sitePages.map(async function (pg) {
+  const results = await Promise.all(sitePages.map(function (pg) {
     if (probe && pg === 1) return probe;
-    try { return await fetchSiteListPage(urlForPage(pg), pg, b, parseFn, opts.searchTotal); }
-    catch (e) { if (pg === first) firstErr = e; return null; }
+    return raceDeadline((async function () {
+      try { return await fetchSiteListPage(urlForPage(pg), pg, b, parseFn, opts.searchTotal); }
+      catch (e) { if (pg === first) firstErr = e; return null; }
+    })(), remainMs(), null);
   }));
+  if (!results[0] && !firstErr) firstErr = new Error("列表请求超时");
   if (firstErr) {
     if (page > 1 && /404/.test(String(firstErr && firstErr.message))) return [];
     throw firstErr;
@@ -352,7 +380,9 @@ async function loadCatalog(params) {
   const path = params.path || "/";
   // Home/best page size unverified (aggregate/ranking): adaptive
   // stride. Menu/movie lists are 20/page: fixed LIST_PAGES merge.
-  const opts = (path === "/" || path === "/best") ? { adaptive: true } : {};
+  const deadline = Date.now() + 12000;
+  const opts = (path === "/" || path === "/best")
+    ? { adaptive: true, deadline: deadline } : { deadline: deadline };
   let primaryErr = null;
   try {
     const items = await fetchListPages(function (pg) {
@@ -440,7 +470,9 @@ async function load_keywords(params) {
   if (fp) return loadFilterList(params, fp);
   const b = base(params);
   // All tags on one page (no page param): single fetch, no truncation.
-  const items = parseIndex(await fetchHtml(b + "/keywords/movie", b + "/"), b,
+  const kwHtml = await raceDeadline(fetchHtml(b + "/keywords/movie", b + "/"),
+    9000, "");
+  const items = parseIndex(kwHtml, b,
     /^\/keywords\/movie\/[^/?#]+$/);
   if (!items.length) throw new Error("列表第一页没有解析到影片：" + b + "/keywords/movie");
   return items;

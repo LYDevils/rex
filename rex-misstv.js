@@ -7,7 +7,7 @@
 var WidgetMetadata = {
   id: "com.mia.misstv",
   title: "MissTV",
-  version: "1.0.7",
+  version: "1.0.8",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -15,17 +15,17 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://misstv.mrst.one",
   modules: [
-    { id: "kawakita-saika-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-b2", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-leaked-b2", title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-b2", title: "新发布", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored-b2", title: "有码", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-b2", title: "中文字幕", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur-b2", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hentai-b2", title: "Hentai", functionName: "load_hentai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-b3", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-leaked-b3", title: "无码泄露", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b3", title: "新发布", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored-b3", title: "有码", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-b3", title: "中文字幕", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-b3", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hentai-b3", title: "Hentai", functionName: "load_hentai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
-  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -134,6 +134,19 @@ function labelVersions(items) {
 // site page is end-of-list ([]).
 var LIST_PAGES = 2;
 var SEARCH_LIST_PAGES = 4;
+// Entry deadline 12s (2026-12-29 night, minimal protection for a
+// working site): fetchHtml here is a bare http.get with no timeout,
+// so one hung merged page held Promise.all (and the whole entry)
+// until Rex's unpublished function limit killed it. Parallel merge
+// order/count is unchanged; each page only waits the remaining
+// budget, extras degrade to fewer items, first page timeout errors.
+function raceDeadline(promise, ms, fallback) {
+  return Promise.race([
+    Promise.resolve(promise).catch(function () { return fallback; }),
+    new Promise(function (resolve) {
+      setTimeout(function () { resolve(fallback); }, Math.max(0, ms));
+    })]);
+}
 async function fetchListPages(urlForPage, page, stride) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
   stride = Math.max(1, Math.floor(Number(stride)) || LIST_PAGES);
@@ -141,10 +154,14 @@ async function fetchListPages(urlForPage, page, stride) {
   const sitePages = [];
   for (let i = 0; i < stride; i++) sitePages.push(first + i);
   let firstErr = null;
-  const results = await Promise.all(sitePages.map(async function (pg) {
-    try { return parseList(await fetchHtml(urlForPage(pg))); }
-    catch (e) { if (pg === first) firstErr = e; return null; }
+  const deadline = Date.now() + 12000;
+  const results = await Promise.all(sitePages.map(function (pg) {
+    return raceDeadline((async function () {
+      try { return parseList(await fetchHtml(urlForPage(pg))); }
+      catch (e) { if (pg === first) firstErr = e; return null; }
+    })(), deadline - Date.now(), null);
   }));
+  if (!results[0] && !firstErr) firstErr = new Error("列表请求超时");
   if (firstErr) {
     if (page > 1 && /404/.test(String(firstErr && firstErr.message))) return [];
     throw firstErr;

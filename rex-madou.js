@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.23",
+  version: "1.0.24",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -13,19 +13,19 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://madou.club",
   modules: [
-    { id: "new-v3-b3", title: "最新发布", functionName: "load_new_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "madou-chuanmei-v3-b3", title: "麻豆传媒", functionName: "load_madou_chuanmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "guodong-v3-b3", title: "果冻传媒", functionName: "load_guodong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jingdong-v3-b3", title: "精东影业", functionName: "load_jingdong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mitao-v3-b3", title: "蜜桃影像", functionName: "load_mitao_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tianmei-v3-b3", title: "天美传媒", functionName: "load_tianmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "huangjia-v3-b3", title: "皇家华人", functionName: "load_huangjia_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingba-v3-b3", title: "杏吧", functionName: "load_xingba_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lebo-v3-b3", title: "乐播传媒", functionName: "load_lebo_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "wuya-v3-b3", title: "乌鸦传媒", functionName: "load_wuya_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-v3-b4", title: "最新发布", functionName: "load_new_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "madou-chuanmei-v3-b4", title: "麻豆传媒", functionName: "load_madou_chuanmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "guodong-v3-b4", title: "果冻传媒", functionName: "load_guodong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "jingdong-v3-b4", title: "精东影业", functionName: "load_jingdong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mitao-v3-b4", title: "蜜桃影像", functionName: "load_mitao_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tianmei-v3-b4", title: "天美传媒", functionName: "load_tianmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "huangjia-v3-b4", title: "皇家华人", functionName: "load_huangjia_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xingba-v3-b4", title: "杏吧", functionName: "load_xingba_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lebo-v3-b4", title: "乐播传媒", functionName: "load_lebo_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "wuya-v3-b4", title: "乌鸦传媒", functionName: "load_wuya_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-v3-b2-b2", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-v3-b2-b4", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -269,13 +269,28 @@ function hasFilterParams(params) {
 // Rex page N -> site pages 3N-2, 3N-1, 3N, no overlap when paging).
 // Later pages failing/empty (end of list) keep what loaded; the first
 // page of a batch failing, or Rex page 1 parsing empty, throws.
+// Entry deadline 12s (2026-12-29 night, minimal protection for a
+// working site): fetchHtml here is a bare http.get with no timeout,
+// so one hung merged page held Promise.all (and the whole entry)
+// until Rex's unpublished function limit killed it. Parallel merge
+// order/count is unchanged; each page only waits the remaining
+// budget, extras degrade to fewer items, first page timeout errors.
+function raceDeadline(promise, ms, fallback) {
+  return Promise.race([
+    Promise.resolve(promise).catch(function () { return fallback; }),
+    new Promise(function (resolve) {
+      setTimeout(function () { resolve(fallback); }, Math.max(0, ms));
+    })]);
+}
 async function fetchListPages(urlForPage, page) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
   const first = (page - 1) * 3 + 1;
+  const deadline = Date.now() + 12000;
   const results = await Promise.all(
-    [first, first + 1, first + 2].map(async function (pg) {
-      try { return parseList(await fetchHtml(urlForPage(pg))); }
-      catch (e) { return pg === first ? null : []; }
+    [first, first + 1, first + 2].map(function (pg) {
+      return raceDeadline((async function () {
+        return parseList(await fetchHtml(urlForPage(pg)));
+      })(), deadline - Date.now(), pg === first ? null : []);
     }));
   if (!results[0]) throw new Error("列表第" + first + "页加载失败，请稍后重试");
   const seen = {}, items = [];

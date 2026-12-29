@@ -14,7 +14,7 @@
 var WidgetMetadata = {
   id: "com.mia.javday",
   title: "JAVDay",
-  version: "1.0.17",
+  version: "1.0.18",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -22,15 +22,15 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://javday.app",
   modules: [
-    { id: "kawakita-saika-v2-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-v2-b2", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-release-v2-b2", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored-v2-b2", title: "日本中字", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-av-v2-b2", title: "国产AV", functionName: "load_chinese_av", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "aiav-v2-b2", title: "AI短剧", functionName: "load_aiav", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v2-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-v2-b3", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-release-v2-b3", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored-v2-b3", title: "日本中字", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-av-v2-b3", title: "国产AV", functionName: "load_chinese_av", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "aiav-v2-b3", title: "AI短剧", functionName: "load_aiav", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
-  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -60,15 +60,8 @@ function withTimeout(promise, ms, fallback) {
   })]);
 }
 
-// List timeouts (2026-12-29 regression fix): the first site page of a
-// list is fetched ALONE with a 25s budget -- on Mia's JP route the
-// old 10s budget timed out while parallel pages (and 72 cover
-// probes) competed, erroring the whole list. Extra merged pages are
-// fetched after, in parallel, capped at 10s and degraded to [] on
-// timeout/failure instead of erroring. Detail/playback callers keep
-// the 10s default so start-of-playback waits do not regress.
-var LIST_FIRST_TIMEOUT_MS = 25000;
-var LIST_EXTRA_TIMEOUT_MS = 10000;
+// List budgets live in fetchListPages (12s entry deadline);
+// detail keeps the 10s fetchHtml default.
 async function fetchHtml(url, referer, timeoutMs) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
@@ -244,43 +237,60 @@ function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { retur
 // (ceil(50/perPage), capped at 5 site pages; a single page already
 // >=50 keeps stride 1 and is never truncated). Rex page N merges site
 // pages (N-1)*stride+1 .. N*stride, deduped by id/link, so paging
-// never overlaps. Sequencing (2026-12-29 regression fix): the first
-// site page (and, for Rex page >1, the batch's first site page) is
-// fetched ALONE first with the long list budget; extra merged pages
-// follow in parallel with a 10s cap and degrade to [] on
-// timeout/failure instead of erroring the whole list. The first page
-// of a batch failing, or Rex page 1 parsing empty, throws instead of
-// silently returning less.
+// never overlaps.
+var lastListStride = 0;
 async function fetchListPages(urlForPage, page, label) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
-  let firstItems;
-  try { firstItems = parseList(await fetchHtml(urlForPage(1), undefined, LIST_FIRST_TIMEOUT_MS)); }
-  catch (e) {
-    throw new Error((label || "列表") + "第一页加载失败：" +
-      String(e && e.message || e));
-  }
-  if (!firstItems.length) {
-    if (page <= 1) throw new Error((label || "列表") +
-      "第一页没有解析到影片：" + urlForPage(1));
-    return [];
-  }
-  const stride = firstItems.length >= 50 ? 1 :
-    Math.min(5, Math.ceil(50 / firstItems.length));
-  const start = (page - 1) * stride + 1;
-  let startItems = firstItems;
-  if (start !== 1) {
-    try { startItems = parseList(await fetchHtml(urlForPage(start), undefined, LIST_FIRST_TIMEOUT_MS)); }
+  // Entry deadline 12s total (2026-12-29 night): ea67's 25s probe/
+  // first page + serial 10s extras (35-65s with candidates) likely
+  // exceeded Rex's unpublished function limit. Page 1: first page
+  // alone first (full remaining budget), extras parallel wait only the
+  // remaining budget (cap 6s) and degrade to fewer items; a fast
+  // node still merges ~50. Page >1: stride probe capped at 3s,
+  // failure reuses the cached stride (fallback 2) instead of
+  // erroring; batch first page gets the remaining budget.
+  const deadline = Date.now() + 12000;
+  const remainMs = function () { return Math.max(0, deadline - Date.now()); };
+  let firstItems = null, stride = 0, startItems = null;
+  if (page <= 1) {
+    try { firstItems = parseList(await fetchHtml(urlForPage(1), undefined, 12000)); }
     catch (e) {
+      throw new Error((label || "列表") + "第一页加载失败：" +
+        String(e && e.message || e));
+    }
+    if (!firstItems.length) throw new Error((label || "列表") +
+      "第一页没有解析到影片：" + urlForPage(1));
+    stride = firstItems.length >= 50 ? 1 :
+      Math.min(5, Math.ceil(50 / firstItems.length));
+    lastListStride = stride;
+    startItems = firstItems;
+  } else {
+    try {
+      const probe = parseList(await fetchHtml(urlForPage(1), undefined, 3000));
+      if (!probe.length) return [];
+      stride = probe.length >= 50 ? 1 :
+        Math.min(5, Math.ceil(50 / probe.length));
+      lastListStride = stride;
+    } catch (e) { stride = lastListStride || 2; }
+  }
+  const start = (page - 1) * stride + 1;
+  if (!startItems) {
+    try {
+      startItems = parseList(await fetchHtml(urlForPage(start), undefined, Math.max(1000, remainMs())));
+    } catch (e) {
       throw new Error((label || "列表") + "第" + start + "页加载失败：" +
         String(e && e.message || e));
     }
+    if (!startItems.length) return [];
   }
   const extraPages = [];
   for (let i = 1; i < stride; i++) extraPages.push(start + i);
+  const extraMs = Math.min(6000, remainMs());
   const extraResults = await Promise.all(extraPages.map(async function (pg) {
+    if (extraMs < 300) return [];
     const items = await withTimeout((async function () {
-      return parseList(await fetchHtml(urlForPage(pg), undefined, LIST_EXTRA_TIMEOUT_MS));
-    })(), LIST_EXTRA_TIMEOUT_MS, []);
+      return parseList(await fetchHtml(urlForPage(pg), undefined, extraMs));
+    })(), extraMs, []);
     return items || [];
   }));
   const seen = {}, items = [];

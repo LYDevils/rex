@@ -12,7 +12,7 @@
 var WidgetMetadata = {
   id: "com.mia.rouvideo",
   title: "RouVideo 肉视频",
-  version: "1.0.7",
+  version: "1.0.8",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -20,35 +20,35 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://rou.video",
   modules: [
-    { id: "kawakita-saika-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "newest-b2", title: "最新", functionName: "load_newest", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "most-viewed-b2", title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "most-liked-b2", title: "最多喜欢", functionName: "load_most_liked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "guochan-b2", title: "国产AV", functionName: "load_guochan", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "zipai-b2", title: "自拍流出", functionName: "load_zipai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tanhua-b2", title: "探花", functionName: "load_tanhua", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "japan-b2", title: "日本", functionName: "load_japan", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "madou-b2", title: "麻豆传媒", functionName: "load_madou", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "onlyfans-b2", title: "OnlyFans", functionName: "load_onlyfans", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "subtitle-b2", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "shunu-b2", title: "熟女", functionName: "load_shunu", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "juru-b2", title: "巨乳", functionName: "load_juru", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "zhongchu-b2", title: "中出", functionName: "load_zhongchu", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "renqi-b2", title: "人妻", functionName: "load_renqi", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "siwa-b2", title: "丝袜", functionName: "load_siwa", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tangxin-b2", title: "糖心Vlog", functionName: "load_tangxin", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mitao-b2", title: "蜜桃影像", functionName: "load_mitao", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tianmei-b2", title: "天美传媒", functionName: "load_tianmei", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "studio91-b2", title: "91制片厂", functionName: "load_91", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingkong-b2", title: "星空无限", functionName: "load_xingkong", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jingdong-b2", title: "精东影业", functionName: "load_jingdong", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingba-b2", title: "杏吧传媒", functionName: "load_xingba", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ai-drama-b2", title: "AI短剧", functionName: "load_ai_drama", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "modern-b2", title: "现代", functionName: "load_modern", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "city-b2", title: "都市", functionName: "load_city", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "newest-b3", title: "最新", functionName: "load_newest", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "most-viewed-b3", title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "most-liked-b3", title: "最多喜欢", functionName: "load_most_liked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "guochan-b3", title: "国产AV", functionName: "load_guochan", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "zipai-b3", title: "自拍流出", functionName: "load_zipai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tanhua-b3", title: "探花", functionName: "load_tanhua", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "japan-b3", title: "日本", functionName: "load_japan", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "madou-b3", title: "麻豆传媒", functionName: "load_madou", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "onlyfans-b3", title: "OnlyFans", functionName: "load_onlyfans", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "subtitle-b3", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "shunu-b3", title: "熟女", functionName: "load_shunu", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "juru-b3", title: "巨乳", functionName: "load_juru", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "zhongchu-b3", title: "中出", functionName: "load_zhongchu", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "renqi-b3", title: "人妻", functionName: "load_renqi", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "siwa-b3", title: "丝袜", functionName: "load_siwa", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tangxin-b3", title: "糖心Vlog", functionName: "load_tangxin", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mitao-b3", title: "蜜桃影像", functionName: "load_mitao", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tianmei-b3", title: "天美传媒", functionName: "load_tianmei", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "studio91-b3", title: "91制片厂", functionName: "load_91", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xingkong-b3", title: "星空无限", functionName: "load_xingkong", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "jingdong-b3", title: "精东影业", functionName: "load_jingdong", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xingba-b3", title: "杏吧传媒", functionName: "load_xingba", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ai-drama-b3", title: "AI短剧", functionName: "load_ai_drama", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "modern-b3", title: "现代", functionName: "load_modern", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "city-b3", title: "都市", functionName: "load_city", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
-  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -132,8 +132,8 @@ function withTimeout(promise, ms, fallback) {
 }
 
 async function fetchHtml(url, timeoutMs) {
-  // Default 10s (detail); list first page passes 25s, extra pages
-  // 10s degrade (see fetchListPages).
+  // Default 10s (detail); list pages pass deadline budgets
+  // (see fetchListPages).
   const r = await withTimeout(Widget.http.get(url, { headers: HEADERS }),
     timeoutMs || 10000);
   return typeof r.data === "string" ? r.data : String(r.data || "");
@@ -171,51 +171,65 @@ function filterValue(params) {
   return null;
 }
 function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
-// 2026-12-29 regression fix (device: list 暂时无法加载 after the
-// ~50-item merge): extra merged pages raced the first page and the
-// whole list timed out. Now the batch's FIRST page is fetched ALONE
-// first with a 25s cap; extra pages only afterwards in parallel
-// with a 10s cap, degrading to nothing on timeout/failure (never
-// error the list). Site page 1 is probed to size a fixed stride
-// (ceil(50/perPage), capped at 3 site pages; a single page already
-// >=50 keeps stride 1, never truncated). Rex page N merges site
-// pages (N-1)*stride+1 .. N*stride, so paging never overlaps; for
-// Rex page >1 the probe is capped at 10s and the batch's first
-// page still gets the full 25s. Later pages failing/empty degrade
-// to what loaded; the batch's first page failing, or Rex page 1
-// parsing empty, throws instead of silently returning less.
-var LIST_FIRST_TIMEOUT_MS = 25000;
-var LIST_EXTRA_TIMEOUT_MS = 10000;
+// ~50 items per Rex page: site page 1 probed to size stride
+// (ceil(50/perPage), cap 3; >=50 keeps stride 1, never truncated).
+var lastListStride = 0;
 async function fetchListPages(urlForPage, page, label) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
-  let firstItems;
-  try { firstItems = parseList(await fetchHtml(urlForPage(1), page <= 1 ? LIST_FIRST_TIMEOUT_MS : LIST_EXTRA_TIMEOUT_MS)); }
-  catch (e) {
-    if (page <= 1) throw new Error((label || "列表") + "第一页加载失败：" +
-      String(e && e.message || e));
-    firstItems = null; // probe failed: assume stride 2 below
-  }
-  if (firstItems && !firstItems.length) {
-    if (page <= 1) throw new Error((label || "列表") +
+  // Entry deadline 12s total (2026-12-29 night): ea67's 25s probe/
+  // first page + serial 10s extras (35-65s with candidates) likely
+  // exceeded Rex's unpublished function limit. Page 1: first page
+  // alone first (full remaining budget), extras parallel wait only the
+  // remaining budget (cap 6s) and degrade to fewer items; a fast
+  // node still merges ~50. Page >1: stride probe capped at 3s,
+  // failure reuses the cached stride (fallback 2) instead of
+  // erroring; batch first page gets the remaining budget.
+  const deadline = Date.now() + 12000;
+  const remainMs = function () { return Math.max(0, deadline - Date.now()); };
+  let firstItems = null, stride = 0, startItems = null;
+  if (page <= 1) {
+    try { firstItems = parseList(await fetchHtml(urlForPage(1), 12000)); }
+    catch (e) {
+      throw new Error((label || "列表") + "第一页加载失败：" +
+        String(e && e.message || e));
+    }
+    if (!firstItems.length) throw new Error((label || "列表") +
       "第一页没有解析到影片：" + urlForPage(1));
-    return [];
+    stride = firstItems.length >= 50 ? 1 :
+      Math.min(3, Math.ceil(50 / firstItems.length));
+    lastListStride = stride;
+    startItems = firstItems;
+  } else {
+    try {
+      const probe = parseList(await fetchHtml(urlForPage(1), 3000));
+      if (!probe.length) return [];
+      stride = probe.length >= 50 ? 1 :
+        Math.min(3, Math.ceil(50 / probe.length));
+      lastListStride = stride;
+    } catch (e) { stride = lastListStride || 2; }
   }
-  const stride = !firstItems ? 2 :
-    firstItems.length >= 50 ? 1 :
-    Math.min(3, Math.ceil(50 / firstItems.length));
   const start = (page - 1) * stride + 1;
-  if (stride <= 1) return firstItems;
-  const pages = [];
-  for (let i = 0; i < stride; i++) pages.push(start + i);
-  const results = await Promise.all(pages.map(async function (pg) {
-    if (pg === 1) return firstItems;
-    try { return parseList(await fetchHtml(urlForPage(pg), pg === start ? LIST_FIRST_TIMEOUT_MS : LIST_EXTRA_TIMEOUT_MS)); }
-    catch (e) { return pg === start ? null : []; }
+  if (!startItems) {
+    try {
+      startItems = parseList(await fetchHtml(urlForPage(start), Math.max(1000, remainMs())));
+    } catch (e) {
+      throw new Error((label || "列表") + "第" + start + "页加载失败：" +
+        String(e && e.message || e));
+    }
+    if (!startItems.length) return [];
+  }
+  const extraPages = [];
+  for (let i = 1; i < stride; i++) extraPages.push(start + i);
+  const extraMs = Math.min(6000, remainMs());
+  const extraResults = await Promise.all(extraPages.map(async function (pg) {
+    if (extraMs < 300) return [];
+    const items = await withTimeout((async function () {
+      return parseList(await fetchHtml(urlForPage(pg), extraMs));
+    })(), extraMs, []);
+    return items || [];
   }));
-  if (!results[0]) throw new Error((label || "列表") +
-    "第" + start + "页加载失败，请稍后重试");
   const seen = {}, items = [];
-  results.forEach(function (list) {
+  [startItems].concat(extraResults).forEach(function (list) {
     (list || []).forEach(function (it) {
       const key = it.id || it.link;
       if (!key || seen[key]) return;

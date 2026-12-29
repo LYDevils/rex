@@ -8,7 +8,7 @@
 var WidgetMetadata = {
   id: "com.mia.eporner",
   title: "Eporner",
-  version: "1.0.11",
+  version: "1.0.12",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -16,41 +16,41 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://www.eporner.com",
   modules: [
-    { id: "kawakita-saika-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "asian-b2", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "japanese-b2", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "best-b2", title: "精选", functionName: "load_best", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "most-viewed-b2", title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "top-rated-b2", title: "最高评分", functionName: "load_top_rated", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "longest-b2", title: "最长", functionName: "load_longest", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "all-b2", title: "全部最新", functionName: "load_all", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "4k-b2", title: "4K", functionName: "load_4k", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hd-b2", title: "HD 1080p", functionName: "load_hd", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur-b2", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "homemade-b2", title: "自拍", functionName: "load_homemade", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "milf-b2", title: "熟女", functionName: "load_milf", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mature-b2", title: "成熟", functionName: "load_mature", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-tits-b2", title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-ass-b2", title: "巨臀", functionName: "load_big_ass", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pov-b2", title: "主视角", functionName: "load_pov", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lesbians-b2", title: "女同", functionName: "load_lesbians", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hentai-b2", title: "里番", functionName: "load_hentai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cosplay-b2", title: "角色扮演", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "creampie-b2", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "anal-b2", title: "肛交", functionName: "load_anal", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ebony-b2", title: "黑人", functionName: "load_ebony", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "bbw-b2", title: "丰满", functionName: "load_bbw", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "threesome-b2", title: "3P", functionName: "load_threesome", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hardcore-b2", title: "重口", functionName: "load_hardcore", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "indian-b2", title: "印度", functionName: "load_indian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "latina-b2", title: "拉丁", functionName: "load_latina", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "for-women-b2", title: "女性向", functionName: "load_for_women", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "vr-b2", title: "VR", functionName: "load_vr", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "60fps-b2", title: "60FPS", functionName: "load_60fps", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "east-asian-b2", title: "日韩国产", functionName: "load_east_asian_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "asian-b3", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "japanese-b3", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "best-b3", title: "精选", functionName: "load_best", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "most-viewed-b3", title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "top-rated-b3", title: "最高评分", functionName: "load_top_rated", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "longest-b3", title: "最长", functionName: "load_longest", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "all-b3", title: "全部最新", functionName: "load_all", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "4k-b3", title: "4K", functionName: "load_4k", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hd-b3", title: "HD 1080p", functionName: "load_hd", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-b3", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "homemade-b3", title: "自拍", functionName: "load_homemade", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "milf-b3", title: "熟女", functionName: "load_milf", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mature-b3", title: "成熟", functionName: "load_mature", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-tits-b3", title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-ass-b3", title: "巨臀", functionName: "load_big_ass", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pov-b3", title: "主视角", functionName: "load_pov", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lesbians-b3", title: "女同", functionName: "load_lesbians", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hentai-b3", title: "里番", functionName: "load_hentai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cosplay-b3", title: "角色扮演", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "creampie-b3", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "anal-b3", title: "肛交", functionName: "load_anal", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ebony-b3", title: "黑人", functionName: "load_ebony", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "bbw-b3", title: "丰满", functionName: "load_bbw", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "threesome-b3", title: "3P", functionName: "load_threesome", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hardcore-b3", title: "重口", functionName: "load_hardcore", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "indian-b3", title: "印度", functionName: "load_indian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "latina-b3", title: "拉丁", functionName: "load_latina", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "for-women-b3", title: "女性向", functionName: "load_for_women", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "vr-b3", title: "VR", functionName: "load_vr", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "60fps-b3", title: "60FPS", functionName: "load_60fps", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "east-asian-b3", title: "日韩国产", functionName: "load_east_asian_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -195,14 +195,29 @@ function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { retur
 // Rex page 1 parsing empty, throws instead of silently returning less
 // (Rex page >1 empty just means end of list).
 var LIST_PAGES = 1;
+// Entry deadline 12s (2026-12-29 night, minimal protection for a
+// working site): fetchHtml here is a bare http.get with no timeout,
+// so one hung merged page held Promise.all (and the whole entry)
+// until Rex's unpublished function limit killed it. Parallel merge
+// order/count is unchanged; each page only waits the remaining
+// budget, extras degrade to fewer items, first page timeout errors.
+function raceDeadline(promise, ms, fallback) {
+  return Promise.race([
+    Promise.resolve(promise).catch(function () { return fallback; }),
+    new Promise(function (resolve) {
+      setTimeout(function () { resolve(fallback); }, Math.max(0, ms));
+    })]);
+}
 async function fetchListPages(urlForPage, page, label) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
   const first = (page - 1) * LIST_PAGES + 1;
   const urls = [];
   for (let i = 0; i < LIST_PAGES; i++) urls.push(urlForPage(first + i));
-  const results = await Promise.all(urls.map(async function (url, i) {
-    try { return parseList(await fetchHtml(url)); }
-    catch (e) { return i === 0 ? null : []; }
+  const deadline = Date.now() + 12000;
+  const results = await Promise.all(urls.map(function (url, i) {
+    return raceDeadline((async function () {
+      return parseList(await fetchHtml(url));
+    })(), deadline - Date.now(), i === 0 ? null : []);
   }));
   if (!results[0]) throw new Error((label || "列表") + "第" + first +
     "页加载失败，请稍后重试：" + urls[0]);
@@ -291,8 +306,8 @@ async function loadEastAsian(params, keywords) {
   const jobs = [];
   keywords.forEach(function (k) {
     for (let i = 0; i < EAST_PAGES; i++)
-      jobs.push(searchRawPage(k, (page - 1) * EAST_PAGES + 1 + i)
-        .catch(function () { return []; }));
+      jobs.push(raceDeadline(searchRawPage(k, (page - 1) * EAST_PAGES + 1 + i),
+        12000, []));
   });
   const lists = await Promise.all(jobs);
   const seen = {}, strong = [], rest = [];

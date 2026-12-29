@@ -9,7 +9,7 @@
 var WidgetMetadata = {
   id: "com.mia.missrun",
   title: "MissRun",
-  version: "1.0.8",
+  version: "1.0.9",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -17,13 +17,13 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://missrun.mrst.one",
   modules: [
-    { id: "kawakita-saika-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-leaked-b2", title: "无码流出", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-b2", title: "最近更新", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle-b2", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-leaked-b3", title: "无码流出", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b3", title: "最近更新", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle-b3", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
-  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -55,32 +55,27 @@ function withTimeout(promise, ms, fallback) {
   })]);
 }
 
-// List timeouts (2026-12-29 regression fix): the first site page of a
-// list is fetched ALONE with a long budget (25s primary, 15s/10s
-// mirrors) -- on Mia's JP route the old 6s/4s budget timed out while
-// parallel pages competed, erroring the whole list. Extra merged
-// pages are fetched after, in parallel, capped at 10s and degraded
-// to [] on timeout/failure instead of erroring. Detail/playback
-// callers keep the short default (6s/4s) so start-of-playback waits
-// do not regress.
-var LIST_FIRST_TIMEOUTS = [25000, 15000, 10000];
-var LIST_EXTRA_TIMEOUT_MS = 10000;
-async function fetchHtml(url, referer, timeouts, deadlineMs) {
+// Entry deadline 12s total (2026-12-29 night): ea67's 25s/15s/10s
+// mirror budgets + serial 10s extras (35-65s) likely exceeded Rex's
+// unpublished function limit, so lists never returned. fetchHtml's
+// totalMs is now the TOTAL across mirrors: primary keeps most
+// of the budget, each fallback mirror is reserved 2s, slices sum
+// within the total. Detail/playback default 12s total.
+async function fetchHtml(url, referer, totalMs) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
-  const budgets = (timeouts && timeouts.length) ? timeouts : [6000, 4000];
-  const startedAt = Date.now();
+  const deadline = Date.now() + (totalMs || 12000);
   const hostM = String(url).match(/^https?:\/\/(missrun\.mrst\.one|run\.missav\.fans)(\/.*)?$/i);
   const tries = hostM ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); }) : [url];
   let lastErr = null, lastText = "";
   for (let i = 0; i < tries.length; i++) {
-    // Extra-page degrade cap: once the total deadline is spent, do
-    // not fire another mirror request into the background.
-    if (i > 0 && deadlineMs && Date.now() - startedAt >= deadlineMs) break;
-    const u = tries[i];
+    const remain = deadline - Date.now();
+    if (remain <= 0) break;
+    const slice = i < tries.length - 1
+      ? Math.min(remain, Math.max(2000, remain - 2000 * (tries.length - 1 - i)))
+      : remain;
     try {
-      const r = await withTimeout(Widget.http.get(u, { headers: headers }),
-        budgets[Math.min(i, budgets.length - 1)]);
+      const r = await withTimeout(Widget.http.get(tries[i], { headers: headers }), slice);
       const text = typeof r.data === "string" ? r.data : String(r.data || "");
       lastText = text;
       if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) return text;
@@ -154,8 +149,8 @@ function labelVersions(items) {
 // deduped by id/link, never truncated. Pagination is path-based
 // /page-N (the old ?page=N was ignored by the site, so every Rex page
 // repeated page 1). The batch's first site page is fetched alone
-// first (LIST_FIRST_TIMEOUTS); extra pages follow in parallel with a
-// 10s cap and degrade to [] on timeout/failure (end of list; this
+// first (9s of the 12s entry deadline); extra pages follow in
+// parallel waiting only the remaining budget (cap 6s) and degrade to [] on timeout/failure (end of list; this
 // host intermittently 503s) instead of erroring the whole list. The
 // first page failing, or Rex page 1 parsing empty, throws explicitly.
 // Rex page >1 with an empty/404 first site page is end-of-list ([]).
@@ -164,10 +159,11 @@ async function fetchListPages(urlForPage, page, stride) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
   stride = Math.max(1, Math.floor(Number(stride)) || LIST_PAGES);
   const first = (page - 1) * stride + 1;
+  const deadline = Date.now() + 12000;
   let firstItems;
   try {
     firstItems = parseList(await fetchHtml(urlForPage(first), undefined,
-      LIST_FIRST_TIMEOUTS));
+      12000));
   } catch (e) {
     if (page > 1 && /404/.test(String(e && e.message))) return [];
     throw e;
@@ -178,12 +174,12 @@ async function fetchListPages(urlForPage, page, stride) {
   }
   const extraPages = [];
   for (let i = 1; i < stride; i++) extraPages.push(first + i);
+  const extraMs = Math.min(6000, Math.max(0, deadline - Date.now()));
   const extraResults = await Promise.all(extraPages.map(async function (pg) {
+    if (extraMs < 300) return [];
     const items = await withTimeout((async function () {
-      return parseList(await fetchHtml(urlForPage(pg), undefined,
-        [LIST_EXTRA_TIMEOUT_MS, LIST_EXTRA_TIMEOUT_MS],
-        LIST_EXTRA_TIMEOUT_MS));
-    })(), LIST_EXTRA_TIMEOUT_MS, []);
+      return parseList(await fetchHtml(urlForPage(pg), undefined, extraMs));
+    })(), extraMs, []);
     return items || [];
   }));
   const seen = {}, items = [];

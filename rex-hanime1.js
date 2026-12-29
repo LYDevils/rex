@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.hanime1",
   title: "Hanime1",
-  version: "1.0.7",
+  version: "1.0.8",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -14,18 +14,18 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://hanime1.baby",
   modules: [
-    { id: "kawakita-saika-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-b2", title: "最新上市", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "upload-b2", title: "最新上传", functionName: "load_upload", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ribang-b2", title: "里番", functionName: "load_ribang", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "motion-b2", title: "Motion Anime", functionName: "load_motion", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "3dcg-b2", title: "3DCG", functionName: "load_3dcg", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ai-b2", title: "AI生成", functionName: "load_ai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mmd-b2", title: "MMD", functionName: "load_mmd", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cosplay-b2", title: "Cosplay", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b3", title: "最新上市", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "upload-b3", title: "最新上传", functionName: "load_upload", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ribang-b3", title: "里番", functionName: "load_ribang", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "motion-b3", title: "Motion Anime", functionName: "load_motion", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "3dcg-b3", title: "3DCG", functionName: "load_3dcg", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ai-b3", title: "AI生成", functionName: "load_ai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mmd-b3", title: "MMD", functionName: "load_mmd", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cosplay-b3", title: "Cosplay", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] } // signed mp4: keep 10s, do not extend
   ],
-  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -59,32 +59,27 @@ function withTimeout(promise, ms, fallback) {
   })]);
 }
 
-// List timeouts (2026-12-29 regression fix): the first site page of a
-// list is fetched ALONE with a long budget (25s primary, 15s/10s
-// mirrors) -- on Mia's JP route the old 6s/4s budget timed out while
-// parallel pages competed, erroring the whole list. Extra merged
-// pages are fetched after, in parallel, capped at 10s and degraded
-// to [] on timeout/failure instead of erroring. Detail/playback
-// callers keep the short default (6s/4s) so start-of-playback waits
-// do not regress.
-var LIST_FIRST_TIMEOUTS = [25000, 15000, 10000];
-var LIST_EXTRA_TIMEOUT_MS = 10000;
-async function fetchHtml(url, referer, timeouts, deadlineMs) {
+// Entry deadline 12s total (2026-12-29 night): ea67's 25s/15s/10s
+// mirror budgets + serial 10s extras (35-65s) likely exceeded Rex's
+// unpublished function limit, so lists never returned. fetchHtml's
+// totalMs is now the TOTAL across mirrors: primary keeps most
+// of the budget, each fallback mirror is reserved 2s, slices sum
+// within the total. Detail/playback default 12s total.
+async function fetchHtml(url, referer, totalMs) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
-  const budgets = (timeouts && timeouts.length) ? timeouts : [6000, 4000];
-  const startedAt = Date.now();
+  const deadline = Date.now() + (totalMs || 12000);
   const hostM = String(url).match(/^https?:\/\/(hanime1\.(?:baby|asia|mrst\.one|site))(\/.*)?$/i);
   const tries = hostM ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); }) : [url];
   let lastErr = null, lastText = "";
   for (let i = 0; i < tries.length; i++) {
-    // Extra-page degrade cap: once the total deadline is spent, do
-    // not fire another mirror request into the background.
-    if (i > 0 && deadlineMs && Date.now() - startedAt >= deadlineMs) break;
-    const u = tries[i];
+    const remain = deadline - Date.now();
+    if (remain <= 0) break;
+    const slice = i < tries.length - 1
+      ? Math.min(remain, Math.max(2000, remain - 2000 * (tries.length - 1 - i)))
+      : remain;
     try {
-      const r = await withTimeout(Widget.http.get(u, { headers: headers }),
-        budgets[Math.min(i, budgets.length - 1)]);
+      const r = await withTimeout(Widget.http.get(tries[i], { headers: headers }), slice);
       const text = typeof r.data === "string" ? r.data : String(r.data || "");
       lastText = text;
       if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) return text;
@@ -149,45 +144,60 @@ function hasFilterParams(params) {
 // (ceil(50/perPage), capped at 5 site pages; a single page already
 // >=50 keeps stride 1 and is never truncated). Rex page N merges site
 // pages (N-1)*stride+1 .. N*stride, deduped by id/link, so paging
-// never overlaps. Sequencing (2026-12-29 regression fix): the first
-// site page (and, for Rex page >1, the batch's first site page) is
-// fetched ALONE first with the long list budget; extra merged pages
-// follow in parallel with a 10s cap and degrade to [] on
-// timeout/failure instead of erroring the whole list. The first page
-// of a batch failing, or Rex page 1 parsing empty, throws instead of
-// silently returning less.
+// never overlaps.
+var lastListStride = 0;
 async function fetchListPages(urlForPage, page, label) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
-  let firstItems;
-  try { firstItems = parseList(await fetchHtml(urlForPage(1), undefined, LIST_FIRST_TIMEOUTS)); }
-  catch (e) {
-    throw new Error((label || "列表") + "第一页加载失败：" +
-      String(e && e.message || e));
-  }
-  if (!firstItems.length) {
-    if (page <= 1) throw new Error((label || "列表") +
-      "第一页没有解析到影片：" + urlForPage(1));
-    return [];
-  }
-  const stride = firstItems.length >= 50 ? 1 :
-    Math.min(5, Math.ceil(50 / firstItems.length));
-  const start = (page - 1) * stride + 1;
-  let startItems = firstItems;
-  if (start !== 1) {
-    try { startItems = parseList(await fetchHtml(urlForPage(start), undefined, LIST_FIRST_TIMEOUTS)); }
+  // Entry deadline 12s total (2026-12-29 night): ea67's 25s probe/
+  // first page + serial 10s extras (35-65s with candidates) likely
+  // exceeded Rex's unpublished function limit. Page 1: first page
+  // alone first (full remaining budget), extras parallel wait only the
+  // remaining budget (cap 6s) and degrade to fewer items; a fast
+  // node still merges ~50. Page >1: stride probe capped at 3s,
+  // failure reuses the cached stride (fallback 2) instead of
+  // erroring; batch first page gets the remaining budget.
+  const deadline = Date.now() + 12000;
+  const remainMs = function () { return Math.max(0, deadline - Date.now()); };
+  let firstItems = null, stride = 0, startItems = null;
+  if (page <= 1) {
+    try { firstItems = parseList(await fetchHtml(urlForPage(1), undefined, 12000)); }
     catch (e) {
+      throw new Error((label || "列表") + "第一页加载失败：" +
+        String(e && e.message || e));
+    }
+    if (!firstItems.length) throw new Error((label || "列表") +
+      "第一页没有解析到影片：" + urlForPage(1));
+    stride = firstItems.length >= 50 ? 1 :
+      Math.min(5, Math.ceil(50 / firstItems.length));
+    lastListStride = stride;
+    startItems = firstItems;
+  } else {
+    try {
+      const probe = parseList(await fetchHtml(urlForPage(1), undefined, 3000));
+      if (!probe.length) return [];
+      stride = probe.length >= 50 ? 1 :
+        Math.min(5, Math.ceil(50 / probe.length));
+      lastListStride = stride;
+    } catch (e) { stride = lastListStride || 2; }
+  }
+  const start = (page - 1) * stride + 1;
+  if (!startItems) {
+    try {
+      startItems = parseList(await fetchHtml(urlForPage(start), undefined, Math.max(1000, remainMs())));
+    } catch (e) {
       throw new Error((label || "列表") + "第" + start + "页加载失败：" +
         String(e && e.message || e));
     }
+    if (!startItems.length) return [];
   }
   const extraPages = [];
   for (let i = 1; i < stride; i++) extraPages.push(start + i);
+  const extraMs = Math.min(6000, remainMs());
   const extraResults = await Promise.all(extraPages.map(async function (pg) {
+    if (extraMs < 300) return [];
     const items = await withTimeout((async function () {
-      return parseList(await fetchHtml(urlForPage(pg), undefined,
-        [LIST_EXTRA_TIMEOUT_MS, LIST_EXTRA_TIMEOUT_MS],
-        LIST_EXTRA_TIMEOUT_MS));
-    })(), LIST_EXTRA_TIMEOUT_MS, []);
+      return parseList(await fetchHtml(urlForPage(pg), undefined, extraMs));
+    })(), extraMs, []);
     return items || [];
   }));
   const seen = {}, items = [];

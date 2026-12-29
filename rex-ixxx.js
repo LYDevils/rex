@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.14",
+  version: "1.0.15",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -13,35 +13,35 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://www.ixxx.com",
   modules: [
-    { id: "kawakita-saika-v2-b2", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-b2", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "asian-b2", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "japanese-b2", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-b2", title: "中文", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "rating-b2", title: "最高评分", functionName: "load_rating", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "home-v2-b2", title: "首页推荐", functionName: "load_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur-b2", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "milf-b2", title: "熟女", functionName: "load_milf", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mature-b2", title: "成熟", functionName: "load_mature", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-tits-b2", title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-ass-b2", title: "巨臀", functionName: "load_big_ass", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pov-b2", title: "主视角", functionName: "load_pov", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lesbian-b2", title: "女同", functionName: "load_lesbian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hentai-b2", title: "里番", functionName: "load_hentai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cartoon-b2", title: "卡通", functionName: "load_cartoon", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cosplay-b2", title: "角色扮演", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "creampie-b2", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "compilation-b2", title: "合集", functionName: "load_compilation", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "vintage-b2", title: "复古", functionName: "load_vintage", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "massage-b2", title: "按摩", functionName: "load_massage", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "threesome-b2", title: "三人", functionName: "load_threesome", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "latina-b2", title: "拉丁", functionName: "load_latina", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ebony-b2", title: "黑人", functionName: "load_ebony", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "homemade-b2", title: "自拍", functionName: "load_homemade", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "east-asian-b2", title: "日韩国产", functionName: "load_east_asian_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v2-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-b3", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "asian-b3", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "japanese-b3", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-b3", title: "中文", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "rating-b3", title: "最高评分", functionName: "load_rating", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "home-v2-b3", title: "首页推荐", functionName: "load_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-b3", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "milf-b3", title: "熟女", functionName: "load_milf", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mature-b3", title: "成熟", functionName: "load_mature", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-tits-b3", title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-ass-b3", title: "巨臀", functionName: "load_big_ass", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pov-b3", title: "主视角", functionName: "load_pov", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lesbian-b3", title: "女同", functionName: "load_lesbian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hentai-b3", title: "里番", functionName: "load_hentai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cartoon-b3", title: "卡通", functionName: "load_cartoon", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cosplay-b3", title: "角色扮演", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "creampie-b3", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "compilation-b3", title: "合集", functionName: "load_compilation", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "vintage-b3", title: "复古", functionName: "load_vintage", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "massage-b3", title: "按摩", functionName: "load_massage", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "threesome-b3", title: "三人", functionName: "load_threesome", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "latina-b3", title: "拉丁", functionName: "load_latina", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ebony-b3", title: "黑人", functionName: "load_ebony", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "homemade-b3", title: "自拍", functionName: "load_homemade", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "east-asian-b3", title: "日韩国产", functionName: "load_east_asian_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b2", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -166,20 +166,19 @@ function parseList(html) {
   return sortUncensoredFirst(items);
 }
 
-// 2026-12-29 regression fix (device: list 暂时无法加载 after the
-// ~50-item merge): both merged pages (30s cap) plus every candidate
-// raced in parallel and saturated the source. Now the batch's FIRST
-// page is fetched ALONE first with a 25s cap; the extra page only
-// afterwards with a 10s cap, degrading to nothing on timeout/
-// failure (never errors the list). Candidates are tried
-// SEQUENTIALLY (primary first; fallback first page 15s) so they
-// never compete with the first page. Rex page N -> site pages
-// (N-1)*LIST_PAGES+1 .. N*LIST_PAGES, paging never overlaps; no
-// truncation when a page already holds >=50.
+// Entry deadline 12s total (2026-12-29 night): ea67's 25s first
+// page + 10s extra + 15s candidate/search fallbacks stacked
+// serially (up to ~100s) likely exceeded Rex's unpublished
+// function limit. Now every entry chain shares one 12s deadline:
+// primary candidate first page cap 6s (single path full budget), fallback
+// candidates / search-form probe cap 3s, extras parallel wait only
+// the remaining budget (cap 6s) and degrade to fewer items; a fast
+// node still merges ~50. Rex page N -> site pages
+// (N-1)*LIST_PAGES+1 .. N*LIST_PAGES, paging never overlaps.
 var LIST_PAGES = 2;
-var LIST_TIMEOUT_MS = 25000;
-var LIST_EXTRA_TIMEOUT_MS = 10000;
-var LIST_FALLBACK_TIMEOUT_MS = 15000;
+var LIST_TIMEOUT_MS = 6000;
+var LIST_EXTRA_TIMEOUT_MS = 6000;
+var LIST_FALLBACK_TIMEOUT_MS = 3000;
 function withTimeout(promise, ms, label) {
   return Promise.race([promise, new Promise(function (_, reject) {
     setTimeout(function () {
@@ -198,29 +197,36 @@ function mergeListPages(results) {
   });
   return sortUncensoredFirst(items);
 }
-async function fetchListPages(fetchPage, page, firstTimeoutMs) {
+async function fetchListPages(fetchPage, page, firstCapMs, deadline) {
   const rexPage = Math.max(1, Math.floor(Number(page)) || 1);
   const first = (rexPage - 1) * LIST_PAGES + 1;
+  deadline = deadline || Date.now() + 12000;
+  const remainMs = function () { return Math.max(0, deadline - Date.now()); };
   let head = null;
   try { head = await withTimeout(fetchPage(first),
-    firstTimeoutMs || LIST_TIMEOUT_MS); } catch (e) { head = null; }
+    Math.min(firstCapMs || 12000, Math.max(1000, remainMs()))); }
+  catch (e) { head = null; }
   if (!head || !head.length) return [];
   if (LIST_PAGES <= 1) return mergeListPages([head]);
   const extraPages = [];
   for (let i = 1; i < LIST_PAGES; i++) extraPages.push(first + i);
+  const extraMs = Math.min(LIST_EXTRA_TIMEOUT_MS, remainMs());
   const rest = await Promise.all(extraPages.map(async function (pg) {
-    try { return await withTimeout(fetchPage(pg), LIST_EXTRA_TIMEOUT_MS); }
+    if (extraMs < 300) return null;
+    try { return await withTimeout(fetchPage(pg), extraMs); }
     catch (e) { return null; }
   }));
   return mergeListPages([head].concat(rest));
 }
-// Candidates in priority order, SEQUENTIALLY: primary first (25s
-// first page); only if it fails/parses empty is the next candidate
-// tried (15s first page).
-async function tryListCandidates(fetchPageList, page) {
+// Candidates in priority order, SEQUENTIALLY within the shared
+// deadline: primary first page cap 6s, fallbacks cap 3s.
+async function tryListCandidates(fetchPageList, page, deadline) {
+  deadline = deadline || Date.now() + 12000;
   for (let c = 0; c < fetchPageList.length; c++) {
+    if (deadline - Date.now() < 1200) break;
     const items = await fetchListPages(fetchPageList[c], page,
-      c === 0 ? LIST_TIMEOUT_MS : LIST_FALLBACK_TIMEOUT_MS);
+      c === 0 ? (fetchPageList.length > 1 ? LIST_TIMEOUT_MS : 9000)
+              : LIST_FALLBACK_TIMEOUT_MS, deadline);
     if (items.length) return items;
   }
   return [];
@@ -234,13 +240,13 @@ function catalogPage(path) {
 // the keyword as a category slug. Paging reuses ?page= on the result URL.
 var SEARCH_ACTION = "";
 var SEARCH_ACTION_FAILED_AT = 0;
-async function searchAction() {
+async function searchAction(deadline) {
   if (SEARCH_ACTION) return SEARCH_ACTION;
   // Negative-cache a failed homepage probe for 30s: 河北/分类回退
   // would otherwise re-fetch the homepage for every keyword.
   if (Date.now() - SEARCH_ACTION_FAILED_AT < 30000) return "";
 
-  var home = ""; try { home = await withTimeout(fetchHtml(listUrl("/", 1), 2), LIST_FALLBACK_TIMEOUT_MS, "搜索表单请求"); } catch(e) {}
+  var home = ""; try { home = await withTimeout(fetchHtml(listUrl("/", 1), 2), Math.min(LIST_FALLBACK_TIMEOUT_MS, Math.max(500, (deadline || Date.now() + 3000) - Date.now())), "搜索表单请求"); } catch(e) {}
   var $ = Widget.html.load(home);
   var input = $("form input[name='search_query[query]']").first();
   var form = input.closest("form");
@@ -266,46 +272,50 @@ async function searchGetPage(action, kw, page) {
 }
 // Single site page (detail related / home east-asian aggregation, which
 // already merges several keywords): POST, then GET, then category slug.
-async function searchListSingle(kw, page) {
-  var action = await searchAction();
+async function searchListSingle(kw, page, deadline) {
+  deadline = deadline || Date.now() + 12000;
+  var remainMs = function () { return Math.max(0, deadline - Date.now()); };
+  var action = await searchAction(deadline);
   var items = [];
-  if (action && Widget.http && typeof Widget.http.post === "function") {
-    try { items = await withTimeout(searchPostPage(action, kw, page), LIST_FALLBACK_TIMEOUT_MS, "搜索请求"); } catch (e) {}
+  if (action && Widget.http && typeof Widget.http.post === "function" && remainMs() > 500) {
+    try { items = await withTimeout(searchPostPage(action, kw, page), Math.min(LIST_TIMEOUT_MS, remainMs()), "搜索请求"); } catch (e) {}
   }
-  if (!items.length && action) {
-    try { items = await withTimeout(searchGetPage(action, kw, page), LIST_EXTRA_TIMEOUT_MS, "搜索请求"); } catch (e) {}
+  if (!items.length && action && remainMs() > 500) {
+    try { items = await withTimeout(searchGetPage(action, kw, page), Math.min(LIST_FALLBACK_TIMEOUT_MS, remainMs()), "搜索请求"); } catch (e) {}
   }
-  if (!items.length) {
+  if (!items.length && remainMs() > 500) {
     var slug = cleanText(kw).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    if (slug) { try { items = await withTimeout((async function () { return parseList(await fetchHtml(listUrl("/c/" + slug, page), 2)); })(), LIST_EXTRA_TIMEOUT_MS, "搜索请求"); } catch (e) { items = []; } }
+    if (slug) { try { items = await withTimeout((async function () { return parseList(await fetchHtml(listUrl("/c/" + slug, page), 2)); })(), Math.min(LIST_FALLBACK_TIMEOUT_MS, remainMs()), "搜索请求"); } catch (e) { items = []; } }
   }
   return items;
 }
-// Merged search: POST first page alone (25s), extra page after (10s
-// degrade); only if POST yields nothing fall back to GET, then to
-// the category-slug list (fallback first pages capped at 15s).
-async function searchList(kw, page, firstTimeoutMs, skipSlug) {
-  var action = await searchAction();
+// Merged search within the shared 12s deadline: POST first page
+// alone (cap 6s), extra page after (remaining budget, degrade);
+// only if POST yields nothing fall back to GET, then slug (cap 3s).
+async function searchList(kw, page, firstCapMs, skipSlug, deadline) {
+  deadline = deadline || Date.now() + 12000;
+  var action = await searchAction(deadline);
   var items = [];
   if (action && Widget.http && typeof Widget.http.post === "function") {
     items = await fetchListPages(function (pg) {
       return searchPostPage(action, kw, pg);
-    }, page, firstTimeoutMs || LIST_TIMEOUT_MS);
+    }, page, firstCapMs || LIST_TIMEOUT_MS, deadline);
   }
-  if (!items.length && action) {
+  if (!items.length && action && deadline - Date.now() > 1200) {
     items = await fetchListPages(function (pg) {
       return searchGetPage(action, kw, pg);
-    }, page, LIST_FALLBACK_TIMEOUT_MS);
+    }, page, LIST_FALLBACK_TIMEOUT_MS, deadline);
   }
-  if (!items.length && !skipSlug) {
+  if (!items.length && !skipSlug && deadline - Date.now() > 1200) {
     var slug = cleanText(kw).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     if (slug) items = await fetchListPages(catalogPage("/c/" + slug), page,
-      LIST_FALLBACK_TIMEOUT_MS);
+      LIST_FALLBACK_TIMEOUT_MS, deadline);
   }
   return items;
 }
 
-async function resolveFilterList(params) {
+async function resolveFilterList(params, deadline) {
+  deadline = deadline || Date.now() + 12000;
   var f = filterValue(params);
   if (!f) throw new Error("无法识别的分类/作者标识");
   var page = Number(params.page) || 1;
@@ -313,18 +323,18 @@ async function resolveFilterList(params) {
   var items = null;
   var sm = v.match(/^search[:\/](.+)$/i);
   if (sm) {
-    items = await searchList(safeDecode(sm[1]).trim(), page);
+    items = await searchList(safeDecode(sm[1]).trim(), page, LIST_TIMEOUT_MS, false, deadline);
   } else {
     var path = v.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
     var m;
     if (/^\/(?:[a-z]{2,3}(?:-[a-zA-Z]{2,4})?\/)?c\/[^/]+\/?$/i.test(path)) {
-      items = await fetchListPages(catalogPage(path.replace(/\/$/, "")), page);
+      items = await fetchListPages(catalogPage(path.replace(/\/$/, "")), page, 12000, deadline);
     } else if ((m = v.match(/^(?:tags?|genre|category)[:\/](.+)$/i))) {
-      items = await fetchListPages(catalogPage("/c/" + m[1].replace(/^\//, "")), page);
+      items = await fetchListPages(catalogPage("/c/" + m[1].replace(/^\//, "")), page, 12000, deadline);
     } else if (f.kind === "people" || /\s/.test(v)) {
-      items = await searchList(v, page);
+      items = await searchList(v, page, LIST_TIMEOUT_MS, false, deadline);
     } else {
-      items = await fetchListPages(catalogPage("/c/" + v.replace(/^\//, "")), page);
+      items = await fetchListPages(catalogPage("/c/" + v.replace(/^\//, "")), page, 12000, deadline);
     }
   }
   if (!items || !items.length)
@@ -332,12 +342,14 @@ async function resolveFilterList(params) {
   return items;
 }
 
-async function loadCatalog(params) {
-  if (hasFilterParams(params)) return resolveFilterList(params);
+async function loadCatalog(params, deadline) {
+  deadline = deadline || params._deadline || Date.now() + 12000;
+  if (hasFilterParams(params)) return resolveFilterList(params, deadline);
   var page = Number(params.page) || 1;
-  var items = await fetchListPages(catalogPage(params.path), page);
-  if (!items.length && params.path.indexOf("/c/") === 0)
-    items = await searchList(params.path.slice(3).replace(/-/g, " "), page, LIST_FALLBACK_TIMEOUT_MS, true);
+  var items = await fetchListPages(catalogPage(params.path), page,
+    params._firstCapMs || 12000, deadline);
+  if (!items.length && params.path.indexOf("/c/") === 0 && deadline - Date.now() > 1200)
+    items = await searchList(params.path.slice(3).replace(/-/g, " "), page, LIST_FALLBACK_TIMEOUT_MS, true, deadline);
   if (!items.length && page <= 1)
     throw new Error("iXXX 没有解析到影片（可能被 Cloudflare/年龄确认拦截），请确认当前网络/代理可访问 ixxx.com 后重试");
   return items;
@@ -351,13 +363,16 @@ async function load_kawakita_saika(params) {
   if (hasFilterParams(params)) return resolveFilterList(params);
   var page = Number(params.page) || 1;
   var items = [];
+  var deadline = Date.now() + 12000;
   var kws = ["Saika Kawakita", "Kawakita Saika"]; // max 2 searches, then category fallback
   for (var i=0;i<kws.length && !items.length;i++) {
-    try { items = (await searchList(kws[i], page, i === 0 ? LIST_TIMEOUT_MS : LIST_FALLBACK_TIMEOUT_MS)).filter(function(it){
+    if (deadline - Date.now() < 1200) break;
+    try { items = (await searchList(kws[i], page, i === 0 ? LIST_TIMEOUT_MS : LIST_FALLBACK_TIMEOUT_MS, false, deadline)).filter(function(it){
       return /saika|kawakita|河北/i.test(it.title); }); } catch (e) {}
   }
   if (!items.length) {
-    items = await loadCatalog(Object.assign({}, params, { path: "/c/japanese" }));
+    items = await loadCatalog(Object.assign({}, params,
+      { path: "/c/japanese", _deadline: deadline, _firstCapMs: LIST_FALLBACK_TIMEOUT_MS }));
     items.forEach(function(it){ it.title = "【回退日本分类·非河北彩花】" + it.title; });
   }
   return items;
@@ -366,12 +381,14 @@ async function load_rating(params) { return loadCatalog(Object.assign({}, params
 async function load_home(params) {
   if (hasFilterParams(params)) return resolveFilterList(params);
   var page = Number(params.page) || 1;
+  var deadline = Date.now() + 12000;
   var items = await tryListCandidates([
     catalogPage("/"),
     catalogPage("/popular"), catalogPage("/new"), catalogPage("/trending")
-  ], page);
+  ], page, deadline);
   if (items.length) return items;
-  var fb = await loadCatalog(Object.assign({}, params, { path: "/rating" }));
+  var fb = await loadCatalog(Object.assign({}, params,
+    { path: "/rating", _deadline: deadline, _firstCapMs: LIST_FALLBACK_TIMEOUT_MS }));
   fb.forEach(function(it){ it.title = "【回退最高评分】" + it.title; });
   return fb;
 }
@@ -395,15 +412,21 @@ function isEastAsianTitle(t) {
 }
 async function loadEastAsian(params, keywords) {
   const page = Number(params && params.page) || 1;
-  // Keywords SEQUENTIALLY (first 25s cap, rest 10s), stopping once
+  // Keywords SEQUENTIALLY within the 12s entry deadline (first
+  // keyword cap 6s, rest cap 3s), stopping once
   // enough strong hits are in: parallel keyword searches saturated
   // the source and the whole entry timed out on device.
   const seen = {}, strong = [], rest = [];
+  const deadline = Date.now() + 12000;
   for (let ki = 0; ki < keywords.length; ki++) {
     if (strong.length >= 36) break;
+    const remain = deadline - Date.now();
+    if (remain < 500) break;
     let list = [];
-    try { list = await withTimeout(searchListSingle(keywords[ki], page),
-      ki === 0 ? LIST_TIMEOUT_MS : LIST_EXTRA_TIMEOUT_MS, "日韩国产搜索"); }
+    try { list = await withTimeout(
+      searchListSingle(keywords[ki], page,
+        Math.min(deadline, Date.now() + (ki === 0 ? 6000 : 3000))),
+      Math.min(ki === 0 ? 6000 : 3000, remain), "日韩国产搜索"); }
     catch (e) { list = []; }
     (list || []).forEach(function (it) {
       const key = it.link || it.id;
