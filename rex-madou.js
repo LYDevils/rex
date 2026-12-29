@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.10",
+  version: "1.0.11",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -324,6 +324,25 @@ function qualityNum(u) {
 async function variantsFromPlaylist(url, referer) {
   try {
     const text = await fetchHtml(url, referer);
+    if (text.indexOf("#EXTM3U") < 0) return [url];
+    if (text.indexOf("#EXT-X-STREAM-INF") < 0) {
+      // Single-tier media playlist (dash share page hands out a 720P
+      // one, Mia 2026-12-29). Probe the 1080 sibling variant; only
+      // expose it if it is a real playlist, never fake the label.
+      if (qualityNum(url) === 720) {
+        const cand = /720p/i.test(url) ? url.replace(/720p/i, "1080p")
+          : /\/720\//.test(url) ? url.replace("/720/", "/1080/") : "";
+        if (cand && cand !== url) {
+          try {
+            const t2 = await fetchHtml(cand, referer);
+            if (t2.indexOf("#EXTM3U") >= 0 &&
+                (t2.indexOf("#EXTINF") >= 0 || t2.indexOf("#EXT-X-STREAM-INF") >= 0))
+              return [cand, url];
+          } catch (e) {}
+        }
+      }
+      return [url];
+    }
     if (text.indexOf("#EXT-X-STREAM-INF") >= 0) {
       const dir = url.replace(/[^/]*$/, ""), origin = url.replace(/^(https?:\/\/[^/]+).*$/, "$1");
       const lines = text.split(/\r?\n/), out = [];
@@ -432,9 +451,9 @@ async function extractStreams(html, referer) {
   const deduped = urls.filter(function (u, i, a) { return a.indexOf(u) === i; });
   const out = [];
   for (const u of deduped) {
-    if (/\.m3u8/i.test(u) && !/dash\.madou\.club|dash-madou\.mrst\.one/i.test(u)) {
-      // dash playlist is a single-tier media playlist; fetching it
-      // again just adds to the request burst that trips Cloudflare.
+    if (/\.m3u8/i.test(u)) {
+      // Fetch the playlist itself: expand master variants, and for
+      // the dash single-tier 720P playlist probe a 1080 sibling.
       const vars = await variantsFromPlaylist(u, referer);
       vars.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
     } else if (out.indexOf(u) < 0) out.push(u);
