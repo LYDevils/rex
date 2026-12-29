@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.16",
+  version: "1.0.17",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -660,6 +660,11 @@ function collector(referer) {
       url = httpsUrl(url);
       if (!url || !/^https?:\/\//i.test(url)) return;
       if (!/\.(m3u8|mp4)(\?|$)/i.test(url) && url.indexOf("/get_file/") < 0) return;
+      // Eporner JSON-LD contentUrl host: anti-hotlink, 403 for every
+      // Referer (verified 2026-12-30). Returning it as the only
+      // stream made Rex show 无法连接到播放资源; drop it so the
+      // real xhr sources (or an explicit no-source error) win.
+      if (hostOf(url) === "gvideo.eporner.com") return;
       list.push({ url: url, q: Number(q) || 0, label: label || "", referer: ref || referer || "" });
     },
     list: list
@@ -835,34 +840,48 @@ async function epornerStreams(url, col) {
   var m = String(url).match(/\/video-([A-Za-z0-9]{1,32})(?:\/|$)/);
   if (!m) return;
   var base = "https://www.eporner.com", id = m[1];
-  var hash = "";
-  try {
-    var data = JSON.parse(await withTimeout(fetchText(base + "/api/v2/video/id/?id=" + id + "&format=json", base + "/"), 8000, "播放源请求"));
-    var video = (data && data.video) || data || {};
-    hash = String(video.hash || "");
-    if (!/^[a-f0-9]{32}$/i.test(hash)) {
-      var pageUrl = video.url && hostOf(video.url) === "eporner.com" ? video.url : url;
-      var page = await withTimeout(fetchText(pageUrl, base + "/"), 8000, "播放源请求");
-      hash = (page.match(/EP\.video\.player\.hash\s*=\s*['"]([a-f0-9]{32})['"]/i) || [])[1] || "";
-    }
-  } catch (e) {}
-  if (!hash) return;
-  var transformed = "";
-  for (var i = 0; i < 32; i += 8) transformed += parseInt(hash.slice(i, i + 8), 16).toString(36);
-  try {
-    var media = JSON.parse(await withTimeout(fetchText(
-      base + "/xhr/video/" + id + "?hash=" + transformed + "&device=generic&domain=www.eporner.com&fallback=false",
-      base + "/"), 8000, "播放源请求"));
-    var mp4 = (media && media.sources && media.sources.mp4) || {};
-    Object.keys(mp4).forEach(function (label) {
-      var entry = mp4[label];
-      var u = typeof entry === "string" ? entry : entry && entry.src;
-      if (u && hostOf(u).slice(-11) === "eporner.com")
-        col.add(u, Number(String(label).replace(/\D/g, "")) || 0, "", base + "/");
-    });
-  } catch (e) {}
+  // Retry the whole api -> page-hash -> xhr chain: on device this
+  // chain intermittently yielded nothing (age-gate page with no
+  // player hash, or a transient upstream failure on a single-shot
+  // fetch), and the generic fallback then returned Eporner's
+  // JSON-LD gvideo contentUrl, which 403s in the player
+  // (2026-12-30, SNOS-449C). Eporner's own module retries its
+  // age-gate the same way. Referer for the signed CDN sources is
+  // the video page, matching the Eporner module, not the site root.
+  for (var attempt = 0; attempt < 3; attempt++) {
+    var before = col.list.length;
+    try {
+      var hash = "", pageUrl = url;
+      var data = JSON.parse(await withTimeout(fetchText(base + "/api/v2/video/id/?id=" + id + "&format=json", base + "/"), 8000, "播放源请求"));
+      var video = (data && data.video) || data || {};
+      hash = String(video.hash || "");
+      if (video.url && hostOf(video.url) === "eporner.com") pageUrl = video.url;
+      if (!/^[a-f0-9]{32}$/i.test(hash)) {
+        var page = await withTimeout(fetchText(pageUrl, base + "/"), 8000, "播放源请求");
+        if (/<title[^>]*>\s*Age verification|agegate-page/i.test(page)) continue;
+        hash = (page.match(/EP\.video\.player\.hash\s*=\s*['"]([a-f0-9]{32})['"]/i) || [])[1] || "";
+      }
+      if (!hash) continue;
+      var transformed = "";
+      for (var i = 0; i < 32; i += 8) transformed += parseInt(hash.slice(i, i + 8), 16).toString(36);
+      var media = JSON.parse(await withTimeout(fetchText(
+        base + "/xhr/video/" + id + "?hash=" + transformed + "&device=generic&domain=www.eporner.com&fallback=false",
+        pageUrl), 8000, "播放源请求"));
+      var mp4 = (media && media.sources && media.sources.mp4) || {};
+      Object.keys(mp4).forEach(function (label) {
+        var entry = mp4[label];
+        var u = typeof entry === "string" ? entry : entry && entry.src;
+        // Label is like "2160p(4K)@60fps HD": stripping non-digits
+        // gave q=2160460. Use labelShort / first quality token.
+        var q = qualityOfText(entry && entry.labelShort) || qualityOfText(label) ||
+          qualityOfText(u);
+        if (u && hostOf(u).slice(-11) === "eporner.com")
+          col.add(u, q, "", pageUrl);
+      });
+      if (col.list.length > before) return;
+    } catch (e) {}
+  }
 }
-
 async function extractGeneric(html, pageUrl, col) {
   await extractMediaDefinitions(html, pageUrl, col);
   var share = extractXhamster(html, pageUrl, col);
