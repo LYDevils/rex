@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.19",
+  version: "1.0.20",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -13,17 +13,16 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://madou.club",
   modules: [
-    { id: "kawakita-saika-v3-b1", title: "河北彩花", functionName: "load_kawakita_saika_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-v3-b1", title: "最新发布", functionName: "load_new_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "madou-chuanmei-v3-b1", title: "麻豆传媒", functionName: "load_madou_chuanmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "guodong-v3-b1", title: "果冻传媒", functionName: "load_guodong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jingdong-v3-b1", title: "精东影业", functionName: "load_jingdong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mitao-v3-b1", title: "蜜桃影像", functionName: "load_mitao_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tianmei-v3-b1", title: "天美传媒", functionName: "load_tianmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "huangjia-v3-b1", title: "皇家华人", functionName: "load_huangjia_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingba-v3-b1", title: "杏吧", functionName: "load_xingba_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lebo-v3-b1", title: "乐播传媒", functionName: "load_lebo_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "wuya-v3-b1", title: "乌鸦传媒", functionName: "load_wuya_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-v3-b2", title: "最新发布", functionName: "load_new_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "madou-chuanmei-v3-b2", title: "麻豆传媒", functionName: "load_madou_chuanmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "guodong-v3-b2", title: "果冻传媒", functionName: "load_guodong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "jingdong-v3-b2", title: "精东影业", functionName: "load_jingdong_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mitao-v3-b2", title: "蜜桃影像", functionName: "load_mitao_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tianmei-v3-b2", title: "天美传媒", functionName: "load_tianmei_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "huangjia-v3-b2", title: "皇家华人", functionName: "load_huangjia_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xingba-v3-b2", title: "杏吧", functionName: "load_xingba_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lebo-v3-b2", title: "乐播传媒", functionName: "load_lebo_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "wuya-v3-b2", title: "乌鸦传媒", functionName: "load_wuya_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
   search: { id: "search-v3-b1-b1", title: "搜索", functionName: "search", cacheDuration: 300,
@@ -262,6 +261,27 @@ function hasFilterParams(params) {
   return !!(params && (params.genreId || params.genre_id || params.genre ||
     params.peopleId || params.people_id || params.people || params.personId || params.actorId));
 }
+
+// Site lists hold 20 per page; Mia asked for more per category
+// (2026-12-29), so each Rex page merges two site pages fetched in
+// parallel (Rex page N -> site pages 2N-1, 2N, no overlap when
+// paging). Second page failing (end of list) keeps the first.
+async function fetchListPages(urlForPage, page) {
+  const first = (page - 1) * 2 + 1;
+  const results = await Promise.all([first, first + 1].map(async function (pg) {
+    try { return parseList(await fetchHtml(urlForPage(pg))); }
+    catch (e) { return pg === first ? null : []; }
+  }));
+  if (!results[0]) throw new Error("列表加载失败");
+  const seen = {}, items = [];
+  results.forEach(function (list) {
+    (list || []).forEach(function (it) {
+      if (seen[it.id]) return;
+      seen[it.id] = 1; items.push(it);
+    });
+  });
+  return labelVersions(items);
+}
 async function loadFilterList(params) {
   const pick = function (v) { return v && typeof v === "object" ? (v.id || v.title || "") : (v || ""); };
   const raw = String(pick(params.genreId || params.genre_id || params.genre ||
@@ -276,8 +296,9 @@ async function loadFilterList(params) {
     url = BASE + "/" + v.replace(/^\//, "").replace(/\/$/, "");
   else if (v.charAt(0) !== "/") url = BASE + "/?s=" + encodeURIComponent(safeDecode(v));
   if (!url) throw new Error("无法识别的分类/女优标识：" + raw);
-  if (page > 1) url += url.indexOf("?s=") >= 0 ? "&paged=" + page : "/page/" + page;
-  const items = labelVersions(parseList(await fetchHtml(url)));
+  const items = await fetchListPages(function (pg) {
+    return pg > 1 ? url + (url.indexOf("?s=") >= 0 ? "&paged=" + pg : "/page/" + pg) : url;
+  }, page);
   if (!items.length) throw new Error("该分类/女优页面没有解析到影片：" + url);
   return items;
 }
@@ -285,8 +306,9 @@ async function loadCatalog(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const path = params.path || "/";
   const page = Number(params.page) || 1;
-  const url = BASE + path + (page > 1 ? (path.indexOf("?") >= 0 ? "&" : "?") + "page=" + page : "");
-  return labelVersions(parseList(await fetchHtml(url)));
+  return fetchListPages(function (pg) {
+    return BASE + path + (pg > 1 ? (path.indexOf("?") >= 0 ? "&" : "?") + "page=" + pg : "");
+  }, page);
 }
 function catalogFn(path) {
   return async function (params) { return loadCatalog(Object.assign({}, params, { path: path })); };
@@ -294,15 +316,9 @@ function catalogFn(path) {
 async function load_new(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
-  const url = BASE + (page > 1 ? "/page/" + page : "/");
-  return labelVersions(parseList(await fetchHtml(url)));
-}
-async function load_kawakita_saika(params) {
-  if (hasFilterParams(params)) return loadFilterList(params);
-  const items = await search(Object.assign({}, params, { keyword: "河北彩花" }));
-  // 国产站大概率没有河北彩花的片；搜不到时回退最新发布，保证入口能打开
-  // （回退内容不是她本人，已告知 Mia）。
-  return items.length ? items : load_new(params);
+  return fetchListPages(function (pg) {
+    return BASE + (pg > 1 ? "/page/" + pg : "/");
+  }, page);
 }
 // Studio entries: site collects these studios (per site description);
 // no verified /category/ slugs, so each entry searches the studio name.
@@ -326,8 +342,9 @@ async function search(params) {
   const kw = String((params && (params.keyword || params.query)) || "").trim();
   if (!kw) return [];
   const page = Number(params.page) || 1;
-  const url = BASE + "/?s=" + encodeURIComponent(kw) + (page > 1 ? "&paged=" + page : "");
-  return labelVersions(parseList(await fetchHtml(url)));
+  return fetchListPages(function (pg) {
+    return BASE + "/?s=" + encodeURIComponent(kw) + (pg > 1 ? "&paged=" + pg : "");
+  }, page);
 }
 
 // Streams: detail page / player iframe -> m3u8/mp4 in page
@@ -855,7 +872,6 @@ async function loadDetail(link) {
 // versions (day-long default cache, expired signed covers, percent
 // titles) otherwise survive module updates until the module is
 // deleted. Logic is unchanged; aliases point at the same loaders.
-var load_kawakita_saika_v2 = load_kawakita_saika;
 var load_new_v2 = load_new;
 var load_madou_chuanmei_v2 = load_madou_chuanmei;
 var load_guodong_v2 = load_guodong;
@@ -869,7 +885,6 @@ var load_wuya_v2 = load_wuya;
 // 1.0.14: -v3/_v3 busts list caches holding living-host covers that
 // 403 under a cross-host Referer. _v2 aliases stay for the home
 // package, which references entries by functionName.
-var load_kawakita_saika_v3 = load_kawakita_saika;
 var load_new_v3 = load_new;
 var load_madou_chuanmei_v3 = load_madou_chuanmei;
 var load_guodong_v3 = load_guodong;
