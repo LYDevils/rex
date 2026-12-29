@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.redtube",
   title: "RedTube",
-  version: "1.0.17",
+  version: "1.0.18",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -324,16 +324,20 @@ async function resolveStreams(html, link) {
       add(m[0], null);
     }
   }
-  // HLS qualities only when available (MP4 duplicates the same qualities).
-  const hls = entries.filter(function (e) { return e.f === "hls"; });
-  const pool = hls.length ? hls : entries;
-  const byQ = {};
-  pool.forEach(function (e) { if (!byQ[e.q] || e.d) byQ[e.q] = e; });
-  return Object.keys(byQ).map(function (k) { return byQ[k]; })
-    .sort(function (a, b) { return b.q - a.q; });
+  // Dual source per tier (Mia 2026-12-29, Madou-style switchable
+  // sources): HLS and MP4 are different CDN hosts/formats, keep both,
+  // HLS first (default), MP4 as the switchable fallback.
+  const byQF = {};
+  entries.forEach(function (e) {
+    const k = e.q + "|" + e.f;
+    if (!byQF[k] || e.d) byQF[k] = e;
+  });
+  return Object.keys(byQF).map(function (k) { return byQF[k]; })
+    .sort(function (a, b) { return b.q - a.q || (a.f === b.f ? 0 : a.f === "hls" ? -1 : 1); });
 }
 
 function pickDefault(streams) {
+  for (let i = 0; i < streams.length; i++) if (streams[i].d && streams[i].f !== "mp4") return streams[i];
   for (let i = 0; i < streams.length; i++) if (streams[i].d) return streams[i];
   for (let i = 0; i < streams.length; i++) if (streams[i].q === 720) return streams[i];
   return streams[0];
@@ -446,7 +450,7 @@ async function loadResource(params) {
       briefName = sanitizeBrief(SITE_TITLE + "\n标题：" + hint);
   }
   return streams.map(function (s) {
-    return { name: briefName || SITE_TITLE, url: s.url,
+    return { name: (briefName || SITE_TITLE) + (s.f ? " · " + s.f.toUpperCase() : ""), url: s.url,
       description: s.q ? s.q + "P" : "自动画质",
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" };
   });

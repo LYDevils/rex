@@ -43,7 +43,7 @@
       "requiredVersion": "0.0.7",
       "title": "RedTube",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-redtube.js",
-      "version": "1.0.17"
+      "version": "1.0.18"
     },
     {
       "author": "Mia",
@@ -63,7 +63,7 @@
       "requiredVersion": "0.0.7",
       "title": "XVideos",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-xvideos.js",
-      "version": "1.0.15"
+      "version": "1.0.16"
     },
     {
       "author": "Mia",
@@ -73,7 +73,7 @@
       "requiredVersion": "0.0.7",
       "title": "YouPorn",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-youporn.js",
-      "version": "1.0.17"
+      "version": "1.0.18"
     },
     {
       "author": "Mia",
@@ -103,7 +103,7 @@
       "requiredVersion": "0.0.7",
       "title": "Thumbzilla",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-thumbzilla.js",
-      "version": "1.0.15"
+      "version": "1.0.16"
     },
     {
       "author": "Mia",
@@ -143,7 +143,7 @@
       "requiredVersion": "0.0.7",
       "title": "Hanime1",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-hanime1.js",
-      "version": "1.0.3"
+      "version": "1.0.4"
     },
     {
       "author": "Mia",
@@ -193,7 +193,7 @@
       "requiredVersion": "0.0.7",
       "title": "iXXX",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-ixxx.js",
-      "version": "1.0.9"
+      "version": "1.0.10"
     },
     {
       "author": "Mia",

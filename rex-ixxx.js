@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.9",
+  version: "1.0.10",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -499,10 +499,11 @@ function normalizeStreams(list) {
     out.push(s);
   });
   out.sort(function (a, b) { return b.rank - a.rank || b.hls - a.hls; });
-  // Keep one entry per tier: HLS wins over an MP4 of the same quality.
+  // Dual source per tier (Mia 2026-12-29): keep HLS + MP4 of the same
+  // quality as switchable sources, HLS first; same-format dupes drop.
   var tiers = {}, result = [];
   out.forEach(function (s) {
-    var key = streamTier(s);
+    var key = streamTier(s) + "|" + (s.hls ? "hls" : "mp4");
     if (tiers[key]) return;
     tiers[key] = 1;
     result.push(s);
@@ -1158,7 +1159,9 @@ async function buildDetail(link) {
     videoUrl: main.url, playerType: "app",
     customHeaders: { Referer: main.referer || link, "User-Agent": HEADERS["User-Agent"] },
     headers: { Referer: main.referer || link, "User-Agent": HEADERS["User-Agent"] },
-    episodeItems: streams.map(function (s, i) {
+    episodeItems: streams.filter(function (s, i, a) {
+      return a.findIndex(function (x) { return streamTier(x) === streamTier(s); }) === i;
+    }).map(function (s, i) {
       return {
         id: id + "-1-" + streamTier(s), type: "url", link: link,
         title: "正片 " + streamTier(s),
@@ -1202,7 +1205,7 @@ async function loadResource(params) {
       briefName = sanitizeBrief(SITE_TITLE + "\n标题：" + hint);
   }
   return streams.map(function (s) {
-    return { name: briefName || SITE_TITLE, url: s.url,
+    return { name: (briefName || SITE_TITLE) + " · " + (s.hls ? "HLS" : "MP4"), url: s.url,
       description: streamTier(s), playerType: "app",
       customHeaders: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] },
       headers: { Referer: s.referer || link, "User-Agent": HEADERS["User-Agent"] } };

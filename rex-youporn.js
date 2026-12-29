@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.youporn",
   title: "YouPorn",
-  version: "1.0.17",
+  version: "1.0.18",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -315,15 +315,20 @@ async function fetchQualityList(url) {
 }
 
 async function resolveStreams(link, html) {
+  // Dual source per tier (Mia 2026-12-29): HLS + MP4 are different CDN
+  // hosts, keep both, HLS first (default), MP4 switchable fallback.
   const defs = extractMediaDefs(html || await fetchHtml(link));
-  const hls = defs.filter(function (d) { return d.format === "hls"; })[0];
-  if (hls && hls.videoUrl) {
-    const streams = await fetchQualityList(hls.videoUrl);
-    if (streams.length) return streams;
+  const out = [];
+  for (const fmt of ["hls", "mp4"]) {
+    const def = defs.filter(function (d) { return d.format === fmt; })[0];
+    if (!def || !def.videoUrl) continue;
+    const streams = await fetchQualityList(def.videoUrl);
+    streams.forEach(function (s) { s.f = fmt; out.push(s); });
   }
-  const mp4 = defs.filter(function (d) { return d.format === "mp4"; })[0];
-  if (mp4 && mp4.videoUrl) return fetchQualityList(mp4.videoUrl);
-  return [];
+  const byQF = {};
+  out.forEach(function (s) { const k = s.q + "|" + s.f; if (!byQF[k]) byQF[k] = s; });
+  return Object.keys(byQF).map(function (k) { return byQF[k]; })
+    .sort(function (a, b) { return b.q - a.q || (a.f === b.f ? 0 : a.f === "hls" ? -1 : 1); });
 }
 
 function qualityNum(u) {
@@ -439,10 +444,10 @@ async function loadResource(params) {
       briefName = sanitizeBrief(SITE_NAME + "\n标题：" + hint);
   }
   const qualities = streams.filter(function (s) { return s.q > 0; })
-    .sort(function (x, y) { return y.q - x.q; });
+    .sort(function (x, y) { return y.q - x.q || (x.f === y.f ? 0 : x.f === "mp4" ? 1 : -1); });
   const list = qualities.length ? qualities : streams;
   return list.map(function (s) {
-    return { name: briefName || SITE_NAME, url: s.url,
+    return { name: (briefName || SITE_NAME) + (s.f ? " · " + s.f.toUpperCase() : ""), url: s.url,
       description: s.q ? s.q + "P" : "自动画质",
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" };
   });

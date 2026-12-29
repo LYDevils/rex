@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xvideos",
   title: "XVideos",
-  version: "1.0.15",
+  version: "1.0.16",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -308,9 +308,16 @@ async function expandHls(masterUrl) {
 async function resolveStreams(link, html) {
   const streams = extractStreams(html || await fetchHtml(link));
   const master = streams.filter(function (s) { return !s.q; })[0];
+  // MP4 (mp4-cdn77) kept as a switchable fallback source beside the
+  // HLS tiers (hls-cdn77), Mia 2026-12-29; q from the file name.
+  const mp4s = streams.filter(function (s) { return /\.mp4(\?|$)/i.test(s.url); })
+    .map(function (s) { return { url: s.url, q: s.q || qualityNum(s.url), f: "mp4" }; });
   if (master) {
     const variants = await expandHls(master.url);
-    if (variants.length) return [master].concat(variants);
+    if (variants.length) {
+      variants.forEach(function (v) { v.f = "hls"; });
+      return [master].concat(variants, mp4s);
+    }
   }
   return streams;
 }
@@ -429,11 +436,12 @@ async function loadResource(params) {
   if (!briefName) briefName = briefFromParams(params);
   streams = streams || [];
   const qualities = streams.filter(function (s) { return s.q > 0; })
-    .sort(function (x, y) { return y.q - x.q; });
-  const list = qualities.length ? qualities : streams;
+    .sort(function (x, y) { return y.q - x.q || (x.f === y.f ? 0 : x.f === "mp4" ? 1 : -1); });
+  const mp4NoQ = streams.filter(function (s) { return !s.q && s.f === "mp4"; });
+  const list = qualities.length ? qualities.concat(mp4NoQ) : streams;
   return list.map(function (s) {
-    return { name: briefName || SITE_NAME, url: s.url,
-      description: s.q ? s.q + "P" : "自动画质",
+    return { name: (briefName || SITE_NAME) + (s.f ? " · " + s.f.toUpperCase() : ""), url: s.url,
+      description: s.q ? s.q + "P" : (s.f === "mp4" ? "MP4标清" : "自动画质"),
       customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" };
   });
 }

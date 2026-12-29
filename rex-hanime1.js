@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.hanime1",
   title: "Hanime1",
-  version: "1.0.3",
+  version: "1.0.4",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -30,7 +30,9 @@ var WidgetMetadata = {
 };
 
 var BASE = "https://hanime1.baby";
-var MIRRORS = ["hanime1.baby"];
+// Site-listed mirrors verified 2026-12-29 (same detail/stream URL):
+// fetch fallback only, identical stream so no second source exposed.
+var MIRRORS = ["hanime1.baby", "hanime1.asia", "hanime1.mrst.one", "hanime1.site"];
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
   "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8"
@@ -40,7 +42,7 @@ function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { retur
 async function fetchHtml(url, referer) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
-  const hostM = String(url).match(/^https?:\/\/(hanime1\.baby)(\/.*)?$/i);
+  const hostM = String(url).match(/^https?:\/\/(hanime1\.(?:baby|asia|mrst\.one|site))(\/.*)?$/i);
   const tries = hostM ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); }) : [url];
   let lastErr = null, lastText = "";
   for (const u of tries) {
