@@ -83,7 +83,7 @@
       "requiredVersion": "0.0.7",
       "title": "123AV",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-123av.js",
-      "version": "1.0.8"
+      "version": "1.0.9"
     },
     {
       "author": "Mia",

@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.123av",
   title: "123AV",
-  version: "1.0.8",
+  version: "1.0.9",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -386,15 +386,39 @@ async function variantsFromPlaylist(url, referer) {
   } catch (e) {}
   return [url];
 }
+function streamHostTag(u) {
+  const h = (String(u).match(/^https?:\/\/([^/]+)/i) || [])[1] || "";
+  const parts = h.split(".");
+  return parts.length > 2 ? parts[parts.length - 2] : h;
+}
+var lastEmbedReferer = "";
 async function extractStreams(html, referer) {
   const embeds = extractEmbeds(html);
+  // Playlist/segments only accept the embed host as Referer (verified
+  // 2026-12-29: detail/no Referer = 403, embed host = 200/206).
+  if (embeds.length) lastEmbedReferer = "https://" + embeds[0].host + "/";
   const urls = [];
   for (const embed of embeds) {
     try {
-      const got = await streamForEmbed(embed, referer);
-      if (!got) continue;
-      const vars = await variantsFromPlaylist(got.stream, embed.embedUrl);
-      vars.forEach(function (u) { if (urls.indexOf(u) < 0) urls.push(u); });
+      // Dual source (Mia 2026-12-29): the stream API rotates between
+      // two CDN domains per title (verified 2026-12-29, both playable,
+      // same path/token). Call it a few times and keep one playlist
+      // per distinct host, labelled by host in the resource name.
+      const masters = [], seenHost = {};
+      for (let t = 0; t < 4 && masters.length < 2; t++) {
+        try {
+          const got = await streamForEmbed(embed, referer);
+          if (!got || !got.stream) continue;
+          const host = (got.stream.match(/^https?:\/\/([^/]+)/i) || [])[1] || "";
+          if (seenHost[host]) continue;
+          seenHost[host] = 1;
+          masters.push(got.stream);
+        } catch (e) { break; }
+      }
+      for (const master of masters) {
+        const vars = await variantsFromPlaylist(master, embed.embedUrl);
+        vars.forEach(function (u) { if (urls.indexOf(u) < 0) urls.push(u); });
+      }
     } catch (e) { /* one embed failing must not lose the others */ }
   }
   if (!urls.length) {
@@ -415,12 +439,12 @@ function qualityNum(u) {
 }
 
 function cacheStreams(link, streams, briefName) {
-  try { Widget.storage.set("123av:streams:v1:" + link, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
+  try { Widget.storage.set("123av:streams:v1:" + link, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "", referer: lastEmbedReferer || "" })); } catch (e) {}
 }
 function cacheStreamUrls(streams, briefName) {
   (streams || []).forEach(function (x) {
     const u = typeof x === "string" ? x : (x && x.url);
-    if (u) { try { Widget.storage.set("123av:streams:v1:" + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {} }
+    if (u) { try { Widget.storage.set("123av:streams:v1:" + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "", referer: lastEmbedReferer || "" })); } catch (e) {} }
   });
 }
 function cachedEntry(link) {
@@ -527,17 +551,25 @@ async function loadResource(params) {
           const out = [];
           const dHtml = await fetchHtml(h.it.link);
           const streams = await extractStreams(dHtml, h.it.link);
+          const embedRef = lastEmbedReferer || h.it.link;
           if (!streams.length) return out;
           const briefName = briefFromHtml(dHtml, h.it.id || h.it.link, h.label);
           cacheStreams(h.it.link, streams, briefName);
           cacheStreamUrls(streams, briefName);
           const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
             .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
-          (qualities.length ? qualities : streams).forEach(function (u) {
+          // Cross-site aggregation: one host per tier (dual hosts are
+          // for the own detail page; versions x hosts would explode).
+          const seenTier = {};
+          (qualities.length ? qualities : streams).filter(function (u) {
             const q = qualityNum(u);
-            out.push({ name: briefName, url: u,
+            if (seenTier[q]) return false;
+            seenTier[q] = 1; return true;
+          }).forEach(function (u) {
+            const q = qualityNum(u);
+            out.push({ name: briefName + " · " + streamHostTag(u), url: u,
               description: q ? q + "P" : "自动画质",
-              customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" });
+              customHeaders: { Referer: embedRef, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" });
           });
           return out;
         } catch (e) { return []; }
@@ -563,14 +595,15 @@ async function loadResource(params) {
   // No 番号-search brief recovery: a missing brief falls back to the
   // site-name fallback below instead of blocking playback on search.
   if (!streams) streams = [];
+  const playRef = (entry && entry.referer) || lastEmbedReferer || link;
   const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
     .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
   const list = qualities.length ? qualities : streams;
   return list.map(function (u) {
     const q = qualityNum(u);
-    return { name: briefName || "123AV", url: u,
+    return { name: (briefName || "123AV") + " · " + streamHostTag(u), url: u,
       description: q ? q + "P" : "自动画质",
-      customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" };
+      customHeaders: { Referer: playRef, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" };
   });
 }
 
@@ -748,7 +781,7 @@ async function loadDetail(link) {
     backdropPaths: extra.backdropPaths.length ? extra.backdropPaths : (cover ? [cover] : []),
     description: description, mediaType: "movie",
     videoUrl: streams[0], playerType: "app",
-    customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] },
+    customHeaders: { Referer: lastEmbedReferer || link, "User-Agent": HEADERS["User-Agent"] },
     // One season per quality tier (same season/episode is deduped by Rex).
     episodeItems: (function () {
       const seen = {}, tiers = streams.filter(function (u) {
@@ -763,7 +796,7 @@ async function loadDetail(link) {
           title: q ? "正片 " + q + "P" : "正片",
           season: i + 1, episode: 1, videoUrl: u, playerType: "app",
           posterPath: cover, coverUrl: cover,
-          customHeaders: { Referer: link, "User-Agent": HEADERS["User-Agent"] }
+          customHeaders: { Referer: lastEmbedReferer || link, "User-Agent": HEADERS["User-Agent"] }
         };
       });
     })()
