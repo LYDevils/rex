@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.19",
+  version: "1.0.20",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -193,6 +193,24 @@ async function fixBrokenCovers(items) {
   return items;
 }
 
+// Lists no longer probe covers over the network (2026-12-29: ~50
+// probe requests per list competed with the list fetch itself and
+// helped time the entry out on device). Only a previously cached
+// explicit-404 verdict is applied, synchronously; the network probe
+// (fixBrokenCovers) now runs on detail related items only.
+function fixBrokenCoversCachedOnly(items) {
+  (items || []).forEach(function (it) {
+    if (it && it.posterPath && it.posterPath.indexOf("pix-cdn77") >= 0 &&
+        cover404Cached(it.posterPath.split("#")[0])) {
+      it.posterPath = BROKEN_COVER_FALLBACK;
+      it.coverUrl = BROKEN_COVER_FALLBACK;
+      it.backdropPath = BROKEN_COVER_FALLBACK;
+      it.backdropPaths = [BROKEN_COVER_FALLBACK];
+    }
+  });
+  return items;
+}
+
 function parseList(html) {
   const $ = Widget.html.load(html);
   const items = [];
@@ -243,8 +261,9 @@ var HEADERS = {
   "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"
 };
 
-async function fetchHtml(url) {
-  const r = await Widget.http.get(url, { headers: HEADERS });
+async function fetchHtml(url, timeoutMs) {
+  const job = Widget.http.get(url, { headers: HEADERS });
+  const r = timeoutMs ? await withTimeout(job, timeoutMs, "列表请求") : await job;
   return typeof r.data === "string" ? r.data : String(r.data || "");
 }
 
@@ -280,35 +299,45 @@ function filterValue(params) {
   return null;
 }
 function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
-// ~50 items per Rex page (2026-12-29): the site page size is not fixed
-// in code, so site page 1 is probed to size a fixed stride
-// (ceil(50/perPage), capped at 5 site pages; a single page already
-// >=50 keeps stride 1 and is never truncated). Rex page N merges site
-// pages (N-1)*stride+1 .. N*stride (fetched in parallel, deduped by
-// id/link), so paging never overlaps. Later pages failing/empty
-// degrade to what loaded; the first page of a batch failing, or Rex
-// page 1 parsing empty, throws instead of silently returning less.
+// 2026-12-29 regression fix (device: list 暂时无法加载 after the
+// ~50-item merge): extra merged pages raced the first page and the
+// whole list timed out. Now the batch's FIRST page is fetched ALONE
+// first with a 25s cap; extra pages only afterwards in parallel
+// with a 10s cap, degrading to nothing on timeout/failure (never
+// error the list). Site page 1 is probed to size a fixed stride
+// (ceil(50/perPage), capped at 3 site pages; a single page already
+// >=50 keeps stride 1, never truncated). Rex page N merges site
+// pages (N-1)*stride+1 .. N*stride, so paging never overlaps; for
+// Rex page >1 the probe is capped at 10s and the batch's first
+// page still gets the full 25s. Later pages failing/empty degrade
+// to what loaded; the batch's first page failing, or Rex page 1
+// parsing empty, throws instead of silently returning less.
+var LIST_FIRST_TIMEOUT_MS = 25000;
+var LIST_EXTRA_TIMEOUT_MS = 10000;
 async function fetchListPages(urlForPage, page, label) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
   let firstItems;
-  try { firstItems = parseList(await fetchHtml(urlForPage(1))); }
+  try { firstItems = parseList(await fetchHtml(urlForPage(1), page <= 1 ? LIST_FIRST_TIMEOUT_MS : LIST_EXTRA_TIMEOUT_MS)); }
   catch (e) {
-    throw new Error((label || "列表") + "第一页加载失败：" +
+    if (page <= 1) throw new Error((label || "列表") + "第一页加载失败：" +
       String(e && e.message || e));
+    firstItems = null; // probe failed: assume stride 2 below
   }
-  if (!firstItems.length) {
+  if (firstItems && !firstItems.length) {
     if (page <= 1) throw new Error((label || "列表") +
       "第一页没有解析到影片：" + urlForPage(1));
     return [];
   }
-  const stride = firstItems.length >= 50 ? 1 :
-    Math.min(5, Math.ceil(50 / firstItems.length));
+  const stride = !firstItems ? 2 :
+    firstItems.length >= 50 ? 1 :
+    Math.min(3, Math.ceil(50 / firstItems.length));
   const start = (page - 1) * stride + 1;
+  if (stride <= 1) return firstItems;
   const pages = [];
   for (let i = 0; i < stride; i++) pages.push(start + i);
   const results = await Promise.all(pages.map(async function (pg) {
     if (pg === 1) return firstItems;
-    try { return parseList(await fetchHtml(urlForPage(pg))); }
+    try { return parseList(await fetchHtml(urlForPage(pg), pg === start ? LIST_FIRST_TIMEOUT_MS : LIST_EXTRA_TIMEOUT_MS)); }
     catch (e) { return pg === start ? null : []; }
   }));
   if (!results[0]) throw new Error((label || "列表") +
@@ -328,7 +357,7 @@ async function fetchListPages(urlForPage, page, label) {
 
 async function loadFilterList(params) {
   const page = Number(params.page) || 1;
-  return fixBrokenCovers(await fetchListPages(
+  return fixBrokenCoversCachedOnly(await fetchListPages(
     function (pg) { return resolveFilterUrl(params, pg); },
     page, "该分类/作者页面"));
 }
@@ -362,7 +391,7 @@ function resolveFilterUrl(params, pageOverride) {
 async function loadCatalog(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
-  return fixBrokenCovers(await fetchListPages(
+  return fixBrokenCoversCachedOnly(await fetchListPages(
     function (pg) { return pageUrl(params.path, pg); }, page, "该分类"));
 }
 
@@ -387,11 +416,16 @@ function isEastAsianTitle(t) {
 }
 async function loadEastAsian(params, keywords) {
   const page = Number(params && params.page) || 1;
-  const lists = await Promise.all(keywords.map(function (k) {
-    return searchRawPage(k, page).catch(function () { return []; });
-  }));
+  // Keywords SEQUENTIALLY (first 25s cap, rest 10s), stopping once
+  // enough strong hits are in: parallel keyword searches saturated
+  // the source and the whole entry timed out on device.
   const seen = {}, strong = [], rest = [];
-  lists.forEach(function (list) {
+  for (let ki = 0; ki < keywords.length; ki++) {
+    if (strong.length >= 36) break;
+    let list = [];
+    try { list = await searchRawPage(keywords[ki], page,
+      ki === 0 ? LIST_FIRST_TIMEOUT_MS : LIST_EXTRA_TIMEOUT_MS); }
+    catch (e) { list = []; }
     (list || []).forEach(function (it) {
       const key = it.link || it.id;
       if (!key || seen[key]) return;
@@ -399,7 +433,7 @@ async function loadEastAsian(params, keywords) {
       if (isEastAsianTitle(it.title)) strong.push(it);
       else if (!/thai|vietnam|filipina|indian|arab|latina|ebony|blonde|african|brazilian/i.test(it.title || "")) rest.push(it);
     });
-  });
+  }
   const out = strong.length >= 6 ? strong : strong.concat(rest);
   if (!out.length && page <= 1) throw new Error("日韩/国产搜索没有解析到影片，请稍后重试");
   return out;
@@ -448,40 +482,33 @@ function searchKeyword(params) {
 async function load_kawakita_saika(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const page = Number(params.page) || 1;
-  // "Saika Kawakita" alone returned empty on device (entry showed
-  // 暂时无法加载): try name orders / pornstar page before giving up.
-  const keywords = ["Saika Kawakita", "Kawakita Saika", "Saika", "河北彩花"];
+  // Max 2 keyword searches (2026-12-29: the old 4-keyword serial
+  // chain plus pornstar page plus cover probes was ~23 requests and
+  // timed out on device), then straight to the Japanese category
+  // fallback so the entry loads instead of erroring.
+  const keywords = ["Saika Kawakita", "Kawakita Saika"];
   for (let i = 0; i < keywords.length; i++) {
     try {
       const kw = keywords[i];
       const items = await fetchListPages(
         function (pg) { return searchUrl(kw, pg); }, page, "河北彩花搜索");
-      if (items.length) return fixBrokenCovers(items);
+      if (items.length) return fixBrokenCoversCachedOnly(items);
     } catch (e) {}
   }
-  if (page === 1) {
-    try {
-      const items = await fetchListPages(function (pg) {
-        return BASE + "/pornstar/saika-kawakita/" + (pg > 1 ? "?page=" + pg : "");
-      }, 1, "河北彩花作者页");
-      if (items.length) return fixBrokenCovers(items);
-    } catch (e) {}
-  }
-  // Site appears to carry none of her videos; fall back to the Japanese
-  // category so the entry loads instead of erroring on the home screen.
   return loadCatalog(Object.assign({}, params, { path: "/category/japanese/" }));
 }
 
 // One site page only; loadEastAsian aggregates 4 keywords itself.
-async function searchRawPage(kw, page) {
-  return fixBrokenCovers(parseList(await fetchHtml(searchUrl(kw, page))));
+async function searchRawPage(kw, page, timeoutMs) {
+  return fixBrokenCoversCachedOnly(parseList(
+    await fetchHtml(searchUrl(kw, page), timeoutMs || LIST_EXTRA_TIMEOUT_MS)));
 }
 async function search(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
   const kw = searchKeyword(params);
   if (!kw) return [];
   const page = Number(params.page) || 1;
-  return fixBrokenCovers(await fetchListPages(
+  return fixBrokenCoversCachedOnly(await fetchListPages(
     function (pg) { return searchUrl(kw, pg); }, page, "搜索"));
 }
 

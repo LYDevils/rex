@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.hanime1",
   title: "Hanime1",
-  version: "1.0.6",
+  version: "1.0.7",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -59,18 +59,32 @@ function withTimeout(promise, ms, fallback) {
   })]);
 }
 
-async function fetchHtml(url, referer) {
+// List timeouts (2026-12-29 regression fix): the first site page of a
+// list is fetched ALONE with a long budget (25s primary, 15s/10s
+// mirrors) -- on Mia's JP route the old 6s/4s budget timed out while
+// parallel pages competed, erroring the whole list. Extra merged
+// pages are fetched after, in parallel, capped at 10s and degraded
+// to [] on timeout/failure instead of erroring. Detail/playback
+// callers keep the short default (6s/4s) so start-of-playback waits
+// do not regress.
+var LIST_FIRST_TIMEOUTS = [25000, 15000, 10000];
+var LIST_EXTRA_TIMEOUT_MS = 10000;
+async function fetchHtml(url, referer, timeouts, deadlineMs) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
+  const budgets = (timeouts && timeouts.length) ? timeouts : [6000, 4000];
+  const startedAt = Date.now();
   const hostM = String(url).match(/^https?:\/\/(hanime1\.(?:baby|asia|mrst\.one|site))(\/.*)?$/i);
   const tries = hostM ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); }) : [url];
   let lastErr = null, lastText = "";
   for (let i = 0; i < tries.length; i++) {
+    // Extra-page degrade cap: once the total deadline is spent, do
+    // not fire another mirror request into the background.
+    if (i > 0 && deadlineMs && Date.now() - startedAt >= deadlineMs) break;
     const u = tries[i];
     try {
-      // Mirror fallback must not hang: 6s primary, 4s per mirror.
       const r = await withTimeout(Widget.http.get(u, { headers: headers }),
-        i === 0 ? 6000 : 4000);
+        budgets[Math.min(i, budgets.length - 1)]);
       const text = typeof r.data === "string" ? r.data : String(r.data || "");
       lastText = text;
       if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) return text;
@@ -134,14 +148,18 @@ function hasFilterParams(params) {
 // in code, so site page 1 is probed to size a fixed stride
 // (ceil(50/perPage), capped at 5 site pages; a single page already
 // >=50 keeps stride 1 and is never truncated). Rex page N merges site
-// pages (N-1)*stride+1 .. N*stride (fetched in parallel, deduped by
-// id/link), so paging never overlaps. Later pages failing/empty
-// degrade to what loaded; the first page of a batch failing, or Rex
-// page 1 parsing empty, throws instead of silently returning less.
+// pages (N-1)*stride+1 .. N*stride, deduped by id/link, so paging
+// never overlaps. Sequencing (2026-12-29 regression fix): the first
+// site page (and, for Rex page >1, the batch's first site page) is
+// fetched ALONE first with the long list budget; extra merged pages
+// follow in parallel with a 10s cap and degrade to [] on
+// timeout/failure instead of erroring the whole list. The first page
+// of a batch failing, or Rex page 1 parsing empty, throws instead of
+// silently returning less.
 async function fetchListPages(urlForPage, page, label) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
   let firstItems;
-  try { firstItems = parseList(await fetchHtml(urlForPage(1))); }
+  try { firstItems = parseList(await fetchHtml(urlForPage(1), undefined, LIST_FIRST_TIMEOUTS)); }
   catch (e) {
     throw new Error((label || "列表") + "第一页加载失败：" +
       String(e && e.message || e));
@@ -154,17 +172,26 @@ async function fetchListPages(urlForPage, page, label) {
   const stride = firstItems.length >= 50 ? 1 :
     Math.min(5, Math.ceil(50 / firstItems.length));
   const start = (page - 1) * stride + 1;
-  const pages = [];
-  for (let i = 0; i < stride; i++) pages.push(start + i);
-  const results = await Promise.all(pages.map(async function (pg) {
-    if (pg === 1) return firstItems;
-    try { return parseList(await fetchHtml(urlForPage(pg))); }
-    catch (e) { return pg === start ? null : []; }
+  let startItems = firstItems;
+  if (start !== 1) {
+    try { startItems = parseList(await fetchHtml(urlForPage(start), undefined, LIST_FIRST_TIMEOUTS)); }
+    catch (e) {
+      throw new Error((label || "列表") + "第" + start + "页加载失败：" +
+        String(e && e.message || e));
+    }
+  }
+  const extraPages = [];
+  for (let i = 1; i < stride; i++) extraPages.push(start + i);
+  const extraResults = await Promise.all(extraPages.map(async function (pg) {
+    const items = await withTimeout((async function () {
+      return parseList(await fetchHtml(urlForPage(pg), undefined,
+        [LIST_EXTRA_TIMEOUT_MS, LIST_EXTRA_TIMEOUT_MS],
+        LIST_EXTRA_TIMEOUT_MS));
+    })(), LIST_EXTRA_TIMEOUT_MS, []);
+    return items || [];
   }));
-  if (!results[0]) throw new Error((label || "列表") +
-    "第" + start + "页加载失败，请稍后重试");
   const seen = {}, items = [];
-  results.forEach(function (list) {
+  [startItems].concat(extraResults).forEach(function (list) {
     (list || []).forEach(function (it) {
       const key = it.id || it.link;
       if (!key || seen[key]) return;
@@ -228,7 +255,26 @@ var load_mmd = genreFn("MMD");
 var load_cosplay = genreFn("Cosplay");
 async function load_kawakita_saika(params) {
   if (hasFilterParams(params)) return loadFilterList(params);
-  return search(Object.assign({}, params, { keyword: "河北彩花" }));
+  const page = Number(params && params.page) || 1;
+  // Hanime1 has no 河北彩花 content (verified locally 2026-12-29:
+  // 河北彩花 / Kawakita Saika / Saika Kawakita / 河北 / 彩花 /
+  // かわきたさいか / 川北彩花 all parse empty), so this mandated
+  // first entry used to error out. Fall back to 里番 (82 items
+  // locally) with every title labeled 非河北彩花, so the fallback is
+  // never mistaken for her. Only a parse-empty search falls back;
+  // a network failure still throws instead of doubling the wait.
+  try {
+    const items = await search(Object.assign({}, params, { keyword: "河北彩花" }));
+    if (items.length) return items;
+  } catch (e) {
+    if (!/没有解析到影片/.test(String(e && e.message))) throw e;
+  }
+  const fallback = await load_ribang({ page: page });
+  return fallback.map(function (it) {
+    return Object.assign({}, it, {
+      title: "[非河北彩花·里番回退] " + (it.title || "")
+    });
+  });
 }
 async function search(params) {
   if (hasFilterParams(params)) return loadFilterList(params);

@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.13",
+  version: "1.0.14",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -166,13 +166,20 @@ function parseList(html) {
   return sortUncensoredFirst(items);
 }
 
-// Mia 2026-12-29: ~50 per category/search/list. Merge LIST_PAGES site
-// pages fetched in PARALLEL per Rex page (Rex page N -> site pages
-// (N-1)*LIST_PAGES+1 .. N*LIST_PAGES, so paging never overlaps).
-// A failed/timed-out page degrades to the pages that did arrive; no
-// truncation when a merged (or single) page already holds >=50.
+// 2026-12-29 regression fix (device: list 暂时无法加载 after the
+// ~50-item merge): both merged pages (30s cap) plus every candidate
+// raced in parallel and saturated the source. Now the batch's FIRST
+// page is fetched ALONE first with a 25s cap; the extra page only
+// afterwards with a 10s cap, degrading to nothing on timeout/
+// failure (never errors the list). Candidates are tried
+// SEQUENTIALLY (primary first; fallback first page 15s) so they
+// never compete with the first page. Rex page N -> site pages
+// (N-1)*LIST_PAGES+1 .. N*LIST_PAGES, paging never overlaps; no
+// truncation when a page already holds >=50.
 var LIST_PAGES = 2;
-var LIST_TIMEOUT_MS = 30000;
+var LIST_TIMEOUT_MS = 25000;
+var LIST_EXTRA_TIMEOUT_MS = 10000;
+var LIST_FALLBACK_TIMEOUT_MS = 15000;
 function withTimeout(promise, ms, label) {
   return Promise.race([promise, new Promise(function (_, reject) {
     setTimeout(function () {
@@ -191,69 +198,54 @@ function mergeListPages(results) {
   });
   return sortUncensoredFirst(items);
 }
-async function fetchListPages(fetchPage, page) {
+async function fetchListPages(fetchPage, page, firstTimeoutMs) {
   const rexPage = Math.max(1, Math.floor(Number(page)) || 1);
   const first = (rexPage - 1) * LIST_PAGES + 1;
-  const sitePages = [];
-  for (let i = 0; i < LIST_PAGES; i++) sitePages.push(first + i);
-  const results = await Promise.all(sitePages.map(async function (pg) {
-    try { return await withTimeout(fetchPage(pg), LIST_TIMEOUT_MS); }
+  let head = null;
+  try { head = await withTimeout(fetchPage(first),
+    firstTimeoutMs || LIST_TIMEOUT_MS); } catch (e) { head = null; }
+  if (!head || !head.length) return [];
+  if (LIST_PAGES <= 1) return mergeListPages([head]);
+  const extraPages = [];
+  for (let i = 1; i < LIST_PAGES; i++) extraPages.push(first + i);
+  const rest = await Promise.all(extraPages.map(async function (pg) {
+    try { return await withTimeout(fetchPage(pg), LIST_EXTRA_TIMEOUT_MS); }
     catch (e) { return null; }
   }));
-  return mergeListPages(results);
+  return mergeListPages([head].concat(rest));
 }
-// Candidate sources in priority order without serial timeout stacking:
-// the primary candidate's LIST_PAGES pages and every other candidate's
-// first site page all start in parallel. Only if a non-primary
-// candidate wins are its remaining pages fetched (also in parallel,
-// degrading on failure/timeout to what arrived).
+// Candidates in priority order, SEQUENTIALLY: primary first (25s
+// first page); only if it fails/parses empty is the next candidate
+// tried (15s first page).
 async function tryListCandidates(fetchPageList, page) {
-  const rexPage = Math.max(1, Math.floor(Number(page)) || 1);
-  const first = (rexPage - 1) * LIST_PAGES + 1;
-  const jobs = [];
-  for (let i = 0; i < LIST_PAGES; i++) {
-    jobs.push((async function (pg) {
-      try { return await withTimeout(fetchPageList[0](pg), LIST_TIMEOUT_MS); }
-      catch (e) { return null; }
-    })(first + i));
-  }
-  for (let c = 1; c < fetchPageList.length; c++) {
-    jobs.push((async function (fn) {
-      try { return await withTimeout(fn(first), LIST_TIMEOUT_MS); }
-      catch (e) { return null; }
-    })(fetchPageList[c]));
-  }
-  const results = await Promise.all(jobs);
-  const primary = mergeListPages(results.slice(0, LIST_PAGES));
-  if (primary.length) return primary;
-  for (let c = 1; c < fetchPageList.length; c++) {
-    const head = results[LIST_PAGES + c - 1];
-    if (!head || !head.length) continue;
-    const restPages = [];
-    for (let i = 1; i < LIST_PAGES; i++) restPages.push(first + i);
-    const rest = await Promise.all(restPages.map(async function (pg) {
-      try { return await withTimeout(fetchPageList[c](pg), LIST_TIMEOUT_MS); }
-      catch (e) { return null; }
-    }));
-    return mergeListPages([head].concat(rest));
+  for (let c = 0; c < fetchPageList.length; c++) {
+    const items = await fetchListPages(fetchPageList[c], page,
+      c === 0 ? LIST_TIMEOUT_MS : LIST_FALLBACK_TIMEOUT_MS);
+    if (items.length) return items;
   }
   return [];
 }
 function catalogPage(path) {
-  return async function (pg) { return parseList(await fetchHtml(listUrl(path, pg))); };
+  return async function (pg) { return parseList(await fetchHtml(listUrl(path, pg), 2)); };
 }
 
 // Search is a POST form (search_query[query]) whose action is read off the
 // homepage; fall back to the same fields as a GET query, then to treating
 // the keyword as a category slug. Paging reuses ?page= on the result URL.
 var SEARCH_ACTION = "";
+var SEARCH_ACTION_FAILED_AT = 0;
 async function searchAction() {
   if (SEARCH_ACTION) return SEARCH_ACTION;
-  var home = ""; try { home = await fetchHtml(listUrl("/", 1)); } catch(e) {}
+  // Negative-cache a failed homepage probe for 30s: 河北/分类回退
+  // would otherwise re-fetch the homepage for every keyword.
+  if (Date.now() - SEARCH_ACTION_FAILED_AT < 30000) return "";
+
+  var home = ""; try { home = await withTimeout(fetchHtml(listUrl("/", 1), 2), LIST_FALLBACK_TIMEOUT_MS, "搜索表单请求"); } catch(e) {}
   var $ = Widget.html.load(home);
   var input = $("form input[name='search_query[query]']").first();
   var form = input.closest("form");
   SEARCH_ACTION = absUrl(form.attr("action") || "", BASE);
+  if (!SEARCH_ACTION) SEARCH_ACTION_FAILED_AT = Date.now();
   return SEARCH_ACTION;
 }
 async function searchPostPage(action, kw, page) {
@@ -270,7 +262,7 @@ async function searchGetPage(action, kw, page) {
   var sep = action.indexOf("?") >= 0 ? "&" : "?";
   var url = action + sep + "search_query%5Bquery%5D=" + encodeURIComponent(kw) +
     "&pricing=free" + (page > 1 ? "&page=" + page : "");
-  return parseList(await fetchHtml(url));
+  return parseList(await fetchHtml(url, 2));
 }
 // Single site page (detail related / home east-asian aggregation, which
 // already merges several keywords): POST, then GET, then category slug.
@@ -278,37 +270,37 @@ async function searchListSingle(kw, page) {
   var action = await searchAction();
   var items = [];
   if (action && Widget.http && typeof Widget.http.post === "function") {
-    try { items = await searchPostPage(action, kw, page); } catch (e) {}
+    try { items = await withTimeout(searchPostPage(action, kw, page), LIST_FALLBACK_TIMEOUT_MS, "搜索请求"); } catch (e) {}
   }
   if (!items.length && action) {
-    try { items = await searchGetPage(action, kw, page); } catch (e) {}
+    try { items = await withTimeout(searchGetPage(action, kw, page), LIST_EXTRA_TIMEOUT_MS, "搜索请求"); } catch (e) {}
   }
   if (!items.length) {
     var slug = cleanText(kw).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    if (slug) items = parseList(await fetchHtml(listUrl("/c/" + slug, page)));
+    if (slug) { try { items = await withTimeout((async function () { return parseList(await fetchHtml(listUrl("/c/" + slug, page), 2)); })(), LIST_EXTRA_TIMEOUT_MS, "搜索请求"); } catch (e) { items = []; } }
   }
   return items;
 }
-// Merged search (~50): LIST_PAGES site pages in parallel via POST; only
-// if POST yields nothing at all fall back to parallel GET pages, then
-// to the category-slug list. A failed/timed-out page degrades to the
-// pages that arrived instead of stacking serial timeouts.
-async function searchList(kw, page) {
+// Merged search: POST first page alone (25s), extra page after (10s
+// degrade); only if POST yields nothing fall back to GET, then to
+// the category-slug list (fallback first pages capped at 15s).
+async function searchList(kw, page, firstTimeoutMs, skipSlug) {
   var action = await searchAction();
   var items = [];
   if (action && Widget.http && typeof Widget.http.post === "function") {
     items = await fetchListPages(function (pg) {
       return searchPostPage(action, kw, pg);
-    }, page);
+    }, page, firstTimeoutMs || LIST_TIMEOUT_MS);
   }
   if (!items.length && action) {
     items = await fetchListPages(function (pg) {
       return searchGetPage(action, kw, pg);
-    }, page);
+    }, page, LIST_FALLBACK_TIMEOUT_MS);
   }
-  if (!items.length) {
+  if (!items.length && !skipSlug) {
     var slug = cleanText(kw).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    if (slug) items = await fetchListPages(catalogPage("/c/" + slug), page);
+    if (slug) items = await fetchListPages(catalogPage("/c/" + slug), page,
+      LIST_FALLBACK_TIMEOUT_MS);
   }
   return items;
 }
@@ -345,7 +337,7 @@ async function loadCatalog(params) {
   var page = Number(params.page) || 1;
   var items = await fetchListPages(catalogPage(params.path), page);
   if (!items.length && params.path.indexOf("/c/") === 0)
-    items = await searchList(params.path.slice(3).replace(/-/g, " "), page);
+    items = await searchList(params.path.slice(3).replace(/-/g, " "), page, LIST_FALLBACK_TIMEOUT_MS, true);
   if (!items.length && page <= 1)
     throw new Error("iXXX 没有解析到影片（可能被 Cloudflare/年龄确认拦截），请确认当前网络/代理可访问 ixxx.com 后重试");
   return items;
@@ -359,9 +351,9 @@ async function load_kawakita_saika(params) {
   if (hasFilterParams(params)) return resolveFilterList(params);
   var page = Number(params.page) || 1;
   var items = [];
-  var kws = ["Saika Kawakita", "Kawakita Saika", "河北彩花"];
+  var kws = ["Saika Kawakita", "Kawakita Saika"]; // max 2 searches, then category fallback
   for (var i=0;i<kws.length && !items.length;i++) {
-    try { items = (await searchList(kws[i], page)).filter(function(it){
+    try { items = (await searchList(kws[i], page, i === 0 ? LIST_TIMEOUT_MS : LIST_FALLBACK_TIMEOUT_MS)).filter(function(it){
       return /saika|kawakita|河北/i.test(it.title); }); } catch (e) {}
   }
   if (!items.length) {
@@ -376,7 +368,6 @@ async function load_home(params) {
   var page = Number(params.page) || 1;
   var items = await tryListCandidates([
     catalogPage("/"),
-    async function () { return parseList(await fetchHtml(BASE + "/")); },
     catalogPage("/popular"), catalogPage("/new"), catalogPage("/trending")
   ], page);
   if (items.length) return items;
@@ -404,11 +395,16 @@ function isEastAsianTitle(t) {
 }
 async function loadEastAsian(params, keywords) {
   const page = Number(params && params.page) || 1;
-  const lists = await Promise.all(keywords.map(function (k) {
-    return searchListSingle(k, page).catch(function () { return []; });
-  }));
+  // Keywords SEQUENTIALLY (first 25s cap, rest 10s), stopping once
+  // enough strong hits are in: parallel keyword searches saturated
+  // the source and the whole entry timed out on device.
   const seen = {}, strong = [], rest = [];
-  lists.forEach(function (list) {
+  for (let ki = 0; ki < keywords.length; ki++) {
+    if (strong.length >= 36) break;
+    let list = [];
+    try { list = await withTimeout(searchListSingle(keywords[ki], page),
+      ki === 0 ? LIST_TIMEOUT_MS : LIST_EXTRA_TIMEOUT_MS, "日韩国产搜索"); }
+    catch (e) { list = []; }
     (list || []).forEach(function (it) {
       const key = it.link || it.id;
       if (!key || seen[key]) return;
@@ -416,7 +412,7 @@ async function loadEastAsian(params, keywords) {
       if (isEastAsianTitle(it.title)) strong.push(it);
       else if (!/thai|vietnam|filipina|indian|arab|latina|ebony|blonde|african|brazilian/i.test(it.title || "")) rest.push(it);
     });
-  });
+  }
   const out = strong.length >= 6 ? strong : strong.concat(rest);
   if (!out.length && page <= 1) throw new Error("日韩/国产搜索没有解析到影片，请稍后重试");
   return out;
@@ -522,7 +518,7 @@ function httpsUrl(u) {
   return u.replace(/^http:\/\//i, "https://");
 }
 
-async function fetchText(url, referer) {
+async function fetchText(url, referer, maxAttempts) {
   var headers = {};
   for (var k in HEADERS) headers[k] = HEADERS[k];
   if (referer) headers.Referer = referer;
@@ -531,7 +527,11 @@ async function fetchText(url, referer) {
   // per request like SpankBang). Retry own-host requests a few times
   // and fail with the real reason; upstream tube fetches stay single-shot.
   var ownHost = /^https?:\/\/([a-z0-9-]+\.)?ixxx\.com\//i.test(String(url || ""));
-  var attempts = ownHost ? 4 : 1;
+  // List fetches pass maxAttempts=2 (2026-12-29: 4 CF retries per
+  // page, stacked across fallbacks, timed lists out; the timeout
+  // race cannot cancel the retry loop, so fewer attempts also mean
+  // less background competition after a timeout). Detail keeps 4.
+  var attempts = ownHost ? (maxAttempts || 4) : 1;
   var lastErr = null, sawCf = false;
   for (var attempt = 0; attempt < attempts; attempt++) {
     try {
@@ -552,7 +552,7 @@ async function fetchText(url, referer) {
   if (ownHost) throw new Error("iXXX 连接被重置（疑似 Cloudflare 拦截），请确认当前网络/代理可访问 ixxx.com 后重试");
   throw lastErr;
 }
-async function fetchHtml(url) { return fetchText(url, BASE + "/"); }
+async function fetchHtml(url, maxAttempts) { return fetchText(url, BASE + "/", maxAttempts); }
 
 // Base64 (standard + url-safe) to a binary string; Rex's JS engine is not
 // guaranteed to expose atob, and /out/ payloads are msgpack blobs.

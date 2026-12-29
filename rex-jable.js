@@ -4,7 +4,7 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.20",
+  version: "1.0.21",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -35,6 +35,9 @@ var WidgetMetadata = {
 
 var BASE = "https://jable.space";
 var MIRRORS = ["jable.space", "jable.tv"];
+// Sticky mirror: once a mirror answers, later pages go straight to
+// it instead of re-trying a blocked/slow main host on every page.
+var lastGoodMirror = "";
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36",
   "Accept-Language": "zh-CN,zh;q=0.9"
@@ -56,24 +59,33 @@ function withTimeout(promise, ms, fallback) {
     .catch(function () { return fallback; });
 }
 // A hung request must not block a fallback mirror / next candidate
-// forever; 8s is generous for a page fetch, then move on.
+// forever. fetchHtml's timeoutMs is the TOTAL budget across mirror
+// tries (default 8s): list first page 25s, extra pages 10s, detail
+// 15s. Mirrors are tried sequentially, main first, fallback only on
+// failure / CF page -- never in parallel.
 function httpGetTimeout(url, headers, ms) {
   return raceTimeout(Widget.http.get(url, { headers: headers }), ms || 8000);
 }
 
-async function fetchHtml(url, referer) {
+async function fetchHtml(url, referer, timeoutMs) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
   // Mirror fallback (123AV pattern): jable.space first, jable.tv second;
   // CF interstitial / 403 / empty page on one mirror tries the next.
   const hostM = String(url).match(/^https?:\/\/(jable\.space|jable\.tv)(\/.*)?$/i);
+  const hosts = (lastGoodMirror && MIRRORS.indexOf(lastGoodMirror) >= 0)
+    ? [lastGoodMirror].concat(MIRRORS.filter(function (h) { return h !== lastGoodMirror; }))
+    : MIRRORS;
   const tries = hostM
-    ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); })
+    ? hosts.map(function (h) { return "https://" + h + (hostM[2] || "/"); })
     : [url];
   let lastErr = null;
+  const deadline = Date.now() + (timeoutMs || 8000);
   for (const u of tries) {
+    const remain = deadline - Date.now();
+    if (remain <= 0) break;
     try {
-      const r = await httpGetTimeout(u, headers);
+      const r = await httpGetTimeout(u, headers, remain);
       const html = typeof r.data === "string" ? r.data : String(r.data || "");
       if (html.length > 500 &&
           !/<title>\s*(Just a moment|Attention Required)/i.test(html.slice(0, 8000))) {
@@ -81,6 +93,7 @@ async function fetchHtml(url, referer) {
         // (video-img-box -> jable_space-video-img-box), so the jable.tv
         // selectors match nothing and lists come back empty. Strip the
         // prefix to normalize both mirrors to the same markup.
+        if (hostM) lastGoodMirror = (u.match(/^https?:\/\/([^/]+)/) || [])[1] || lastGoodMirror;
         return html.replace(/jable_space-/g, "");
       }
       lastErr = new Error(CF_MSG);
@@ -134,7 +147,7 @@ function parseList(html) {
 
 // ~50 items per Rex page (2026-12-29): site lists hold 24 per page
 // (verified locally), so each Rex page merges LIST_PAGES=2 site
-// pages fetched in parallel (Rex page N -> site pages 2N-1, 2N, no
+// pages (Rex page N -> site pages 2N-1, 2N, no
 // overlap when paging), deduped by id/link, never truncated, then
 // uncensored-first across the merged batch. Later pages
 // failing/empty (end of list, incl. 404) degrade to what loaded;
@@ -146,21 +159,29 @@ async function fetchListPages(urlForPage, page, stride) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
   stride = Math.max(1, Math.floor(Number(stride)) || LIST_PAGES);
   const first = (page - 1) * stride + 1;
-  const sitePages = [];
-  for (let i = 0; i < stride; i++) sitePages.push(first + i);
-  let firstErr = null;
-  const results = await Promise.all(sitePages.map(async function (pg) {
-    try { return parseList(await fetchHtml(urlForPage(pg))); }
-    catch (e) { if (pg === first) firstErr = e; return null; }
-  }));
-  if (firstErr) {
-    if (page > 1 && /404/.test(String(firstErr && firstErr.message))) return [];
-    throw firstErr;
+  // Regression fix 2026-12-29: fetch the first site page ALONE with a
+  // 25s budget so it never competes for bandwidth with the extra
+  // pages on a slow node (parallel big pages + 8s timeout made the
+  // first page time out and the whole list error on device). Only
+  // after it succeeds do the extra pages go parallel, 10s each,
+  // degrading to fewer items on failure instead of erroring.
+  let firstList;
+  try { firstList = parseList(await fetchHtml(urlForPage(first), null, 25000)); }
+  catch (e) {
+    if (page > 1 && /404/.test(String(e && e.message))) return [];
+    throw e;
   }
-  if (!results[0] || !results[0].length) {
+  if (!firstList || !firstList.length) {
     if (page > 1) return [];
-    throw new Error("列表第一页没有解析到影片：" + urlForPage(1));
+    throw new Error("列表第一页没有解析到影片：" + urlForPage(first));
   }
+  const extraPages = [];
+  for (let i = 1; i < stride; i++) extraPages.push(first + i);
+  const extraResults = await Promise.all(extraPages.map(async function (pg) {
+    try { return parseList(await fetchHtml(urlForPage(pg), null, 10000)); }
+    catch (e) { return null; }
+  }));
+  const results = [firstList].concat(extraResults);
   const seen = {}, items = [];
   results.forEach(function (list) {
     (list || []).forEach(function (it) {
@@ -451,7 +472,7 @@ async function loadResource(params) {
   // Streams in hand but brief missing: play now, no detail refetch.
   if (isDetail && !streams) {
     try {
-      const dHtml = await fetchHtml(link);
+      const dHtml = await fetchHtml(link, null, 15000);
       if (!streams) streams = extractStreams(dHtml);
       if (!briefName) briefName = briefFromHtml(dHtml,
         (link.match(/\/videos\/([^\/]+)/) || [])[1] || "");
@@ -665,7 +686,7 @@ async function loadDetail(link) {
       }),
       childItems: children, relatedItems: children };
   }
-  const html = await fetchHtml(link);
+  const html = await fetchHtml(link, null, 15000);
   const $ = Widget.html.load(html);
   const slug = (link.match(/\/videos\/([^\/]+)/) || [])[1] || link;
   const title = ($("meta[property='og:title']").attr("content") ||

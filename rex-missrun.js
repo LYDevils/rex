@@ -9,7 +9,7 @@
 var WidgetMetadata = {
   id: "com.mia.missrun",
   title: "MissRun",
-  version: "1.0.7",
+  version: "1.0.8",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -55,18 +55,32 @@ function withTimeout(promise, ms, fallback) {
   })]);
 }
 
-async function fetchHtml(url, referer) {
+// List timeouts (2026-12-29 regression fix): the first site page of a
+// list is fetched ALONE with a long budget (25s primary, 15s/10s
+// mirrors) -- on Mia's JP route the old 6s/4s budget timed out while
+// parallel pages competed, erroring the whole list. Extra merged
+// pages are fetched after, in parallel, capped at 10s and degraded
+// to [] on timeout/failure instead of erroring. Detail/playback
+// callers keep the short default (6s/4s) so start-of-playback waits
+// do not regress.
+var LIST_FIRST_TIMEOUTS = [25000, 15000, 10000];
+var LIST_EXTRA_TIMEOUT_MS = 10000;
+async function fetchHtml(url, referer, timeouts, deadlineMs) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
+  const budgets = (timeouts && timeouts.length) ? timeouts : [6000, 4000];
+  const startedAt = Date.now();
   const hostM = String(url).match(/^https?:\/\/(missrun\.mrst\.one|run\.missav\.fans)(\/.*)?$/i);
   const tries = hostM ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); }) : [url];
   let lastErr = null, lastText = "";
   for (let i = 0; i < tries.length; i++) {
+    // Extra-page degrade cap: once the total deadline is spent, do
+    // not fire another mirror request into the background.
+    if (i > 0 && deadlineMs && Date.now() - startedAt >= deadlineMs) break;
     const u = tries[i];
     try {
-      // Mirror fallback must not hang: 6s primary, 4s per mirror.
       const r = await withTimeout(Widget.http.get(u, { headers: headers }),
-        i === 0 ? 6000 : 4000);
+        budgets[Math.min(i, budgets.length - 1)]);
       const text = typeof r.data === "string" ? r.data : String(r.data || "");
       lastText = text;
       if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) return text;
@@ -136,36 +150,44 @@ function labelVersions(items) {
 
 // ~50 items per Rex page (2026-12-29, verified locally): site lists
 // hold 24 per page, so each Rex page merges LIST_PAGES=2 site pages
-// fetched in parallel (Rex page N -> site pages 2N-1, 2N, no overlap
-// when paging), deduped by id/link, never truncated. Pagination is
-// path-based /page-N (the old ?page=N was ignored by the site, so
-// every Rex page repeated page 1). Later pages failing/empty (end
-// of list; this host intermittently 503s) degrade to what loaded;
-// the first page of a batch failing, or Rex page 1 parsing empty,
-// throws explicitly. Rex page >1 with an empty/404 first site page
-// is end-of-list ([]).
+// (Rex page N -> site pages 2N-1, 2N, no overlap when paging),
+// deduped by id/link, never truncated. Pagination is path-based
+// /page-N (the old ?page=N was ignored by the site, so every Rex page
+// repeated page 1). The batch's first site page is fetched alone
+// first (LIST_FIRST_TIMEOUTS); extra pages follow in parallel with a
+// 10s cap and degrade to [] on timeout/failure (end of list; this
+// host intermittently 503s) instead of erroring the whole list. The
+// first page failing, or Rex page 1 parsing empty, throws explicitly.
+// Rex page >1 with an empty/404 first site page is end-of-list ([]).
 var LIST_PAGES = 2;
 async function fetchListPages(urlForPage, page, stride) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
   stride = Math.max(1, Math.floor(Number(stride)) || LIST_PAGES);
   const first = (page - 1) * stride + 1;
-  const sitePages = [];
-  for (let i = 0; i < stride; i++) sitePages.push(first + i);
-  let firstErr = null;
-  const results = await Promise.all(sitePages.map(async function (pg) {
-    try { return parseList(await fetchHtml(urlForPage(pg))); }
-    catch (e) { if (pg === first) firstErr = e; return null; }
-  }));
-  if (firstErr) {
-    if (page > 1 && /404/.test(String(firstErr && firstErr.message))) return [];
-    throw firstErr;
+  let firstItems;
+  try {
+    firstItems = parseList(await fetchHtml(urlForPage(first), undefined,
+      LIST_FIRST_TIMEOUTS));
+  } catch (e) {
+    if (page > 1 && /404/.test(String(e && e.message))) return [];
+    throw e;
   }
-  if (!results[0] || !results[0].length) {
+  if (!firstItems.length) {
     if (page > 1) return [];
-    throw new Error("列表第一页没有解析到影片：" + urlForPage(1));
+    throw new Error("列表第一页没有解析到影片：" + urlForPage(first));
   }
+  const extraPages = [];
+  for (let i = 1; i < stride; i++) extraPages.push(first + i);
+  const extraResults = await Promise.all(extraPages.map(async function (pg) {
+    const items = await withTimeout((async function () {
+      return parseList(await fetchHtml(urlForPage(pg), undefined,
+        [LIST_EXTRA_TIMEOUT_MS, LIST_EXTRA_TIMEOUT_MS],
+        LIST_EXTRA_TIMEOUT_MS));
+    })(), LIST_EXTRA_TIMEOUT_MS, []);
+    return items || [];
+  }));
   const seen = {}, items = [];
-  results.forEach(function (list) {
+  [firstItems].concat(extraResults).forEach(function (list) {
     (list || []).forEach(function (it) {
       const key = String(it.id || it.link || "").toLowerCase();
       if (!key || seen[key]) return;

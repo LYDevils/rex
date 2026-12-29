@@ -12,7 +12,7 @@
 var WidgetMetadata = {
   id: "com.mia.rouvideo",
   title: "RouVideo 肉视频",
-  version: "1.0.6",
+  version: "1.0.7",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -131,8 +131,11 @@ function withTimeout(promise, ms, fallback) {
   })]);
 }
 
-async function fetchHtml(url) {
-  const r = await withTimeout(Widget.http.get(url, { headers: HEADERS }), 10000);
+async function fetchHtml(url, timeoutMs) {
+  // Default 10s (detail); list first page passes 25s, extra pages
+  // 10s degrade (see fetchListPages).
+  const r = await withTimeout(Widget.http.get(url, { headers: HEADERS }),
+    timeoutMs || 10000);
   return typeof r.data === "string" ? r.data : String(r.data || "");
 }
 
@@ -168,35 +171,45 @@ function filterValue(params) {
   return null;
 }
 function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
-// ~50 items per Rex page (2026-12-29): the site page size is not fixed
-// in code, so site page 1 is probed to size a fixed stride
-// (ceil(50/perPage), capped at 5 site pages; a single page already
-// >=50 keeps stride 1 and is never truncated). Rex page N merges site
-// pages (N-1)*stride+1 .. N*stride (fetched in parallel, deduped by
-// id/link), so paging never overlaps. Later pages failing/empty
-// degrade to what loaded; the first page of a batch failing, or Rex
-// page 1 parsing empty, throws instead of silently returning less.
+// 2026-12-29 regression fix (device: list 暂时无法加载 after the
+// ~50-item merge): extra merged pages raced the first page and the
+// whole list timed out. Now the batch's FIRST page is fetched ALONE
+// first with a 25s cap; extra pages only afterwards in parallel
+// with a 10s cap, degrading to nothing on timeout/failure (never
+// error the list). Site page 1 is probed to size a fixed stride
+// (ceil(50/perPage), capped at 3 site pages; a single page already
+// >=50 keeps stride 1, never truncated). Rex page N merges site
+// pages (N-1)*stride+1 .. N*stride, so paging never overlaps; for
+// Rex page >1 the probe is capped at 10s and the batch's first
+// page still gets the full 25s. Later pages failing/empty degrade
+// to what loaded; the batch's first page failing, or Rex page 1
+// parsing empty, throws instead of silently returning less.
+var LIST_FIRST_TIMEOUT_MS = 25000;
+var LIST_EXTRA_TIMEOUT_MS = 10000;
 async function fetchListPages(urlForPage, page, label) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
   let firstItems;
-  try { firstItems = parseList(await fetchHtml(urlForPage(1))); }
+  try { firstItems = parseList(await fetchHtml(urlForPage(1), page <= 1 ? LIST_FIRST_TIMEOUT_MS : LIST_EXTRA_TIMEOUT_MS)); }
   catch (e) {
-    throw new Error((label || "列表") + "第一页加载失败：" +
+    if (page <= 1) throw new Error((label || "列表") + "第一页加载失败：" +
       String(e && e.message || e));
+    firstItems = null; // probe failed: assume stride 2 below
   }
-  if (!firstItems.length) {
+  if (firstItems && !firstItems.length) {
     if (page <= 1) throw new Error((label || "列表") +
       "第一页没有解析到影片：" + urlForPage(1));
     return [];
   }
-  const stride = firstItems.length >= 50 ? 1 :
-    Math.min(5, Math.ceil(50 / firstItems.length));
+  const stride = !firstItems ? 2 :
+    firstItems.length >= 50 ? 1 :
+    Math.min(3, Math.ceil(50 / firstItems.length));
   const start = (page - 1) * stride + 1;
+  if (stride <= 1) return firstItems;
   const pages = [];
   for (let i = 0; i < stride; i++) pages.push(start + i);
   const results = await Promise.all(pages.map(async function (pg) {
     if (pg === 1) return firstItems;
-    try { return parseList(await fetchHtml(urlForPage(pg))); }
+    try { return parseList(await fetchHtml(urlForPage(pg), pg === start ? LIST_FIRST_TIMEOUT_MS : LIST_EXTRA_TIMEOUT_MS)); }
     catch (e) { return pg === start ? null : []; }
   }));
   if (!results[0]) throw new Error((label || "列表") +

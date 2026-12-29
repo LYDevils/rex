@@ -16,7 +16,7 @@
 var WidgetMetadata = {
   id: "com.mia.javgg",
   title: "JavGG",
-  version: "1.0.6",
+  version: "1.0.7",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -219,14 +219,23 @@ function searchUrl(kw, page) {
     "?s=" + encodeURIComponent(kw);
 }
 
-// Mia 2026-12-29: ~50 per category/search/list. The site is slow
-// (18-36s/page), so merge LIST_PAGES site pages fetched in PARALLEL
-// per Rex page (Rex page N -> site pages (N-1)*LIST_PAGES+1 ..
-// N*LIST_PAGES, paging never overlaps); never fetch pages serially.
-// Each page has its own timeout: a failed/timed-out page degrades to
-// the pages that did arrive. No truncation at 50.
-var LIST_PAGES = 3;
-var LIST_TIMEOUT_MS = 45000;
+// 2026-12-29 regression fix (device: list 暂时无法加载 after the
+// ~50-item merge): merging 3 slow pages (18-36s each) in parallel,
+// plus candidate URLs racing alongside, saturated the slow source and
+// nothing arrived. Now: merge only LIST_PAGES=2 site pages (~40
+// items); the batch's FIRST page is fetched ALONE first with a 30s
+// cap, extra pages only afterwards in parallel with a 10s cap and
+// degrade to nothing on timeout/failure (never error the list).
+// Candidates are tried SEQUENTIALLY (primary first; a fallback
+// candidate's first page gets a shorter 15s cap) so candidates never
+// compete with the first page for bandwidth. Rex page N -> site
+// pages (N-1)*LIST_PAGES+1 .. N*LIST_PAGES, paging never overlaps.
+// Detail/same-site embed fetches keep DETAIL_TIMEOUT_MS=45s.
+var LIST_PAGES = 2;
+var LIST_TIMEOUT_MS = 30000;
+var LIST_EXTRA_TIMEOUT_MS = 10000;
+var LIST_FALLBACK_TIMEOUT_MS = 15000;
+var DETAIL_TIMEOUT_MS = 45000; // detail/embed keep the old 45s cap
 function withTimeout(promise, ms, label) {
   return Promise.race([promise, new Promise(function (_, reject) {
     setTimeout(function () {
@@ -245,47 +254,36 @@ function mergeListPages(results) {
   });
   return sortUncensoredFirst(items);
 }
-async function fetchListPage(url) {
+async function fetchListPage(url, ms) {
   try { return await withTimeout((async function () {
     return parseList(await fetchHtml(url));
-  })(), LIST_TIMEOUT_MS); } catch (e) { return null; }
+  })(), ms || LIST_TIMEOUT_MS); } catch (e) { return null; }
 }
-async function fetchListPages(urlForPage, page) {
+async function fetchListPages(urlForPage, page, firstTimeoutMs) {
   const rexPage = Math.max(1, Math.floor(Number(page)) || 1);
   const first = (rexPage - 1) * LIST_PAGES + 1;
-  const sitePages = [];
-  for (let i = 0; i < LIST_PAGES; i++) sitePages.push(first + i);
-  const results = await Promise.all(sitePages.map(function (pg) {
-    return fetchListPage(urlForPage(pg));
+  // First page alone first: no extra page / candidate shares the
+  // slow source until it has answered.
+  const head = await fetchListPage(urlForPage(first),
+    firstTimeoutMs || LIST_TIMEOUT_MS);
+  if (!head || !head.length) return [];
+  if (LIST_PAGES <= 1) return mergeListPages([head]);
+  const extraPages = [];
+  for (let i = 1; i < LIST_PAGES; i++) extraPages.push(first + i);
+  const rest = await Promise.all(extraPages.map(function (pg) {
+    return fetchListPage(urlForPage(pg), LIST_EXTRA_TIMEOUT_MS);
   }));
-  return mergeListPages(results);
+  return mergeListPages([head].concat(rest));
 }
-// Candidate sources in priority order without serial timeout stacking:
-// the primary candidate's LIST_PAGES pages and every other candidate's
-// first site page all start in parallel (candidate detection stays
-// parallel as before, page merging adds no serial round in the normal
-// case). Only if a non-primary candidate wins are its remaining pages
-// fetched, also in parallel and degrading on failure/timeout.
+// Candidates in priority order, SEQUENTIALLY: primary first (30s
+// first page); only if it fails/parses empty is the next candidate
+// tried (15s first page), so fallbacks never steal bandwidth from
+// the primary first page on this slow source.
 async function tryMergedCandidates(urlForPageList, page) {
-  const rexPage = Math.max(1, Math.floor(Number(page)) || 1);
-  const first = (rexPage - 1) * LIST_PAGES + 1;
-  const jobs = [];
-  for (let i = 0; i < LIST_PAGES; i++)
-    jobs.push(fetchListPage(urlForPageList[0](first + i)));
-  for (let c = 1; c < urlForPageList.length; c++)
-    jobs.push(fetchListPage(urlForPageList[c](first)));
-  const results = await Promise.all(jobs);
-  const primary = mergeListPages(results.slice(0, LIST_PAGES));
-  if (primary.length) return primary;
-  for (let c = 1; c < urlForPageList.length; c++) {
-    const head = results[LIST_PAGES + c - 1];
-    if (!head || !head.length) continue;
-    const restPages = [];
-    for (let i = 1; i < LIST_PAGES; i++) restPages.push(first + i);
-    const rest = await Promise.all(restPages.map(function (pg) {
-      return fetchListPage(urlForPageList[c](pg));
-    }));
-    return mergeListPages([head].concat(rest));
+  for (let c = 0; c < urlForPageList.length; c++) {
+    const items = await fetchListPages(urlForPageList[c], page,
+      c === 0 ? LIST_TIMEOUT_MS : LIST_FALLBACK_TIMEOUT_MS);
+    if (items.length) return items;
   }
   return [];
 }
@@ -293,14 +291,16 @@ async function tryMergedCandidates(urlForPageList, page) {
 // Try candidate URLs in order; a fetch failure or an empty parse moves
 // on to the next candidate (category slug guesses must not end empty).
 async function tryUrls(urls) {
-  const results = await Promise.all(urls.map(async function (u) {
-    // Bounded like list pages (source is slow, 18-36s/page, so the
-    // cap stays at LIST_TIMEOUT_MS): a hung search page degrades to
-    // empty instead of blocking version search forever.
-    try { return parseList(await withTimeout(fetchHtml(u), LIST_TIMEOUT_MS, "搜索请求")); }
-    catch (e) { return []; }
-  }));
-  for (let i = 0; i < results.length; i++) if (results[i].length) return results[i];
+  // Sequential, primary first (30s), fallbacks 15s: candidates must
+  // not race each other on this slow source. A hung/empty page
+  // degrades to the next candidate instead of blocking forever.
+  for (let i = 0; i < urls.length; i++) {
+    try {
+      const items = parseList(await withTimeout(fetchHtml(urls[i]),
+        i === 0 ? LIST_TIMEOUT_MS : LIST_FALLBACK_TIMEOUT_MS, "搜索请求"));
+      if (items.length) return items;
+    } catch (e) { /* next candidate */ }
+  }
   return [];
 }
 
@@ -477,13 +477,14 @@ async function search(params) {
     // 番号直达: WP root slug starts with the code, so try the bare code
     // slugs; only accept when the page canonical/og confirms the code.
     const cands = [code.toLowerCase(), code.toLowerCase().replace(/-/g, "")];
-    // Both slug spellings probed in parallel (was serial on a slow
-    // source: two 18-36s pages stacked), each capped at
-    // LIST_TIMEOUT_MS and degrading to the loose search hits.
-    const labelHits = await Promise.all(cands.map(async function (cand) {
+    // Slug spellings probed SEQUENTIALLY (15s cap each), first
+    // confirmed wins; parallel probes competed with each other on
+    // this slow source. Degrades to the loose search hits.
+    for (let ci = 0; ci < cands.length; ci++) {
       try {
-        const url = BASE + "/label/" + cand + "/";
-        const html = await withTimeout(fetchHtml(url), LIST_TIMEOUT_MS, "搜索请求");
+        const url = BASE + "/label/" + cands[ci] + "/";
+        const html = await withTimeout(fetchHtml(url),
+          LIST_FALLBACK_TIMEOUT_MS, "搜索请求");
         const $ = Widget.html.load(html);
         const canon = absUrl($("link[rel='canonical']").attr("href") ||
           $("meta[property='og:url']").attr("content") || "");
@@ -503,10 +504,7 @@ async function search(params) {
             mediaType: "movie" }];
         }
       } catch (e) { /* degrade to loose hits */ }
-      return null;
-    }));
-    for (let i = 0; i < labelHits.length; i++)
-      if (labelHits[i]) return labelHits[i];
+    }
     if (hits.length) return hits;
     throw new Error("没有搜到：" + kw);
   }
@@ -593,10 +591,10 @@ async function resolveStreams(link, depth, visited) {
   visited[key] = 1;
   // Per-request deadline: the detail page itself (and any same-site
   // embed) is on the slow source (18-36s/page), so it keeps the
-  // 45s list cap -- a shorter cap would cut working pages. External
+  // 45s detail cap -- a shorter cap would cut working pages. External
   // embed hosts get 10s. Either way a hung request no longer blocks
   // 起播 indefinitely; the source's own slowness is not fixable here.
-  const fetchMs = (depth === 0 || isSiteUrl(link)) ? LIST_TIMEOUT_MS : 10000;
+  const fetchMs = (depth === 0 || isSiteUrl(link)) ? DETAIL_TIMEOUT_MS : 10000;
   const html = await withTimeout(
     fetchHtml(link, depth > 0 ? BASE + "/" : undefined), fetchMs, "详情/播放源请求");
   let streams = extractStreams(html, link);

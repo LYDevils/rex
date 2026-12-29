@@ -3,7 +3,7 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.36",
+  version: "1.4.37",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -54,6 +54,9 @@ var WidgetMetadata = {
 
 var BASE = "https://missav.media/cn";
 var MIRRORS = ["missav.media", "missav.mrst.one"];
+// Sticky mirror: once a mirror answers, later pages go straight to
+// it instead of re-trying a blocked/slow main host on every page.
+var lastGoodMirror = "";
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131 Safari/537.36",
   "Accept-Language": "zh-CN,zh;q=0.9"
@@ -73,24 +76,36 @@ function withTimeout(promise, ms, fallback) {
     .catch(function () { return fallback; });
 }
 // A hung request must not block a fallback mirror / next candidate
-// forever; 8s is generous for a page fetch, then move on.
+// forever. fetchHtml's timeoutMs is the TOTAL budget across mirror
+// tries (default 8s): list first page 25s, extra pages 10s, detail
+// 15s. Mirrors are tried sequentially, main first, fallback only on
+// failure / short / CF page -- never in parallel.
 function httpGetTimeout(url, headers, ms) {
   return raceTimeout(Widget.http.get(url, { headers: headers }), ms || 8000);
 }
 
-async function fetchHtml(url) {
+async function fetchHtml(url, timeoutMs) {
   // Mirror fallback (123AV pattern): missav.media first, mrst.one second.
   const hostM = String(url).match(/^https?:\/\/(missav\.media|missav\.mrst\.one)(\/.*)?$/i);
+  const hosts = (lastGoodMirror && MIRRORS.indexOf(lastGoodMirror) >= 0)
+    ? [lastGoodMirror].concat(MIRRORS.filter(function (h) { return h !== lastGoodMirror; }))
+    : MIRRORS;
   const tries = hostM
-    ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); })
+    ? hosts.map(function (h) { return "https://" + h + (hostM[2] || "/"); })
     : [url];
   let lastErr = null, lastText = "";
+  const deadline = Date.now() + (timeoutMs || 8000);
   for (const u of tries) {
+    const remain = deadline - Date.now();
+    if (remain <= 0) break;
     try {
-      const r = await httpGetTimeout(u, HEADERS);
+      const r = await httpGetTimeout(u, HEADERS, remain);
       const text = typeof r.data === "string" ? r.data : String(r.data || "");
       lastText = text;
-      if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) return text;
+      if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) {
+        if (hostM) lastGoodMirror = (u.match(/^https?:\/\/([^/]+)/) || [])[1] || lastGoodMirror;
+        return text;
+      }
     } catch (e) { lastErr = e; if (/404/.test(String(e && e.message))) throw e; }
   }
   if (lastText) return lastText;
@@ -185,7 +200,7 @@ function labelVersions(items) {
 
 // ~50 items per Rex page (2026-12-29): site video lists hold 12 per
 // page (verified locally), so each Rex page merges LIST_PAGES=4 site
-// pages fetched in parallel (Rex page N -> site pages 4N-3..4N, no
+// pages (Rex page N -> site pages 4N-3..4N, no
 // overlap when paging), deduped by id/link, never truncated. Index
 // lists pass their own stride (actresses 24/page -> 2; genres/makers
 // 36-37 on one page and ranking 100 -> 1, already ~50 or more).
@@ -199,21 +214,29 @@ async function fetchListPages(urlForPage, page, stride, parseFn) {
   stride = Math.max(1, Math.floor(Number(stride)) || LIST_PAGES);
   const parse = parseFn || parseList;
   const first = (page - 1) * stride + 1;
-  const sitePages = [];
-  for (let i = 0; i < stride; i++) sitePages.push(first + i);
-  let firstErr = null;
-  const results = await Promise.all(sitePages.map(async function (pg) {
-    try { return parse(await fetchHtml(urlForPage(pg))); }
-    catch (e) { if (pg === first) firstErr = e; return null; }
-  }));
-  if (firstErr) {
-    if (page > 1 && /404/.test(String(firstErr && firstErr.message))) return [];
-    throw firstErr;
+  // Regression fix 2026-12-29: fetch the first site page ALONE with a
+  // 25s budget so it never competes for bandwidth with the extra
+  // pages on a slow node (parallel big pages + 8s timeout made the
+  // first page time out and the whole list error on device). Only
+  // after it succeeds do the extra pages go parallel, 10s each,
+  // degrading to fewer items on failure instead of erroring.
+  let firstList;
+  try { firstList = parse(await fetchHtml(urlForPage(first), 25000)); }
+  catch (e) {
+    if (page > 1 && /404/.test(String(e && e.message))) return [];
+    throw e;
   }
-  if (!results[0] || !results[0].length) {
+  if (!firstList || !firstList.length) {
     if (page > 1) return [];
-    throw new Error("列表第一页没有解析到影片：" + urlForPage(1));
+    throw new Error("列表第一页没有解析到影片：" + urlForPage(first));
   }
+  const extraPages = [];
+  for (let i = 1; i < stride; i++) extraPages.push(first + i);
+  const extraResults = await Promise.all(extraPages.map(async function (pg) {
+    try { return parse(await fetchHtml(urlForPage(pg), 10000)); }
+    catch (e) { return null; }
+  }));
+  const results = [firstList].concat(extraResults);
   const seen = {}, items = [];
   results.forEach(function (list) {
     (list || []).forEach(function (it) {
@@ -624,7 +647,7 @@ async function loadResource(params) {
   // name instead of refetching the detail page just for the brief.
   if (isDetail && !streams) {
     try {
-      const dHtml = await fetchHtml(link);
+      const dHtml = await fetchHtml(link, 15000);
       if (!streams) streams = extractStreams(dHtml);
       if (!briefName) briefName = briefFromHtml(dHtml, (link.match(/\/cn\/([a-z0-9-]+)/i) || [])[1] || "");
       if (streams && streams.length) { cacheStreams(link, streams, briefName); cacheStreamUrls(streams, briefName); }
@@ -779,7 +802,7 @@ async function loadDetail(link) {
   // Front-tag category/search ids also land here if Rex passes the id as link.
   const cat = link.match(/\/cn\/(uncensored-leak|chinese-subtitle|search\/[^/?#]+)\/?(?:[?#]|$)/);
   if ((idx && idx[2] !== "ranking") || cat) {
-    const listHtml = await fetchHtml(link);
+    const listHtml = await fetchHtml(link, 25000);
     let name, listId;
     if (idx && idx[2] !== "ranking") {
       name = idx[2]; try { name = decodeURIComponent(idx[2]); } catch (e) {}
@@ -796,7 +819,7 @@ async function loadDetail(link) {
       mediaType: "movie", description: name + " 的影片列表",
       childItems: children, relatedItems: children };
   }
-  const html = await fetchHtml(link);
+  const html = await fetchHtml(link, 15000);
   const $ = Widget.html.load(html);
   const slug = (link.match(/\/cn\/([a-z0-9-]+)/i) || [])[1] || "";
   const title = ($("h1").first().text() || $("meta[property='og:title']").attr("content") || slug).trim();

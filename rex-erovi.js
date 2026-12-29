@@ -7,7 +7,7 @@
 var WidgetMetadata = {
   id: "com.mia.erovi",
   title: "erovi",
-  version: "1.0.3",
+  version: "1.0.4",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -60,11 +60,18 @@ function withTimeout(promise, ms, fallback) {
   })]);
 }
 
-async function fetchHtml(url) {
-  // Single essential request (detail carries the code for cross-site
-  // aggregation; no own stream/version search to degrade). 10s cap
-  // only stops a hung JP route from blocking aggregation forever.
-  const r = await withTimeout(Widget.http.get(url, { headers: HEADERS }), 10000);
+// List timeouts (2026-12-29 regression fix): the first site page of a
+// list is fetched ALONE with a 25s budget -- on Mia's JP route the
+// old 10s budget timed out while parallel pages competed, erroring
+// the whole list. Extra merged pages are fetched after, in parallel,
+// capped at 10s and degraded to [] on timeout/failure instead of
+// erroring. Detail keeps the 10s default (single essential request;
+// the cap only stops a hung JP route blocking aggregation forever).
+var LIST_FIRST_TIMEOUT_MS = 25000;
+var LIST_EXTRA_TIMEOUT_MS = 10000;
+async function fetchHtml(url, timeoutMs) {
+  const r = await withTimeout(Widget.http.get(url, { headers: HEADERS }),
+    timeoutMs || 10000);
   const text = typeof r.data === "string" ? r.data : String(r.data || "");
   if (/Access Denied \/ Forbidden|erovi - 403 Forbidden/i.test(text))
     throw new Error("erovi 地区/IP拦截（403），需日本线路");
@@ -114,14 +121,18 @@ function parseList(html) {
 // in code, so site page 1 is probed to size a fixed stride
 // (ceil(50/perPage), capped at 5 site pages; a single page already
 // >=50 keeps stride 1 and is never truncated). Rex page N merges site
-// pages (N-1)*stride+1 .. N*stride (fetched in parallel, deduped by
-// id/link), so paging never overlaps. Later pages failing/empty
-// degrade to what loaded; the first page of a batch failing, or Rex
-// page 1 parsing empty, throws instead of silently returning less.
+// pages (N-1)*stride+1 .. N*stride, deduped by id/link, so paging
+// never overlaps. Sequencing (2026-12-29 regression fix): the first
+// site page (and, for Rex page >1, the batch's first site page) is
+// fetched ALONE first with the long list budget; extra merged pages
+// follow in parallel with a 10s cap and degrade to [] on
+// timeout/failure instead of erroring the whole list. The first page
+// of a batch failing, or Rex page 1 parsing empty, throws instead of
+// silently returning less.
 async function fetchListPages(urlForPage, page, label) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
   let firstItems;
-  try { firstItems = parseList(await fetchHtml(urlForPage(1))); }
+  try { firstItems = parseList(await fetchHtml(urlForPage(1), LIST_FIRST_TIMEOUT_MS)); }
   catch (e) {
     throw new Error((label || "列表") + "第一页加载失败：" +
       String(e && e.message || e));
@@ -134,17 +145,24 @@ async function fetchListPages(urlForPage, page, label) {
   const stride = firstItems.length >= 50 ? 1 :
     Math.min(5, Math.ceil(50 / firstItems.length));
   const start = (page - 1) * stride + 1;
-  const pages = [];
-  for (let i = 0; i < stride; i++) pages.push(start + i);
-  const results = await Promise.all(pages.map(async function (pg) {
-    if (pg === 1) return firstItems;
-    try { return parseList(await fetchHtml(urlForPage(pg))); }
-    catch (e) { return pg === start ? null : []; }
+  let startItems = firstItems;
+  if (start !== 1) {
+    try { startItems = parseList(await fetchHtml(urlForPage(start), LIST_FIRST_TIMEOUT_MS)); }
+    catch (e) {
+      throw new Error((label || "列表") + "第" + start + "页加载失败：" +
+        String(e && e.message || e));
+    }
+  }
+  const extraPages = [];
+  for (let i = 1; i < stride; i++) extraPages.push(start + i);
+  const extraResults = await Promise.all(extraPages.map(async function (pg) {
+    const items = await withTimeout((async function () {
+      return parseList(await fetchHtml(urlForPage(pg), LIST_EXTRA_TIMEOUT_MS));
+    })(), LIST_EXTRA_TIMEOUT_MS, []);
+    return items || [];
   }));
-  if (!results[0]) throw new Error((label || "列表") +
-    "第" + start + "页加载失败，请稍后重试");
   const seen = {}, items = [];
-  results.forEach(function (list) {
+  [startItems].concat(extraResults).forEach(function (list) {
     (list || []).forEach(function (it) {
       const key = it.id || it.link;
       if (!key || seen[key]) return;
