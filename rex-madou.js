@@ -5,8 +5,8 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.18",
-  detailCacheDuration: 60,
+  version: "1.0.19",
+  detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "麻豆社列表、搜索与播放",
@@ -512,6 +512,19 @@ async function extractStreams(html, referer) {
       vars.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
     } else if (out.indexOf(u) < 0) out.push(u);
   }
+  // Living's own share token does NOT unlock its playlist (404,
+  // verified 2026-12-29 on MDSR0007-1); the club token unlocks
+  // club + living + study playlists. Rewrite living/study stream
+  // tokens to the club one so all three episodes can start.
+  const clubTok = (out.filter(function (u) { return /dash\.madou\.club\//i.test(u); })
+    .map(function (u) { return (u.match(/[?&]token=([^&]+)/) || [])[1]; })
+    .filter(Boolean))[0];
+  if (clubTok) {
+    for (let i = 0; i < out.length; i++) {
+      if (/dash\.madou\.(living|study)\//i.test(out[i]) && /[?&]token=/.test(out[i]))
+        out[i] = out[i].replace(/([?&]token=)[^&]+/, "$1" + clubTok);
+    }
+  }
   return out;
 }
 function cacheStreams(link, streams, briefName) {
@@ -610,9 +623,12 @@ function toResources(streams, briefName, referer) {
     const hostTag = (String(u).match(/dash\.madou\.(club|study|living)/i) || [])[1];
     return { name: (briefName || "麻豆社") + (hostTag ? " · " + hostTag : ""), url: u,
       description: q ? q + "P" : "自动画质",
-      // No Referer: playlist/segment/key all serve bare requests,
-      // and extra headers only help Cloudflare fingerprint the player.
-      customHeaders: { "User-Agent": HEADERS["User-Agent"] },
+      // Referer aligned to the source site (browser-verified path);
+      // episode/resource headers override the detail headers, and
+      // dropping Referer stalled all three sources on-device
+      // 2026-12-29 while local bare requests still returned 200.
+      customHeaders: { Referer: "https://madou." + (hostTag || "club") + "/",
+        "User-Agent": HEADERS["User-Agent"] },
       playerType: "app" };
   });
 }
@@ -796,7 +812,8 @@ async function loadDetail(link) {
       season: tierIdx[q] + 1, episode: epCount[q],
       videoUrl: u, playerType: "app", description: briefName,
       posterPath: cover, coverUrl: cover,
-      customHeaders: { "User-Agent": HEADERS["User-Agent"] } };
+      customHeaders: { Referer: "https://madou." + (hostTag || "club") + "/",
+        "User-Agent": HEADERS["User-Agent"] } };
   });
   if (!episodeItems.length) {
     // Player host challenged: keep detail usable so Rex can aggregate
