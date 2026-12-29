@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xhamster",
   title: "xHamster",
-  version: "1.0.14",
+  version: "1.0.15",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -51,6 +51,7 @@ var WidgetMetadata = {
     { id: "group-sex-b1", title: "群交派对", functionName: "load_group_sex", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "russian-b1", title: "俄罗斯", functionName: "load_russian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "german-b1", title: "德国", functionName: "load_german", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "east-asian-b1", title: "日韩国产", functionName: "load_east_asian_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
   search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,

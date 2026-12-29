@@ -8,7 +8,7 @@
 var WidgetMetadata = {
   id: "com.mia.eporner",
   title: "Eporner",
-  version: "1.0.8",
+  version: "1.0.9",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -47,6 +47,7 @@ var WidgetMetadata = {
     { id: "for-women-b1", title: "女性向", functionName: "load_for_women", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "vr-b1", title: "VR", functionName: "load_vr", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "60fps-b1", title: "60FPS", functionName: "load_60fps", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "east-asian-b1", title: "日韩国产", functionName: "load_east_asian_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
   search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,

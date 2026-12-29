@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.pornhub",
   title: "Pornhub",
-  version: "1.0.16",
+  version: "1.0.17",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -27,6 +27,7 @@ var WidgetMetadata = {
     { id: "cosplay-b1", title: "角色扮演", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "creampie-b1", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "cartoon-b1", title: "卡通", functionName: "load_cartoon", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "east-asian-b1", title: "日韩国产", functionName: "load_east_asian_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
   search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,

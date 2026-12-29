@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xvideos",
   title: "XVideos",
-  version: "1.0.14",
+  version: "1.0.15",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -50,6 +50,7 @@ var WidgetMetadata = {
     { id: "femdom-b1", title: "女王", functionName: "load_femdom", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "teen-b1", title: "青年(18+)", functionName: "load_teen", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "bi-b1", title: "双性", functionName: "load_bi", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "east-asian-b1", title: "日韩国产", functionName: "load_east_asian_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
   search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,

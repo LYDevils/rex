@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.14",
+  version: "1.0.15",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -42,6 +42,7 @@ var WidgetMetadata = {
     { id: "webcam-v2-b1", title: "直播录制", functionName: "load_webcam_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "female-orgasm-v2-b1", title: "女性高潮", functionName: "load_female_orgasm_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "popular-with-women-v2-b1", title: "女性热门", functionName: "load_popular_with_women_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "east-asian-b1", title: "日韩国产", functionName: "load_east_asian_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
   search: { id: "search-v2-b1-b1", title: "搜索", functionName: "search", cacheDuration: 300,

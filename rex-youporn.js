@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.youporn",
   title: "YouPorn",
-  version: "1.0.16",
+  version: "1.0.17",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -57,6 +57,7 @@ var WidgetMetadata = {
     { id: "double-penetration-b1", title: "双插", functionName: "load_double_penetration", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "step-fantasy-b1", title: "继亲剧情", functionName: "load_step_fantasy", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "popular-with-women-b1", title: "女性热门", functionName: "load_popular_with_women", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "east-asian-b1", title: "日韩国产", functionName: "load_east_asian_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
   search: { id: "search-b1", title: "搜索", functionName: "search", cacheDuration: 300,

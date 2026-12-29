@@ -1,11 +1,11 @@
 # Mia 首页包
 
-`home/` 是 Rex 首页包的源文件：`rex-manifest.json` + `rex-home.json` + `rex-layout.json` + `rex-scripts/`（21 站模块副本，metadata id 已改成文件名 stem，与 layout 的 widgetId 对齐）。
+纯引用版：包内只有 `rex-manifest.json` + `rex-home.json` + `rex-layout.json`，不带任何模块脚本。layout 按 widgetId（模块 metadata id）+ widgetURL（模块 raw 地址）+ functionId（入口标题 MD5）引用合集订阅里的 21 站模块，模块更新跟合集走、不用重新打包。欧美 8 站的日韩国产入口已加进合集模块本身。
 
-`mia-home.rex.b64` 是打包好的 `mia-home.rex` 的 base64 文本版（连接器推不了二进制）。还原：`base64 -d mia-home.rex.b64 > mia-home.rex`，或直接把 `home/` 里三个 json + `rex-scripts/` 压成 zip 改名 `.rex`。
+导入顺序：先刷新合集订阅，删旧首页，再导入首页包（两种 .rex 不同：合集用订阅链接添加，首页包下载后导入）。
 
-仓库根目录有 `mia-home.rex` 后，导入链接（Rex 里用链接导入，或下载后导入）：
+`home/` 是源文件，`build-home.py` 从 `rex-layout.json` + `collection.rex` 生成 `mia-home.rex`；`mia-home.rex.b64` 是打包结果的 base64 文本版（连接器推不了二进制）。仓库根目录 `mia-home.rex` 导入链接：
 
 https://raw.githubusercontent.com/LYDevils/rex/main/mia-home.rex
 
-注意：包内脚本是打包时版本，模块更新后要同步 `home/rex-scripts/` 再推，才会重新打包。
+`rex-scripts/` 是旧打包版的脚本副本，纯引用版不再使用。
