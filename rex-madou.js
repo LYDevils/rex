@@ -1,17 +1,17 @@
-// Rex module: Madou 麻豆社 (madou.living, madou.club, madou.mrst.one mirrors) - public
+// Rex module: Madou 麻豆社 (madou.club, madou.mrst.one, madou.living mirrors) - public
 // Verified 2026-12-27 via page text: home 最新发布 + /page/2 pagination;
 // card/detail markup not visible in text fetch, so parsing is generic
 // (image anchors + m3u8/mp4/iframe extraction), unverified on-device.
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.14",
+  version: "1.0.15",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "麻豆社列表、搜索与播放",
   author: "Mia",
-  site: "https://madou.living",
+  site: "https://madou.club",
   modules: [
     { id: "kawakita-saika-v3-b1", title: "河北彩花", functionName: "load_kawakita_saika_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new-v3-b1", title: "最新发布", functionName: "load_new_v3", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
@@ -31,7 +31,12 @@ var WidgetMetadata = {
 };
 
 var BASE = "https://madou.mrst.one";
-var MIRRORS = ["madou.living", "madou.club", "madou.mrst.one"];
+// Club first, living last: on Mia's route madou.living page
+// connections hang for minutes and dash.madou.living playlist
+// requests repeat every ~3s with no segments (Loon log 2026-12-29
+// 15:45-15:46, unplayable), while the club chain was device-verified
+// playable. Same backend/share ids, so living is only a fallback.
+var MIRRORS = ["madou.club", "madou.mrst.one", "madou.living"];
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
   "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8"
@@ -415,10 +420,11 @@ async function extractStreams(html, referer) {
       // segments are bare 200). Token lives ~100s; loadResource
       // re-extracts with 10s cache at play time, so it is fresh.
       const tokM = t.match(/var token\s*=\s*["']([^"']+)["']/i);
-      const origin = /^https?:\/\/dash\.madou\.living/i.test(baseUrl || "")
-        ? "https://dash.madou.living" : "https://dash.madou.club";
+      // Always play from dash.madou.club (device-verified); the
+      // living dash host stalls on Mia's route (see MIRRORS note).
+      const origin = "https://dash.madou.club";
       let u = /^https?:\/\//i.test(m3M[1]) ? m3M[1] : origin + (m3M[1].charAt(0) === "/" ? m3M[1] : "/" + m3M[1]);
-      u = u.replace(/^https?:\/\/dash-madou\.mrst\.one/i, origin);
+      u = u.replace(/^https?:\/\/(dash-madou\.mrst\.one|dash\.madou\.living)/i, origin);
       if (tokM && u.indexOf("token=") < 0)
         u += (u.indexOf("?") >= 0 ? "&" : "?") + "token=" + tokM[1];
       pushUrl(u);
@@ -456,7 +462,7 @@ async function extractStreams(html, referer) {
       // Fetch the club share page: its token unlocks the club
       // playlist, and club is not Cloudflare-challenged on-device.
       const u = cand.replace(/&amp;/g, "&")
-        .replace(/^https?:\/\/dash-madou\.mrst\.one/i, "https://dash.madou.club");
+        .replace(/^https?:\/\/(dash-madou\.mrst\.one|dash\.madou\.living)/i, "https://dash.madou.club");
       if (seenC[u]) continue;
       seenC[u] = 1;
       try {
@@ -476,9 +482,13 @@ async function extractStreams(html, referer) {
   const deduped = urls.filter(function (u, i, a) { return a.indexOf(u) === i; });
   const out = [];
   for (const u of deduped) {
-    if (/\.m3u8/i.test(u)) {
-      // Fetch the playlist itself: expand master variants, and for
-      // the dash single-tier 720P playlist probe a 1080 sibling.
+    if (/dash\.madou\.(club|living)\/videos\/[^/]+\/index\.m3u8/i.test(u)) {
+      // Known single-tier 720P playlist: hand it to the player
+      // untouched. Pre-fetching it (1.0.11) only burns token life
+      // (~100s) and an extra request on a challenge-prone host;
+      // there is no 1080 sibling to probe (verified 2026-12-29).
+      if (out.indexOf(u) < 0) out.push(u);
+    } else if (/\.m3u8/i.test(u)) {
       const vars = await variantsFromPlaylist(u, referer);
       vars.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
     } else if (out.indexOf(u) < 0) out.push(u);
@@ -486,12 +496,12 @@ async function extractStreams(html, referer) {
   return out;
 }
 function cacheStreams(link, streams, briefName) {
-  try { Widget.storage.set("madou:streams:v3:" + link,
+  try { Widget.storage.set("madou:streams:v4:" + link,
     JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {}
 }
 function cachedEntry(link) {
   try {
-    const raw = Widget.storage.get("madou:streams:v3:" + link);
+    const raw = Widget.storage.get("madou:streams:v4:" + link);
     if (!raw) return null;
     const o = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (o && o.streams && o.streams.length && Date.now() - o.t < 10000) return o;
