@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.16",
+  version: "1.0.17",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -31,19 +31,20 @@ var WidgetMetadata = {
 };
 
 var BASE = "https://madou.mrst.one";
-// Club first (device-verified playable), study second, living last:
-// on Mia's route madou.living page connections hang for minutes and
-// dash.madou.living playlist requests repeat every ~3s with no
-// segments (Loon log 2026-12-29 15:45-15:46, unplayable) even though
-// it shares club's proxy node - the living dash host stalls her
-// egress, headers/token are not the cause (playlist/segment/key all
-// serve bare requests; living token does not unlock club, club token
-// is required there). madou.study verified 2026-12-29 same backend:
-// same title/categories/covers, same share id for the same title,
-// dash.madou.study playlist/segment/key bare 200 like living.
-// Whether study plays on Mia's route is unverified - it is exposed
-// as a second labelled source so she can test it on-device.
-var MIRRORS = ["madou.club", "madou.study", "madou.mrst.one", "madou.living"];
+// Club first (device-verified playable), living second, study third.
+// On Mia's Japan egress madou.living pages hung for minutes and
+// dash.madou.living playlist requests repeated every ~3s with no
+// segments (Loon log 2026-12-29 15:45-15:46) - the living dash host
+// stalls that egress, headers/token are not the cause (playlist/
+// segment/key all serve bare requests; living token does not unlock
+// club, club token is required there). Fixed route-side 2026-12-29:
+// Loon local rule DOMAIN-SUFFIX,madou.living -> 香港自动策略, and
+// Mia device-confirmed living plays in the browser via the Hong
+// Kong egress, so living is back as a real fallback source.
+// madou.study verified 2026-12-29 same backend (same share id,
+// dash.madou.study playlist/segment/key bare 200) but still
+// unverified on Mia's route, so it ranks after living.
+var MIRRORS = ["madou.club", "madou.living", "madou.study", "madou.mrst.one"];
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
   "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8"
@@ -429,8 +430,8 @@ async function extractStreams(html, referer) {
       const tokM = t.match(/var token\s*=\s*["']([^"']+)["']/i);
       // Play from the share page's own dash host: club needs its
       // token (living/study tokens do not unlock club, verified
-      // 2026-12-29), study/living playlists serve bare. Candidate
-      // order below puts club first, study second as fallback.
+      // 2026-12-29); living/study tokens are appended the same way.
+      // Candidate order below: club > living > study.
       const hostM2 = String(baseUrl || "").match(/^https?:\/\/(dash\.madou\.(?:club|study|living))/i);
       const origin = hostM2 ? "https://" + hostM2[1] : "https://dash.madou.club";
       let u = /^https?:\/\//i.test(m3M[1]) ? m3M[1] : origin + (m3M[1].charAt(0) === "/" ? m3M[1] : "/" + m3M[1]);
@@ -469,16 +470,15 @@ async function extractStreams(html, referer) {
     anyPlay.forEach(function (u) { candidates.push(u); });
     const seenC = {};
     for (const cand of candidates) {
-      // Same share id on every dash host. Try club first (its token
-      // unlocks the club playlist, device-verified playable), then
-      // study as the fallback source, living last (stalls on Mia's
-      // route). Keep club + study both when available, labelled in
-      // toResources, so a club outage still leaves a playable pick
-      // and Mia can device-test study while club is up.
+      // Same share id on every dash host. Collect all three labelled
+      // sources in club > living > study order: club default
+      // (device-verified), living real fallback (device-verified via
+      // Hong Kong egress rule, 2026-12-29), study last (unverified
+      // on Mia's route, exposed so she can device-test it).
       const sharePath = cand.replace(/&amp;/g, "&")
         .replace(/^https?:\/\/[^/]+/i, "");
       if (!/^\/share\//i.test(sharePath)) continue;
-      for (const dashHost of ["dash.madou.club", "dash.madou.study", "dash.madou.living"]) {
+      for (const dashHost of ["dash.madou.club", "dash.madou.living", "dash.madou.study"]) {
         const u = "https://" + dashHost + sharePath;
         if (seenC[u]) continue;
         seenC[u] = 1;
@@ -494,9 +494,6 @@ async function extractStreams(html, referer) {
             }
           }
         } catch (e) {}
-        // Club + study is enough; living only if both failed.
-        if (dashHost === "dash.madou.study" && urls.length) break;
-        if (dashHost === "dash.madou.club" && !urls.length) continue;
       }
       if (urls.length) break;
     }
@@ -598,8 +595,16 @@ function codeFromParams(params, link) {
   return { code: cm ? (cm[1] + "-" + cm[2]).toUpperCase() : "", hay: hay };
 }
 function toResources(streams, briefName, referer) {
+  // Same tier on every dash host, so order by host: club default,
+  // living fallback (Hong Kong egress, device-verified), study last.
+  const hostRank = function (u) {
+    const h = (String(u).match(/dash\.madou\.(club|living|study)/i) || [])[1];
+    return h === "club" ? 0 : h === "living" ? 1 : h === "study" ? 2 : 3;
+  };
   const qualities = streams.filter(function (u) { return qualityOf(u) > 0; })
-    .sort(function (x, y) { return qualityOf(y) - qualityOf(x); });
+    .sort(function (x, y) {
+      return qualityOf(y) - qualityOf(x) || hostRank(x) - hostRank(y);
+    });
   return (qualities.length ? qualities : streams).map(function (u) {
     const q = qualityOf(u);
     const hostTag = (String(u).match(/dash\.madou\.(club|study|living)/i) || [])[1];
