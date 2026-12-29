@@ -6,11 +6,15 @@ Catpaw-style (q1azq1a/catpaw dmghg/makk/yingshi home packs, checked
 rex-home.json (isIndependent false) + rex-layout.json. Every layout item
 references a subscribed collection module by widgetId/widgetBundleId =
 module metadata id (com.mia.*), widgetURL = module raw URL, and
-functionId = the entry's declared id in the collection module
-(e.g. kawakita-saika-b1, search-b1). NOT md5(entry title): md5 is only
-the id Rex derives for entries that declare no id (bundled sample pack);
-our collection entries all declare ids, so md5 bindings match nothing
-and every section fails to load (device-confirmed 2026-12-29).
+functionId = the entry's functionName in the collection module
+(e.g. load_kawakita_saika, search). NOT md5(entry title) and NOT the
+entry's declared id: both were device-tested 2026-12-29 and every
+section failed to load with no target-site requests in the Loon log.
+Evidence: catpaw dmghg entries declare id ch21/ch20/... with
+functionName loadList, and its home layout functionId is "loadList";
+yingshi entries declare no id and its home functionId is likewise the
+functionName (loadTodayHotTV etc.). md5(entry title) only appears in
+makka/sample packs whose entries declare no id.
 Manifest version 1 + isIndependent true is the bundled-scripts form.
 
 Source layout (home/rex-layout.json) keeps the bundled-form keys
@@ -23,7 +27,7 @@ the old home, then imports this package. The western sites' 日韩国产 entry
 (load_east_asian_home, search + title filter) lives in the collection
 modules themselves, so no home-only script copies are needed.
 """
-import base64, hashlib, json, os, re, zipfile
+import base64, hashlib, json, os, re, uuid, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # github-rex/
 HOME = os.path.join(ROOT, "home")
@@ -31,7 +35,7 @@ OUT = os.path.expanduser("~/workspace/your_files/mia-home.rex")
 
 
 def entry_ids(module_file):
-    """Map md5(entry title) -> declared entry id, plus the search entry."""
+    """Map md5(entry title) -> entry functionName, plus the search entry."""
     src = open(os.path.join(ROOT, module_file), encoding="utf-8").read()
     start = src.find("modules:")
     end = src.find("\n  search:", start)
@@ -40,11 +44,13 @@ def entry_ids(module_file):
     for m in re.finditer(
             r'\{\s*id:\s*"([^"]+)",\s*title:\s*"([^"]+)",\s*functionName:\s*"([^"]+)"',
             section):
-        entry_id, title = m.group(1), m.group(2)
-        by_md5[hashlib.md5(title.encode()).hexdigest()] = entry_id
-    sm = re.search(r'search:\s*\{\s*id:\s*"([^"]+)",\s*title:\s*"([^"]+)"', src)
+        entry_id, title, function_name = m.group(1), m.group(2), m.group(3)
+        by_md5[hashlib.md5(title.encode()).hexdigest()] = function_name
+    sm = re.search(
+        r'search:\s*\{\s*id:\s*"([^"]+)",\s*title:\s*"([^"]+)",\s*functionName:\s*"([^"]+)"',
+        src)
     assert sm, module_file
-    by_md5[hashlib.md5(sm.group(2).encode()).hexdigest()] = sm.group(1)
+    by_md5[hashlib.md5(sm.group(2).encode()).hexdigest()] = sm.group(3)
     return by_md5
 
 
@@ -56,6 +62,14 @@ for w in collection["widgets"]:
     by_stem[stem] = w
 bound = 0
 for sec in layout:
+    sec["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL,
+                               "mia-home-v3-section:" + sec["title"])).upper()
+    for it in sec["items"]:
+        it["id"] = str(uuid.uuid5(
+            uuid.NAMESPACE_URL,
+            "mia-home-v3-item:" + sec["title"] + ":" + it.get("widgetId", "")
+            + ":" + it.get("functionId", "") + ":" + it.get("title", "")
+            + ":" + json.dumps(it.get("params", []), ensure_ascii=False))).upper()
     for it in sec["items"]:
         stem = it.get("widgetId")
         if stem:
