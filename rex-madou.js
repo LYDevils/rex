@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.12",
+  version: "1.0.13",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -321,6 +321,12 @@ function qualityNum(u) {
     String(u).match(/\/(2160|1440|1080|720|480|360|240)\//);
   return m ? Number(m[1]) : 0;
 }
+function qualityOf(u) {
+  // Dash share playlist is a single-tier 720P index.m3u8 with no
+  // quality marker in the URL (verified living+club 2026-12-29);
+  // label it 720P so it groups under 720P instead of 其他.
+  return qualityNum(u) || (/dash\.madou\.(club|living)/i.test(String(u)) ? 720 : 0);
+}
 async function variantsFromPlaylist(url, referer) {
   try {
     const text = await fetchHtml(url, referer);
@@ -369,6 +375,21 @@ async function variantsFromPlaylist(url, referer) {
 }
 async function extractStreams(html, referer) {
   const urls = [];
+  const pushUrl = function (u) {
+    // Same playlist can surface twice: once with the share token
+    // (var m3u8 + var token, playable) and once bare via the generic
+    // relative-URL scan (bare = 404, Mia 2026-12-29 two identical
+    // index.m3u8 sources, one unplayable). Dedupe by path, keep the
+    // token-carrying one.
+    const path = String(u).split(/[?#]/)[0];
+    for (let i = 0; i < urls.length; i++) {
+      if (urls[i].split(/[?#]/)[0] === path) {
+        if (urls[i].indexOf("token=") < 0 && String(u).indexOf("token=") >= 0) urls[i] = u;
+        return;
+      }
+    }
+    urls.push(u);
+  };
   const collect = function (text, baseUrl) {
     let t = String(text || "").replace(/\\+\//g, "/").replace(/&amp;/g, "&")
       .replace(/\\u002f/gi, "/");
@@ -397,11 +418,11 @@ async function extractStreams(html, referer) {
       u = u.replace(/^https?:\/\/dash-madou\.mrst\.one/i, origin);
       if (tokM && u.indexOf("token=") < 0)
         u += (u.indexOf("?") >= 0 ? "&" : "?") + "token=" + tokM[1];
-      if (urls.indexOf(u) < 0) urls.push(u);
+      pushUrl(u);
     }
     const re = /https?:\/\/[^\s'"<>\\]+\.(?:m3u8|mp4)(?:\?[^\s'"<>\\]*)?/gi;
     let m;
-    while ((m = re.exec(t)) !== null) if (urls.indexOf(m[0]) < 0) urls.push(m[0]);
+    while ((m = re.exec(t)) !== null) pushUrl(m[0]);
     if (baseUrl) {
       const rel = /["']([^"']+\.(?:m3u8|mp4)(?:\?[^"']*)?)["']/gi;
       while ((m = rel.exec(t)) !== null) {
@@ -410,7 +431,7 @@ async function extractStreams(html, referer) {
         const dir = baseUrl.replace(/[^/]*$/, "");
         const u = m[1].indexOf("//") === 0 ? "https:" + m[1]
           : m[1].charAt(0) === "/" ? origin + m[1] : dir + m[1];
-        if (urls.indexOf(u) < 0) urls.push(u);
+        pushUrl(u);
       }
     }
   };
@@ -542,10 +563,10 @@ function codeFromParams(params, link) {
   return { code: cm ? (cm[1] + "-" + cm[2]).toUpperCase() : "", hay: hay };
 }
 function toResources(streams, briefName, referer) {
-  const qualities = streams.filter(function (u) { return qualityNum(u) > 0; })
-    .sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
+  const qualities = streams.filter(function (u) { return qualityOf(u) > 0; })
+    .sort(function (x, y) { return qualityOf(y) - qualityOf(x); });
   return (qualities.length ? qualities : streams).map(function (u) {
-    const q = qualityNum(u);
+    const q = qualityOf(u);
     return { name: briefName || "麻豆社", url: u,
       description: q ? q + "P" : "自动画质",
       // No Referer: playlist/segment/key all serve bare requests,
@@ -709,12 +730,12 @@ async function loadDetail(link) {
   const briefName = briefFrom(html, slug, "");
   if (streams.length) cacheStreams(link, streams, briefName);
   const seenQ = {}, tiers = streams.filter(function (u) {
-    const q = qualityNum(u);
+    const q = qualityOf(u);
     if (!q || seenQ[q]) return false;
     seenQ[q] = 1; return true;
-  }).sort(function (x, y) { return qualityNum(y) - qualityNum(x); });
+  }).sort(function (x, y) { return qualityOf(y) - qualityOf(x); });
   const episodeItems = (tiers.length ? tiers : streams.slice(0, 1)).map(function (u, i) {
-    const q = qualityNum(u);
+    const q = qualityOf(u);
     return { id: slug + "-1" + (q ? "-" + q : ""), type: "url", link: link,
       title: q ? "正片 " + q + "P" : "正片", season: i + 1, episode: 1,
       videoUrl: u, playerType: "app", description: briefName,
