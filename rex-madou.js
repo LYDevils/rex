@@ -1,17 +1,17 @@
-// Rex module: Madou 麻豆社 (madou.mrst.one, madou.club mirror) - public
+// Rex module: Madou 麻豆社 (madou.living, madou.club, madou.mrst.one mirrors) - public
 // Verified 2026-12-27 via page text: home 最新发布 + /page/2 pagination;
 // card/detail markup not visible in text fetch, so parsing is generic
 // (image anchors + m3u8/mp4/iframe extraction), unverified on-device.
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.11",
+  version: "1.0.12",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "麻豆社列表、搜索与播放",
   author: "Mia",
-  site: "https://madou.mrst.one",
+  site: "https://madou.living",
   modules: [
     { id: "kawakita-saika-v2-b1", title: "河北彩花", functionName: "load_kawakita_saika_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "new-v2-b1", title: "最新发布", functionName: "load_new_v2", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
@@ -31,7 +31,7 @@ var WidgetMetadata = {
 };
 
 var BASE = "https://madou.mrst.one";
-var MIRRORS = ["madou.club", "madou.mrst.one"];
+var MIRRORS = ["madou.living", "madou.club", "madou.mrst.one"];
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
   "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8"
@@ -41,7 +41,7 @@ function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { retur
 async function fetchHtml(url, referer) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
-  const hostM = String(url).match(/^https?:\/\/(madou\.mrst\.one|madou\.club)(\/.*)?$/i);
+  const hostM = String(url).match(/^https?:\/\/(madou\.living|madou\.mrst\.one|madou\.club)(\/.*)?$/i);
   const tries = hostM ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); }) : [url];
   let lastErr = null;
   // madou.mrst.one intermittently Cloudflare-403s (verified on-device
@@ -391,7 +391,8 @@ async function extractStreams(html, referer) {
       // segments are bare 200). Token lives ~100s; loadResource
       // re-extracts with 10s cache at play time, so it is fresh.
       const tokM = t.match(/var token\s*=\s*["']([^"']+)["']/i);
-      const origin = "https://dash.madou.club";
+      const origin = /^https?:\/\/dash\.madou\.living/i.test(baseUrl || "")
+        ? "https://dash.madou.living" : "https://dash.madou.club";
       let u = /^https?:\/\//i.test(m3M[1]) ? m3M[1] : origin + (m3M[1].charAt(0) === "/" ? m3M[1] : "/" + m3M[1]);
       u = u.replace(/^https?:\/\/dash-madou\.mrst\.one/i, origin);
       if (tokM && u.indexOf("token=") < 0)
@@ -424,7 +425,7 @@ async function extractStreams(html, referer) {
     const ifrRe = /<iframe[^>]+(?:src|data-src)\s*=\s*(?:["']([^"']+)["']|([^\s>]+))/gi;
     let im;
     while ((im = ifrRe.exec(String(html || ""))) !== null) candidates.push(im[1] || im[2]);
-    const anyPlay = String(html || "").match(/https?:\/\/(?:playrandom\.click|dash-madou\.mrst\.one|dash\.madou\.club)\/[^\s'"<>\\]+/gi) || [];
+    const anyPlay = String(html || "").match(/https?:\/\/(?:playrandom\.click|dash-madou\.mrst\.one|dash\.madou\.club|dash\.madou\.living)\/[^\s'"<>\\]+/gi) || [];
     anyPlay.forEach(function (u) { candidates.push(u); });
     const seenC = {};
     for (const cand of candidates) {
@@ -574,7 +575,7 @@ async function expandVersionsLimit2(versions, fn) {
 }
 async function loadResource(params) {
   const link = String((params && params.link) || "");
-  const isOwn = /^https?:\/\/(madou\.mrst\.one|madou\.club)\//i.test(link);
+  const isOwn = /^https?:\/\/(madou\.living|madou\.mrst\.one|madou\.club)\//i.test(link);
   const entry = (isOwn || /\.m3u8(\?|$)/i.test(link)) ? cachedEntry(link) : null;
   if (!isOwn && !entry) {
     const cp = codeFromParams(params, link);
@@ -636,7 +637,7 @@ async function loadResource(params) {
 
 async function loadDetail(link) {
   link = String(link || "").trim();
-  if (/^https?:\/\//i.test(link) && !/^https?:\/\/(madou\.mrst\.one|madou\.club)\//i.test(link)) {
+  if (/^https?:\/\//i.test(link) && !/^https?:\/\/(madou\.living|madou\.mrst\.one|madou\.club)\//i.test(link)) {
     throw new Error("不是麻豆社详情链接");
   }
   if (/^[a-z0-9][a-z0-9_-]*$/i.test(link)) link = BASE + "/" + link.toLowerCase();
@@ -665,7 +666,7 @@ async function loadDetail(link) {
     // No og:image on this site and the first <img> is the site logo
     // (that was the black detail cover). The share id's poster.jpg
     // on the dash host is the real cover (verified 200 on-device).
-    const shareM = html.match(/dash(?:-madou\.mrst\.one|\.madou\.club)\/share\/([A-Za-z0-9]+)/i);
+    const shareM = html.match(/dash(?:-madou\.mrst\.one|\.madou\.club|\.madou\.living)\/share\/([A-Za-z0-9]+)/i);
     if (shareM) cover = "https://dash.madou.club/videos/" + shareM[1] + "/poster.jpg";
   }
   if (!cover) {
