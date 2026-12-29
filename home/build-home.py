@@ -2,7 +2,7 @@
 """Build mia-home.rex as a pure reference home package (no bundled scripts).
 
 Catpaw-style (q1azq1a/catpaw dmghg/makk/yingshi home packs, checked
-2026-12-29): the package is only rex-manifest.json (version 2) +
+2026-12-29): the package is only rex-manifest.json (version 1) +
 rex-home.json (isIndependent false) + rex-layout.json. Every layout item
 references a subscribed collection module by widgetId/widgetBundleId =
 module metadata id (com.mia.*), widgetURL = module raw URL, and
@@ -15,7 +15,11 @@ functionName loadList, and its home layout functionId is "loadList";
 yingshi entries declare no id and its home functionId is likewise the
 functionName (loadTodayHotTV etc.). md5(entry title) only appears in
 makka/sample packs whose entries declare no id.
-Manifest version 1 + isIndependent true is the bundled-scripts form.
+Manifest version 2 is Rex 3.6.0+ (catpaw packs); Mia's Rex rejects it at
+import with 格式标识无效 (device-tested 2026-12-29, cbdb8a1; the v1 pack
+a10cc5f imported fine). The v1 reference form is version 1 +
+isIndependent false + functionId = functionName (capy-rex fwd.js and
+TaoHua-cc rex-charts v1 template both build exactly that).
 
 Source layout (home/rex-layout.json) keeps the bundled-form keys
 (widgetId = rex-* file stem, functionId = md5(entry title)); this script
@@ -85,17 +89,17 @@ for sec in layout:
 assert bound == 49, bound
 
 manifest = json.load(open(os.path.join(HOME, "rex-manifest.json")))
-assert manifest["version"] == 2, manifest
+assert manifest["version"] == 1, manifest
 home = json.load(open(os.path.join(HOME, "rex-home.json")))
 assert home["isIndependent"] is False, home.get("isIndependent")
 
 with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
     z.write(os.path.join(HOME, "rex-manifest.json"), "rex-manifest.json")
-    z.write(os.path.join(HOME, "rex-home.json"), "rex-home.json")
     z.writestr("rex-layout.json", json.dumps(layout, ensure_ascii=False))
+    z.write(os.path.join(HOME, "rex-home.json"), "rex-home.json")
 
 b64 = base64.b64encode(open(OUT, "rb").read()).decode()
 open(os.path.join(HOME, "mia-home.rex.b64"), "w").write(
     "\n".join(b64[i:i+76] for i in range(0, len(b64), 76)) + "\n")
 print(OUT, os.path.getsize(OUT), hashlib.sha256(open(OUT, 'rb').read()).hexdigest(),
-      bound, "bound items, 0 scripts, manifest v2, isIndependent false")
+      bound, "bound items, 0 scripts, manifest v1, isIndependent false")
