@@ -6,8 +6,8 @@
 var WidgetMetadata = {
   id: "com.mia.thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.23",
-  detailCacheDuration: 60,
+  version: "1.0.24",
+  detailCacheDuration: 180,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Thumbzilla 公开页面列表、搜索与播放",

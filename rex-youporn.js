@@ -2,8 +2,8 @@
 var WidgetMetadata = {
   id: "com.mia.youporn",
   title: "YouPorn",
-  version: "1.0.24",
-  detailCacheDuration: 60,
+  version: "1.0.25",
+  detailCacheDuration: 180,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "YouPorn 公开页面列表、搜索与播放",

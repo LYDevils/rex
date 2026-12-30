@@ -15,10 +15,10 @@
 var WidgetMetadata = {
   id: "com.mia.javmost",
   title: "JavMost",
-  version: "1.0.10",
+  version: "1.0.11",
   requiredVersion: "0.0.7",
   contentType: "video",
-  detailCacheDuration: 60,
+  detailCacheDuration: 300,
   description: "JavMost 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://www.javmost.ws",

@@ -12,10 +12,10 @@
 var WidgetMetadata = {
   id: "com.mia.rouvideo",
   title: "RouVideo 肉视频",
-  version: "1.0.10",
+  version: "1.0.11",
   requiredVersion: "0.0.7",
   contentType: "video",
-  detailCacheDuration: 60,
+  detailCacheDuration: 300,
   description: "肉视频公开页面列表、搜索与播放（播放需 Loon「肉视频 PNG-HLS 解包」插件）",
   author: "Mia",
   site: "https://rou.video",

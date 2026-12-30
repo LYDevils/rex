@@ -14,10 +14,10 @@
 var WidgetMetadata = {
   id: "com.mia.javday",
   title: "JAVDay",
-  version: "1.0.20",
+  version: "1.0.21",
   requiredVersion: "0.0.7",
   contentType: "video",
-  detailCacheDuration: 60,
+  detailCacheDuration: 300,
   description: "JAVDay 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://javday.app",

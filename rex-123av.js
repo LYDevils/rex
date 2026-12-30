@@ -6,8 +6,8 @@
 var WidgetMetadata = {
   id: "com.mia.123av",
   title: "123AV",
-  version: "1.0.16",
-  detailCacheDuration: 60,
+  version: "1.0.17",
+  detailCacheDuration: 300,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "123AV 公开页面列表、搜索与播放",
@@ -632,6 +632,34 @@ function codeFromParams(params, link) {
   return { code: cm ? (cm[1] + "-" + cm[2]).toUpperCase() : "", hay: hay };
 }
 
+
+// Code-search cache (2026-12-30 speed): detail version search and
+// cross-site loadResource answering run the SAME 番号 search; without
+// a timer the 4s caps cannot cut a slow search, so reuse the parsed
+// hits for 5 min (empty result only 60s, in case it was a challenge
+// page). This also negative-caches codes this site does not carry,
+// which previously cost a full search page on every aggregation.
+async function codeSearchItems(code, fetchItems) {
+  const key = "123av:codesearch:v1:" + code;
+  try {
+    const raw = Widget.storage.get(key);
+    const o = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : null;
+    if (o && Array.isArray(o.items) &&
+        Date.now() - o.t < (o.items.length ? 300000 : 60000)) return o.items;
+  } catch (e) {}
+  const items = await fetchItems();
+  try {
+    Widget.storage.set(key, JSON.stringify({ t: Date.now(),
+      items: (items || []).slice(0, 30).map(function (it) {
+        return { id: it.id, link: it.link, title: it.title, type: it.type,
+          mediaType: it.mediaType, posterPath: it.posterPath,
+          coverUrl: it.coverUrl, genreTitle: it.genreTitle,
+          customHeaders: it.customHeaders, headers: it.headers };
+      }) }));
+  } catch (e) {}
+  return items;
+}
+
 async function loadResource(params) {
   const link = String((params && params.link) || "");
   const isDetail = /^https?:\/\/(123av\.online|24av\.fans|123av\.com)\//i.test(link);
@@ -642,8 +670,8 @@ async function loadResource(params) {
     const cp = codeFromParams(params, link);
     if (!cp.code) return [];
     try {
-      const items = parseList(await fetchHtml(BASE + "/search?keyword=" +
-        encodeURIComponent(cp.code)));
+      const items = await codeSearchItems(cp.code, async function () { return parseList(await fetchHtml(BASE + "/search?keyword=" +
+        encodeURIComponent(cp.code))); });
       const wantSub = /中文字幕|中文|中字/.test(cp.hay), wantUnc = !(/有碼|有码/.test(cp.hay) && !/無碼|无码|uncensored/i.test(cp.hay)) /* default: uncensored first */;
       const hits = items.filter(function (it) {
         return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(cp.code) >= 0;
@@ -666,6 +694,26 @@ async function loadResource(params) {
       const expandVersion = async function (h) {
         try {
           const out = [];
+          // Stream-cache hit (5 min): skip detail + embed API chain.
+          const hit = cachedEntry(h.it.link);
+          if (hit && hit.streams && hit.streams.length) {
+            const brief0 = sanitizeBrief(hit.briefName || "") ||
+              ("123AV · " + cp.code + " " + h.label);
+            const seenTier0 = {};
+            hit.streams.filter(function (u) { return qualityNum(u) > 0; })
+              .sort(function (x, y) { return qualityNum(y) - qualityNum(x); })
+              .filter(function (u) {
+                const q = qualityNum(u);
+                if (seenTier0[q]) return false;
+                seenTier0[q] = 1; return true;
+              }).forEach(function (u) {
+                const q = qualityNum(u);
+                out.push({ name: brief0 + " · " + streamHostTag(u), url: u,
+                  description: q + "P",
+                  customHeaders: { Referer: hit.referer || h.it.link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" });
+              });
+            if (out.length) return out;
+          }
           const dHtml = await fetchHtml(h.it.link);
           const streams = await extractStreams(dHtml, h.it.link);
           const embedRef = lastEmbedReferer || h.it.link;
@@ -860,8 +908,8 @@ async function loadDetail(link) {
     if (!codeM) return [];
     const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
     try {
-      const found = parseList(await fetchHtml(BASE + "/search?keyword=" +
-        encodeURIComponent(vCode)));
+      const found = await codeSearchItems(vCode, async function () { return parseList(await fetchHtml(BASE + "/search?keyword=" +
+        encodeURIComponent(vCode))); });
       const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "普通版": 3 };
       const seenV = {};
       const versionItems = found.filter(function (it) {
@@ -882,23 +930,11 @@ async function loadDetail(link) {
   // actress/maker related fetch can also run parallel to
   // extractStreams instead of serially after the version await.
   const extra = detailExtra(html, $, slug, cover);
-  const relatedPromise = (async function () {
-    if (extra.relatedItems.length) return extra.relatedItems;
-    // Site recommendations are JS-loaded (rec API, no server cards), so
-    // related falls back to the first actress's other films, then maker.
-    const srcs = [];
-    if (extra.peoples.length) srcs.push("https://123av.online" + extra.peoples[0].id);
-    const mk = extra.genreItems.filter(function (g) { return /\/makers\//.test(g.id); })[0];
-    if (mk) srcs.push("https://123av.online" + mk.id);
-    for (const src of srcs) {
-      try {
-        const items = labelVersions(parseList(await fetchHtml(src))
-          .filter(function (x) { return x.id !== slug; })).slice(0, 12);
-        if (items.length) return items;
-      } catch (e) { /* degrade */ }
-    }
-    return [];
-  })();
+  // Actress/maker related fetch dropped (2026-12-30 speed): serial
+  // full pages competing with the embed stream chain, cap cannot
+  // cut them without setTimeout. Page-parsed related + version
+  // items below remain.
+  const relatedPromise = Promise.resolve(extra.relatedItems);
   const streams = await extractStreams(html, link);
   if (!streams.length) throw new Error("未找到播放源（站点结构可能已变化）");
   const briefName = briefFromHtml(html, slug, "",

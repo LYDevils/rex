@@ -2,8 +2,8 @@
 var WidgetMetadata = {
   id: "com.mia.xhamster",
   title: "xHamster",
-  version: "1.0.20",
-  detailCacheDuration: 60,
+  version: "1.0.21",
+  detailCacheDuration: 180,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "xHamster 公开页面列表、搜索与播放",
@@ -78,7 +78,13 @@ async function fetchHtml(url) {
   const isDetail = /\/videos\//.test(url);
   for (let i = 0; i < 2 && html.length < 100000 &&
        !(isDetail && extractStreams(html).length); i++) {
-    await new Promise(function (resolve) { rexSetTimeout(resolve, 300); });
+    // No setTimeout in Rex: rexSetTimeout is a no-op there, so this
+    // sleep promise would NEVER resolve and the entry hung forever
+    // on an interstitial page. Resolve immediately instead.
+    await new Promise(function (resolve) {
+      if (typeof setTimeout === "function") setTimeout(resolve, 300);
+      else resolve();
+    });
     const r2 = await Widget.http.get(url, { headers: HEADERS });
     const html2 = typeof r2.data === "string" ? r2.data : String(r2.data || "");
     if (html2.length > html.length) html = html2;

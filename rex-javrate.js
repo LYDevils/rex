@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.43",
+  version: "1.4.44",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -865,6 +865,34 @@ async function expandVersionsLimit2(versions, fn) {
 // episode id "<uuid>-1", or bare uuid.
 // Only return [] when nothing identifies a JavRate film (other modules'
 // detail pages must not get our resources).
+
+// Code-search cache (2026-12-30 speed): detail version search and
+// cross-site loadResource answering run the SAME 番号 search; without
+// a timer the 4s caps cannot cut a slow search, so reuse the parsed
+// hits for 5 min (empty result only 60s, in case it was a challenge
+// page). This also negative-caches codes this site does not carry,
+// which previously cost a full search page on every aggregation.
+async function codeSearchItems(code, fetchItems) {
+  const key = "javrate:codesearch:v1:" + code;
+  try {
+    const raw = Widget.storage.get(key);
+    const o = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : null;
+    if (o && Array.isArray(o.items) &&
+        Date.now() - o.t < (o.items.length ? 300000 : 60000)) return o.items;
+  } catch (e) {}
+  const items = await fetchItems();
+  try {
+    Widget.storage.set(key, JSON.stringify({ t: Date.now(),
+      items: (items || []).slice(0, 30).map(function (it) {
+        return { id: it.id, link: it.link, title: it.title, type: it.type,
+          mediaType: it.mediaType, posterPath: it.posterPath,
+          coverUrl: it.coverUrl, genreTitle: it.genreTitle,
+          customHeaders: it.customHeaders, headers: it.headers };
+      }) }));
+  } catch (e) {}
+  return items;
+}
+
 async function loadResource(params) {
 
   params = params || {};
@@ -889,7 +917,7 @@ async function loadResource(params) {
       crossCode = (cm[1] + "-" + cm[2]).toUpperCase();
       try {
         const b = base(params);
-        const items = parseList(await fetchHtml(b + "/search/" + encodeURIComponent(crossCode.toLowerCase()), b + "/"), b);
+        const items = await codeSearchItems(crossCode, async function () { return parseList(await fetchHtml(b + "/search/" + encodeURIComponent(crossCode.toLowerCase()), b + "/"), b); });
         const wantSub = /中文字幕|中文|中字/.test(hay), wantUnc = !(/有碼|有码/.test(hay) && !/無碼|无码|uncensored/i.test(hay)) /* default: uncensored first */;
         const verOf = function (it) {
           const t = String(it.title || "");
@@ -905,6 +933,18 @@ async function loadResource(params) {
         hits.forEach(function(h){ if(!seenV[h.v.label] && versions.length<3){seenV[h.v.label]=1;versions.push(h);} });
         if (versions.length) {
           const out = await expandVersionsLimit2(versions, async function (h) {
+            // Variants-cache hit (10s, signature-safe): skip the
+            // detail + player-page chain entirely.
+            const vHit = cachedVariants(h.it.link);
+            if (vHit && vHit.variants && vHit.variants.length) {
+              const brief0 = sanitizeBrief(vHit.briefName || "") ||
+                ("JavRate · " + crossCode + " " + h.v.label);
+              return vHit.variants.filter(function (v) { return v.height > 0; })
+                .map(function (v) {
+                  return { name: brief0, url: v.url,
+                    description: v.height + "P",
+                    customHeaders: { Referer: vHit.referer || h.it.link, "User-Agent": UA }, playerType: "app" }; });
+            }
             const dHtml = await fetchHtml(h.it.link, b + "/");
             const info2 = await getStreams(h.it.link, dHtml);
             const briefName = briefFromHtml(dHtml, crossCode, h.v.label);
@@ -1007,8 +1047,8 @@ async function loadSubtitle(params) {
     if (!cm) return [];
     const code = (cm[1] + "-" + cm[2]).toUpperCase();
     const b = base(params);
-    const items = parseList(await fetchHtml(
-      b + "/search/" + encodeURIComponent(code.toLowerCase()), b + "/"), b);
+    const items = await codeSearchItems(code, async function () { return parseList(await fetchHtml(
+      b + "/search/" + encodeURIComponent(code.toLowerCase()), b + "/"), b); });
     const hits = items.filter(function (it) {
       return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(code) >= 0 &&
         DETAIL_RE.test(String(it.link || ""));
@@ -1209,12 +1249,10 @@ async function loadDetail(link) {
   // remains of these two, never their serial sum. Each promise
   // swallows its own failure and degrades exactly as before (also
   // keeps the no-streams throw below free of unhandled rejections).
-  const actressRelatedP = actorHrefs.length ? (async function () {
-    try {
-      return labelVersions(parseList(await fetchHtml(actorHrefs[0], link), b)
-        .filter(function (it) { return it.id !== selfId; })).slice(0, 12);
-    } catch (e) { return []; }
-  })() : Promise.resolve([]);
+  // Actress-page related fetch dropped (2026-12-30 speed): full
+  // extra page competing with the signed player chain; related
+  // falls back to this page's own cards + version items below.
+  const actressRelatedP = Promise.resolve([]);
   // Same-番号 versions merged as front related entries (无码/中字/普通):
   // search the 番号, label by title badges, include self marked 当前 so
   // both versions show (excluding self left only the other visible).
@@ -1223,7 +1261,7 @@ async function loadDetail(link) {
     if (!codeM) return [];
     const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
     try {
-      const found = parseList(await fetchHtml(b + "/search/" + encodeURIComponent(vCode.toLowerCase()), b + "/"), b);
+      const found = await codeSearchItems(vCode, async function () { return parseList(await fetchHtml(b + "/search/" + encodeURIComponent(vCode.toLowerCase()), b + "/"), b); });
       const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "普通版": 3 };
       const seenV = {};
       return found.filter(function (it) {

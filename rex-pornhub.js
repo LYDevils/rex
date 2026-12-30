@@ -2,8 +2,8 @@
 var WidgetMetadata = {
   id: "com.mia.pornhub",
   title: "Pornhub",
-  version: "1.0.22",
-  detailCacheDuration: 60,
+  version: "1.0.23",
+  detailCacheDuration: 180,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Pornhub 公开页面列表、搜索与播放",

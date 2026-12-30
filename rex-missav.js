@@ -3,8 +3,8 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.40",
-  detailCacheDuration: 60,
+  version: "1.4.41",
+  detailCacheDuration: 300,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -580,6 +580,34 @@ function codeFromParams(params, link) {
 }
 
 // Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
+
+// Code-search cache (2026-12-30 speed): detail version search and
+// cross-site loadResource answering run the SAME 番号 search; without
+// a timer the 4s caps cannot cut a slow search, so reuse the parsed
+// hits for 5 min (empty result only 60s, in case it was a challenge
+// page). This also negative-caches codes this site does not carry,
+// which previously cost a full search page on every aggregation.
+async function codeSearchItems(code, fetchItems) {
+  const key = "missav:codesearch:v1:" + code;
+  try {
+    const raw = Widget.storage.get(key);
+    const o = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : null;
+    if (o && Array.isArray(o.items) &&
+        Date.now() - o.t < (o.items.length ? 300000 : 60000)) return o.items;
+  } catch (e) {}
+  const items = await fetchItems();
+  try {
+    Widget.storage.set(key, JSON.stringify({ t: Date.now(),
+      items: (items || []).slice(0, 30).map(function (it) {
+        return { id: it.id, link: it.link, title: it.title, type: it.type,
+          mediaType: it.mediaType, posterPath: it.posterPath,
+          coverUrl: it.coverUrl, genreTitle: it.genreTitle,
+          customHeaders: it.customHeaders, headers: it.headers };
+      }) }));
+  } catch (e) {}
+  return items;
+}
+
 async function loadResource(params) {
 
   const link = String((params && params.link) || "");
@@ -603,7 +631,7 @@ async function loadResource(params) {
     if (!cp.code) return [];
     crossCode = cp.code;
     try {
-      const items = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(crossCode)));
+      const items = await codeSearchItems(crossCode, async function () { return parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(crossCode))); });
       const low = crossCode.toLowerCase();
       const wantSub = /中文字幕|中文|中字/.test(hay), wantUnc = !(/有碼|有码/.test(hay) && !/無碼|无码|uncensored/i.test(hay)) /* default: uncensored first */;
       const verOf = function (it) {
@@ -635,6 +663,26 @@ async function loadResource(params) {
       const expandVersion = async function (h) {
         try {
           const out = [];
+          // Stream-cache hit (5 min): answer without refetching the
+          // detail page; only a master-only cache still probes the
+          // playlist for tiers (small file vs 300KB detail page).
+          const hit = cachedEntry(h.it.link);
+          if (hit && hit.streams && hit.streams.length) {
+            let st0 = hit.streams;
+            const pl0 = st0.filter(function (u) { return /playlist\.m3u8/.test(u); })[0];
+            if (pl0 && !st0.some(function (u) { return qualityNum(u) > 0; })) {
+              const vars0 = await variantsFromPlaylist(pl0);
+              if (vars0.length) st0 = vars0;
+            }
+            const brief0 = sanitizeBrief(hit.briefName || "") ||
+              ("MissAV · " + crossCode + " " + h.v.label);
+            st0.filter(function (u) { return qualityNum(u) > 0; })
+              .sort(function (x, y) { return qualityNum(y) - qualityNum(x); })
+              .forEach(function (u) { out.push({ name: brief0, url: u,
+                description: qualityNum(u) + "P",
+                customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" }); });
+            if (out.length) return out;
+          }
           const dHtml = await fetchHtml(h.it.link);
           let st = extractStreams(dHtml);
           // Brief synopsis appended to resource name (description must stay
@@ -938,35 +986,18 @@ async function loadDetail(link) {
   // variant expansion only depend on the parsed detail page, not on each
   // other: run them in parallel and merge in the original order below.
   // Inside related, maker stays a fallback for the actress page (serial).
-  const relatedPromise = (async function () {
-    let relatedItems = [];
-    const relatedSources = [];
-    if (actressHrefs.length) relatedSources.push(actressHrefs[0]);
-    const makerHref = info["发行商"] && info["发行商"].links[0] && info["发行商"].links[0].href;
-    if (makerHref) relatedSources.push(makerHref);
-    for (const src of relatedSources) {
-      try {
-        const pageHtml = await fetchHtml(src);
-        if (peoples.length && !peoples[0].avatar && src === actressHrefs[0]) {
-          const $a = Widget.html.load(pageHtml);
-          let avatar = "";
-          $a("img[src*='/actress/']").each(function () { if (!avatar) avatar = $a(this).attr("src") || ""; });
-          if (!avatar) avatar = $a("meta[property='og:image']").attr("content") || "";
-          if (avatar) peoples[0].avatar = avatar;
-        }
-        relatedItems = labelVersions(parseList(pageHtml).filter(function (it) { return it.id !== slug; })).slice(0, 12);
-        if (relatedItems.length) break;
-      } catch (e) { /* degrade: no related */ }
-    }
-    return relatedItems;
-  })();
+  // Actress-page related fetch dropped (2026-12-30 speed): it was a
+  // full extra page competing with the version search + playlist
+  // probe, and without setTimeout its 4s cap could not cut it.
+  // Related now = same-番号 version items (below) only.
+  const relatedPromise = Promise.resolve([]);
   const versionPromise = (async function () {
     let versionItems = [];
     const codeM = String(code || slug).match(/([A-Za-z]{2,10})-(\d{2,6})/);
     if (codeM) {
       const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase(), vLow = vCode.toLowerCase();
       try {
-        const found = parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(vCode)));
+        const found = await codeSearchItems(vCode, async function () { return parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(vCode))); });
         const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "普通版": 3 };
         const seenV = {};
         versionItems = found.filter(function (it) {

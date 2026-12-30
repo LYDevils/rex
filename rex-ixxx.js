@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.18",
+  version: "1.0.19",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -154,7 +154,11 @@ function parseList(html) {
       source: source, age: age, score: score, authors: authors,
       previewOnly: previewOnly, upstream: target });
     items.push({
-      id: detailId(link), type: "url", link: link, title: title,
+      id: detailId(link), type: "url", link: link,
+      // Preview/trailer-only cards often have no full-length source
+      // upstream; label them in the list instead of letting the
+      // detail fail with 无播放资源 unexplained.
+      title: previewOnly ? "【预览·可能无正片】" + title : title,
       posterPath: cover, coverUrl: cover,
       backdropPath: cover || undefined,
       backdropPaths: cover ? [cover] : undefined,
@@ -890,6 +894,19 @@ async function extractGeneric(html, pageUrl, col) {
   var xvRe = /html5player\.setVideoUrl(High|Low)\(\s*['"]([^'"]+)['"]\s*\)/g;
   while ((m = xvRe.exec(html)) !== null)
     col.add(m[2], 0, m[1] === "High" ? "高清" : "标清", pageUrl);
+  // XVideos HLS master (only High/Low MP4 were read before; pages
+  // carrying HLS alone yielded no source).
+  var xvHls = html.match(/html5player\.setVideoHLS\(\s*['"]([^'"]+)['"]\s*\)/);
+  if (xvHls) col.add(xvHls[1], 0, "自动画质", pageUrl);
+  // SpankBang stream_data = { '720p': [mp4], 'm3u8_720p': [hls], ... }:
+  // parse tiers explicitly instead of relying on the bare-URL sweep
+  // (which also loses quality labels).
+  var sdM = html.match(/stream_data\s*=\s*(\{[\s\S]*?\});/);
+  if (sdM) {
+    var sdRe = /['"](m3u8_)?(\d{3,4})p['"]\s*:\s*\[\s*['"]([^'"]+)['"]/g, sm2;
+    while ((sm2 = sdRe.exec(sdM[1])) !== null)
+      col.add(sm2[3], Number(sm2[2]), "", pageUrl);
+  }
   try {
     var $ = Widget.html.load(html);
     $("video source[src], video[src]").each(function () {
@@ -916,8 +933,8 @@ function iframeTargets(html, pageUrl) {
   var out = [];
   try {
     var $ = Widget.html.load(html);
-    $("iframe[src]").each(function () {
-      var src = absUrl($(this).attr("src") || "", pageUrl);
+    $("iframe[src], iframe[data-src]").each(function () {
+      var src = absUrl($(this).attr("src") || $(this).attr("data-src") || "", pageUrl);
       if (src && hostOf(src) && hostOf(src) !== hostOf(BASE) &&
           !/ads|doubleclick|googlesyndication|trafficjunky|exoclick|popads/i.test(src) &&
           out.indexOf(src) < 0) out.push(src);
@@ -948,14 +965,30 @@ async function resolveUpstream(url, presetHtml, depth) {
   if (host === "eporner.com") {
     await epornerStreams(url, col);
     if (col.list.length) {
-      var ehtml = presetHtml || "";
-      if (!ehtml) { try { ehtml = await withTimeout(fetchText(url, "https://www.eporner.com/"), 8000, "详情请求"); } catch (e) {} }
-      return { streams: normalizeStreams(col.list), html: ehtml, url: url, host: host };
+      // No extra detail-page fetch just for enrichment (2026-12-30
+      // speed): list-card meta already carries title/cover/authors.
+      return { streams: normalizeStreams(col.list), html: presetHtml || "", url: url, host: host };
     }
   }
   var html = presetHtml || "";
   if (!html) html = await withTimeout(fetchText(url, BASE + "/"), 20000, "上游详情请求");
   var share = await extractGeneric(html, url, col);
+  // One retry when the upstream answered a challenge / age gate /
+  // interstitial instead of the video page (xHamster small page,
+  // SpankBang-style intermittent CF): single-shot fetch parsed to
+  // zero streams and Rex showed 无播放资源. Retry only this
+  // recognisable dead-end, never a plain no-parser page.
+  if (!col.list.length && depth < 1 && !presetHtml &&
+      (/Just a moment|challenge-platform|_cf_chl|age-verification|Age verification/i.test(html) ||
+       html.length < 20000)) {
+    try {
+      var html2 = await withTimeout(fetchText(url, BASE + "/"), 20000, "上游详情请求");
+      if (html2 && html2.length > html.length) {
+        html = html2;
+        share = await extractGeneric(html, url, col);
+      }
+    } catch (e) {}
+  }
   if (!col.list.length && share && hostOf(share) !== host && depth < 1) {
     try {
       var viaShare = await withTimeout(
@@ -1253,6 +1286,30 @@ async function buildDetail(link) {
     throw new Error("无法识别该影片的来源地址（聚合链接已失效或站点结构已变化）");
   var resolved = await resolveUpstream(target.upstream, target.presetHtml || "");
   var streams = resolved.streams;
+  if (!streams.length) {
+    // 番号换源兜底: this upstream yielded nothing (embed-only /
+    // paid / preview / challenge), but the same code may be listed
+    // from another upstream. Search iXXX itself once and try up to
+    // two different-host candidates before giving up.
+    var codeM = String(meta.title || "").match(/\b([A-Za-z]{2,10})-(\d{2,6})\b/);
+    if (codeM && !meta.previewOnly) {
+      try {
+        var altItems = await searchListSingle(
+          (codeM[1] + "-" + codeM[2]).toUpperCase(), 1, Date.now() + 12000);
+        var tried = 0;
+        for (var ai = 0; ai < altItems.length && tried < 2 && !streams.length; ai++) {
+          var altUp = decodeOut(altItems[ai].link);
+          if (!altUp || altUp === target.upstream ||
+              hostOf(altUp) === hostOf(target.upstream)) continue;
+          tried++;
+          try {
+            var alt = await resolveUpstream(altUp, "", 0);
+            if (alt.streams.length) { resolved = alt; streams = alt.streams; }
+          } catch (e) {}
+        }
+      } catch (e) {}
+    }
+  }
   if (!streams.length)
     throw new Error("未找到可直链播放源：来源 " + (resolved.host || hostOf(target.upstream)) +
       " 为外站嵌入/付费/预览内容，暂不支持解析，请换一条来源重试" +
@@ -1308,20 +1365,11 @@ async function buildDetail(link) {
       "。播放直链解析自来源站公开播放器配置。";
   var relatedItems = (pageExtra.relatedItems || [])
     .filter(function (it) { return it.link !== link; }).slice(0, 24);
-  if (!relatedItems.length) {
-    try {
-      var kw = (meta.authors && meta.authors[0]) || titleWords(title);
-      // Related search is cosmetic and sits at the very end of
-      // buildDetail, after streams are already resolved: cap it at
-      // 4s and degrade to no related items instead of letting the
-      // CF-guarded own-host search (POST->GET->slug, with retries)
-      // hold up detail return / 起播. No extra requests are added --
-      // same single search, just no longer waited on past 4s.
-      if (kw) relatedItems = (await withTimeout(
-        searchListSingle(kw, 1), 4000, "相关推荐请求"))
-        .filter(function (it) { return it.link !== link; }).slice(0, 24);
-    } catch (e) { relatedItems = []; }
-  }
+  // Related-search fetch dropped (2026-12-30 speed): own-host
+  // search is POST->GET->slug behind Cloudflare retries and sat
+  // serially at the end of buildDetail after streams were ready;
+  // its 4s cap cannot cut it without setTimeout. Related items
+  // now only come from the detail page itself, if any.
   var briefName = briefFromParts(title, desc, mergedExtra, genreItems, source);
   cacheStreams(link, streams, briefName);
   cacheStreamUrls(streams, briefName);

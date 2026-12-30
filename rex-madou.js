@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.madou",
   title: "麻豆社",
-  version: "1.0.26",
+  version: "1.0.27",
   detailCacheDuration: 10,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -46,6 +46,7 @@ var BASE = "https://madou.mrst.one";
 // dash.madou.study playlist/segment/key bare 200) but still
 // unverified on Mia's route, so it ranks after living.
 var MIRRORS = ["madou.club", "madou.living", "madou.study", "madou.mrst.one"];
+var lastGoodMirror = "";
 var HEADERS = {
   "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
   "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8"
@@ -56,7 +57,13 @@ async function fetchHtml(url, referer) {
   const headers = Object.assign({}, HEADERS);
   if (referer) headers.Referer = referer;
   const hostM = String(url).match(/^https?:\/\/(madou\.living|madou\.study|madou\.mrst\.one|madou\.club)(\/.*)?$/i);
-  const tries = hostM ? MIRRORS.map(function (h) { return "https://" + h + (hostM[2] || "/"); }) : [url];
+  // Sticky mirror (2026-12-30): no timer can cut a hung first
+  // mirror, so reuse the last one that answered (fetch only;
+  // playback stays club-only in extractStreams).
+  const hosts = (lastGoodMirror && MIRRORS.indexOf(lastGoodMirror) >= 0)
+    ? [lastGoodMirror].concat(MIRRORS.filter(function (h) { return h !== lastGoodMirror; }))
+    : MIRRORS;
+  const tries = hostM ? hosts.map(function (h) { return "https://" + h + (hostM[2] || "/"); }) : [url];
   let lastErr = null;
   // madou.mrst.one intermittently Cloudflare-403s (verified on-device
   // 2026-12-27: detail 403 "Just a moment" then 200; rapid requests
@@ -68,7 +75,10 @@ async function fetchHtml(url, referer) {
     try {
       const r = await Widget.http.get(u, { headers: headers });
       const text = typeof r.data === "string" ? r.data : String(r.data || "");
-      if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) return text;
+      if (text.length > 500 && !/Just a moment|Attention Required|cf-challenge/i.test(text)) {
+        if (hostM) lastGoodMirror = (u.match(/^https?:\/\/([^/]+)/) || [])[1] || lastGoodMirror;
+        return text;
+      }
     } catch (e) { lastErr = e; if (/404/.test(String(e && e.message))) throw e; }
   }
   // Never return a Cloudflare challenge page: parsing it produced a
@@ -702,6 +712,34 @@ async function expandVersionsLimit2(versions, fn) {
   results.forEach(function (r) { out.push.apply(out, r); });
   return out;
 }
+
+// Code-search cache (2026-12-30 speed): detail version search and
+// cross-site loadResource answering run the SAME 番号 search; without
+// a timer the 4s caps cannot cut a slow search, so reuse the parsed
+// hits for 5 min (empty result only 60s, in case it was a challenge
+// page). This also negative-caches codes this site does not carry,
+// which previously cost a full search page on every aggregation.
+async function codeSearchItems(code, fetchItems) {
+  const key = "madou:codesearch:v1:" + code;
+  try {
+    const raw = Widget.storage.get(key);
+    const o = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : null;
+    if (o && Array.isArray(o.items) &&
+        Date.now() - o.t < (o.items.length ? 300000 : 60000)) return o.items;
+  } catch (e) {}
+  const items = await fetchItems();
+  try {
+    Widget.storage.set(key, JSON.stringify({ t: Date.now(),
+      items: (items || []).slice(0, 30).map(function (it) {
+        return { id: it.id, link: it.link, title: it.title, type: it.type,
+          mediaType: it.mediaType, posterPath: it.posterPath,
+          coverUrl: it.coverUrl, genreTitle: it.genreTitle,
+          customHeaders: it.customHeaders, headers: it.headers };
+      }) }));
+  } catch (e) {}
+  return items;
+}
+
 async function loadResource(params) {
   const link = String((params && params.link) || "");
   const isOwn = /^https?:\/\/(madou\.living|madou\.study|madou\.mrst\.one|madou\.club)\//i.test(link);
@@ -710,7 +748,7 @@ async function loadResource(params) {
     const cp = codeFromParams(params, link);
     if (!cp.code) return [];
     try {
-      const items = parseList(await fetchHtml(BASE + "/?s=" + encodeURIComponent(cp.code)));
+      const items = await codeSearchItems(cp.code, async function () { return parseList(await fetchHtml(BASE + "/?s=" + encodeURIComponent(cp.code))); });
       const wantSub = /中文字幕|中文|中字/.test(cp.hay), wantUnc = !(/有碼|有码/.test(cp.hay) && !/無碼|无码|uncensored/i.test(cp.hay)) /* default: uncensored first */;
       const hits = items.filter(function (it) {
         return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(cp.code) >= 0;
@@ -728,6 +766,11 @@ async function loadResource(params) {
         if (!seenV[h.label] && versions.length < 3) { seenV[h.label] = 1; versions.push(h); }
       });
       return await expandVersionsLimit2(versions, async function (h) {
+        const hit = cachedEntry(h.it.link);
+        if (hit && hit.streams && hit.streams.length)
+          return toResources(hit.streams,
+            sanitizeBrief(hit.briefName || "") || ("麻豆社 · " + cp.code + " " + h.label),
+            h.it.link);
         const dHtml = await fetchHtml(h.it.link);
         const streams = await extractStreams(dHtml, h.it.link);
         if (!streams.length) return [];
@@ -818,7 +861,7 @@ async function loadDetail(link) {
     if (!codeM) return [];
     const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
     try {
-      const found = parseList(await fetchHtml(BASE + "/?s=" + encodeURIComponent(vCode)));
+      const found = await codeSearchItems(vCode, async function () { return parseList(await fetchHtml(BASE + "/?s=" + encodeURIComponent(vCode))); });
       const order = { "无码中字版": 0, "无码版": 1, "中文字幕版": 2, "英文字幕版": 3, "普通版": 4 };
       const seenV = {};
       return found.filter(function (it) {

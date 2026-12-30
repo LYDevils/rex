@@ -4,8 +4,8 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.24",
-  detailCacheDuration: 60,
+  version: "1.0.25",
+  detailCacheDuration: 300,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "Jable 公开页面列表、搜索与播放",
@@ -417,6 +417,34 @@ function codeFromParams(params, link) {
   return { code: cm ? (cm[1] + "-" + cm[2]).toUpperCase() : "", hay: hay };
 }
 
+
+// Code-search cache (2026-12-30 speed): detail version search and
+// cross-site loadResource answering run the SAME 番号 search; without
+// a timer the 4s caps cannot cut a slow search, so reuse the parsed
+// hits for 5 min (empty result only 60s, in case it was a challenge
+// page). This also negative-caches codes this site does not carry,
+// which previously cost a full search page on every aggregation.
+async function codeSearchItems(code, fetchItems) {
+  const key = "jable:codesearch:v1:" + code;
+  try {
+    const raw = Widget.storage.get(key);
+    const o = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : null;
+    if (o && Array.isArray(o.items) &&
+        Date.now() - o.t < (o.items.length ? 300000 : 60000)) return o.items;
+  } catch (e) {}
+  const items = await fetchItems();
+  try {
+    Widget.storage.set(key, JSON.stringify({ t: Date.now(),
+      items: (items || []).slice(0, 30).map(function (it) {
+        return { id: it.id, link: it.link, title: it.title, type: it.type,
+          mediaType: it.mediaType, posterPath: it.posterPath,
+          coverUrl: it.coverUrl, genreTitle: it.genreTitle,
+          customHeaders: it.customHeaders, headers: it.headers };
+      }) }));
+  } catch (e) {}
+  return items;
+}
+
 async function loadResource(params) {
   const link = String((params && params.link) || "");
   const isDetail = /^https?:\/\/jable\.(space|tv)\//i.test(link);
@@ -431,8 +459,8 @@ async function loadResource(params) {
     const cp = codeFromParams(params, link);
     if (!cp.code) return [];
     try {
-      const items = parseList(await fetchHtml(BASE + "/search/" +
-        encodeURIComponent(cp.code.toLowerCase()) + "/"));
+      const items = await codeSearchItems(cp.code, async function () { return parseList(await fetchHtml(BASE + "/search/" +
+        encodeURIComponent(cp.code.toLowerCase()) + "/")); });
       const wantSub = /中文字幕|中文|中字/.test(cp.hay), wantUnc = !(/有碼|有码/.test(cp.hay) && !/無碼|无码|uncensored/i.test(cp.hay)) /* default: uncensored first */;
       const hits = items.filter(function (it) {
         return ((it.title || "") + " " + (it.id || "") + " " + (it.link || ""))
@@ -456,6 +484,20 @@ async function loadResource(params) {
       const expandVersion = async function (h) {
         try {
           const out = [];
+          const hit = cachedEntry(h.it.link);
+          if (hit && hit.streams && hit.streams.length) {
+            const brief0 = sanitizeBrief(hit.briefName || "") ||
+              ("Jable · " + cp.code + " " + h.label);
+            hit.streams.filter(function (u) { return qualityNum(u) > 0; })
+              .sort(function (x, y) { return qualityNum(y) - qualityNum(x); })
+              .forEach(function (u) {
+                const q = qualityNum(u);
+                out.push({ name: brief0, url: u,
+                  description: q + "P",
+                  customHeaders: { Referer: h.it.link, "User-Agent": HEADERS["User-Agent"] }, playerType: "app" });
+              });
+            if (out.length) return out;
+          }
           const dHtml = await fetchHtml(h.it.link);
           const streams = extractStreams(dHtml);
           if (!streams.length) return out;
@@ -759,9 +801,9 @@ async function loadDetail(link) {
   if (codeM) {
     const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
     try {
-      const foundHtml = await withTimeout(
-        fetchHtml(BASE + "/search/" + encodeURIComponent(vCode.toLowerCase()) + "/"), 4000, "");
-      const found = foundHtml ? parseList(foundHtml) : [];
+      const found = await codeSearchItems(vCode, async function () {
+        return parseList(await fetchHtml(BASE + "/search/" + encodeURIComponent(vCode.toLowerCase()) + "/"));
+      });
       const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "普通版": 3 };
       const seenV = {};
       const versionItems = found.filter(function (it) {

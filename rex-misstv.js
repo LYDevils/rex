@@ -7,8 +7,8 @@
 var WidgetMetadata = {
   id: "com.mia.misstv",
   title: "MissTV",
-  version: "1.0.10",
-  detailCacheDuration: 60,
+  version: "1.0.11",
+  detailCacheDuration: 300,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissTV 列表、搜索与播放",
@@ -471,6 +471,34 @@ function toResources(streams, briefName, referer) {
       playerType: "app" };
   });
 }
+
+// Code-search cache (2026-12-30 speed): detail version search and
+// cross-site loadResource answering run the SAME 番号 search; without
+// a timer the 4s caps cannot cut a slow search, so reuse the parsed
+// hits for 5 min (empty result only 60s, in case it was a challenge
+// page). This also negative-caches codes this site does not carry,
+// which previously cost a full search page on every aggregation.
+async function codeSearchItems(code, fetchItems) {
+  const key = "misstv:codesearch:v1:" + code;
+  try {
+    const raw = Widget.storage.get(key);
+    const o = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : null;
+    if (o && Array.isArray(o.items) &&
+        Date.now() - o.t < (o.items.length ? 300000 : 60000)) return o.items;
+  } catch (e) {}
+  const items = await fetchItems();
+  try {
+    Widget.storage.set(key, JSON.stringify({ t: Date.now(),
+      items: (items || []).slice(0, 30).map(function (it) {
+        return { id: it.id, link: it.link, title: it.title, type: it.type,
+          mediaType: it.mediaType, posterPath: it.posterPath,
+          coverUrl: it.coverUrl, genreTitle: it.genreTitle,
+          customHeaders: it.customHeaders, headers: it.headers };
+      }) }));
+  } catch (e) {}
+  return items;
+}
+
 async function loadResource(params) {
   const link = String((params && params.link) || "");
   const isOwn = /^https?:\/\/misstv\.mrst\.one\//i.test(link);
@@ -479,7 +507,7 @@ async function loadResource(params) {
     const cp = codeFromParams(params, link);
     if (!cp.code) return [];
     try {
-      const items = parseList(await fetchHtml(BASE + "/search?keyword=" + encodeURIComponent(cp.code)));
+      const items = await codeSearchItems(cp.code, async function () { return parseList(await fetchHtml(BASE + "/search?keyword=" + encodeURIComponent(cp.code))); });
       const wantSub = /中文字幕|中文|中字/.test(cp.hay), wantUnc = !(/有碼|有码/.test(cp.hay) && !/無碼|无码|uncensored/i.test(cp.hay)) /* default: uncensored first */;
       const hits = items.filter(function (it) {
         return ((it.title || "") + " " + (it.id || "")).toUpperCase().indexOf(cp.code) >= 0;
@@ -501,6 +529,11 @@ async function loadResource(params) {
       // keeps that order; one version failing yields [] for it alone.
       const perVersion = await Promise.all(versions.map(async function (h) {
         try {
+          const hit = cachedEntry(h.it.link);
+          if (hit && hit.streams && hit.streams.length)
+            return toResources(hit.streams,
+              sanitizeBrief(hit.briefName || "") || ("MissTV · " + cp.code + " " + h.label),
+              h.it.link);
           const dHtml = await fetchHtml(h.it.link);
           const streams = await extractStreams(dHtml, h.it.link);
           if (!streams.length) return [];
@@ -579,7 +612,7 @@ async function loadDetail(link) {
     if (!codeM) return [];
     const vCode = (codeM[1] + "-" + codeM[2]).toUpperCase();
     try {
-      const found = parseList(await fetchHtml(BASE + "/search?keyword=" + encodeURIComponent(vCode)));
+      const found = await codeSearchItems(vCode, async function () { return parseList(await fetchHtml(BASE + "/search?keyword=" + encodeURIComponent(vCode))); });
       const order = { "无码版": 0, "无码中字版": 1, "中文字幕版": 2, "英文字幕版": 3, "普通版": 4 };
       const seenV = {};
       return found.filter(function (it) {

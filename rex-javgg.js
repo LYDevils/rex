@@ -16,10 +16,10 @@
 var WidgetMetadata = {
   id: "com.mia.javgg",
   title: "JavGG",
-  version: "1.0.10",
+  version: "1.0.11",
   requiredVersion: "0.0.7",
   contentType: "video",
-  detailCacheDuration: 60,
+  detailCacheDuration: 300,
   description: "JavGG 公开页面列表、搜索与播放",
   author: "Mia",
   site: "https://javgg.net",
