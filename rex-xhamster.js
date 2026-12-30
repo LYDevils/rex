@@ -2,7 +2,7 @@
 var WidgetMetadata = {
   id: "com.mia.xhamster",
   title: "xHamster",
-  version: "1.0.21",
+  version: "1.0.22",
   detailCacheDuration: 180,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -422,7 +422,9 @@ function cacheStreams(link, streams, briefName) {
 // module (which cached them) answers for its own playlist. The brief
 // synopsis rides along so cached/CDN answers carry it too.
 function cacheStreamUrls(streams, briefName) {
-  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set(CACHE_NS + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {} } });
+  // Serialize once, reuse for every stream URL (CPU guard 2026-12-30).
+  var payload = JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" });
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set(CACHE_NS + u, payload); } catch (e) {} } });
 }
 function cachedEntry(link) {
   try {

@@ -14,7 +14,7 @@
 var WidgetMetadata = {
   id: "com.mia.javday",
   title: "JAVDay",
-  version: "1.0.21",
+  version: "1.0.22",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 300,
@@ -436,7 +436,9 @@ function cacheStreams(link, streams, briefName) {
 // instead of the detail URL; cache under stream URLs too so only this
 // module (which cached them) answers for its own playlist.
 function cacheStreamUrls(streams, briefName) {
-  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("javday:streams:v2:" + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {} } });
+  // Serialize once, reuse for every stream URL (CPU guard 2026-12-30).
+  var payload = JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" });
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("javday:streams:v2:" + u, payload); } catch (e) {} } });
 }
 function cachedEntry(link) {
   try {

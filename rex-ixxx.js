@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.20",
+  version: "1.0.21",
   detailCacheDuration: 30,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -111,13 +111,29 @@ function sortUncensoredFirst(items) {
     .sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]); })
     .map(function (x) { return x[2]; });
 }
+// CPU guard (2026-12-30, Rex paused iXXX 1.0.18 for 持续高负载):
+// Widget.html.load DOM-parsing a full aggregator page (scripts/styles
+// are most of the bytes) several times per entry/detail is the hot
+// path in Rex's JSC sandbox. Strip script/style/svg/comments before
+// every DOM parse (ld+json kept where detail enrichment reads it),
+// batch list-card meta into ONE storage write, and cap parsed cards.
+function slimHtml(html, keepLd) {
+  return String(html || "")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, function (m) {
+      return keepLd && /ld\+json/i.test(m.slice(0, 160)) ? m : "";
+    })
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "")
+    .replace(/<svg\b[^>]*>[\s\S]*?<\/svg\s*>/gi, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
+}
 function parseList(html) {
   if (/id=["']splash-page["']|age-verification/i.test(html) &&
       html.indexOf("item-link") < 0)
     throw new Error("iXXX 年龄确认未通过，请确认当前网络/代理可访问 ixxx.com 后重试");
-  var $ = Widget.html.load(html);
-  var items = [], seen = {};
+  var $ = Widget.html.load(slimHtml(html));
+  var items = [], seen = {}, metaBatch = {};
   $("a.item-link[href]").each(function () {
+    if (items.length >= 80) return false;
     var a = $(this);
     var href = absUrl(a.attr("href") || "", BASE);
     var target = decodeOut(href);
@@ -150,9 +166,9 @@ function parseList(html) {
       if (/^(preview|trailer|sample|预览|預覽)$/i.test(cleanText($(this).text()))) previewOnly = true;
     });
     var link = href;
-    cacheMeta(link, { title: title, cover: cover, durationText: dur,
+    metaBatch[link] = { title: title, cover: cover, durationText: dur,
       source: source, age: age, score: score, authors: authors,
-      previewOnly: previewOnly, upstream: target });
+      previewOnly: previewOnly, upstream: target };
     items.push({
       id: detailId(link), type: "url", link: link,
       // Preview/trailer-only cards often have no full-length source
@@ -167,6 +183,7 @@ function parseList(html) {
       durationText: dur || undefined, mediaType: "movie"
     });
   });
+  cacheMetaBatch(metaBatch);
   return sortUncensoredFirst(items);
 }
 
@@ -251,10 +268,13 @@ async function searchAction(deadline) {
   if (Date.now() - SEARCH_ACTION_FAILED_AT < 30000) return "";
 
   var home = ""; try { home = await withTimeout(fetchHtml(listUrl("/", 1), 2), Math.min(LIST_FALLBACK_TIMEOUT_MS, Math.max(500, (deadline || Date.now() + 3000) - Date.now())), "搜索表单请求"); } catch(e) {}
-  var $ = Widget.html.load(home);
-  var input = $("form input[name='search_query[query]']").first();
-  var form = input.closest("form");
-  SEARCH_ACTION = absUrl(form.attr("action") || "", BASE);
+  // Regex the form action out of the homepage instead of DOM-parsing
+  // the whole page just to find one form (CPU guard, see slimHtml).
+  var formM = home.match(/<form\b[^>]*\baction\s*=\s*["']([^"']+)["'][^>]*>(?:(?!<\/form>)[\s\S]){0,4000}?search_query\[query\]/i) ||
+    home.match(/search_query\[query\][\s\S]{0,200}?<\/form>/i) && null;
+  SEARCH_ACTION = formM ? absUrl(formM[1], BASE) : "";
+  if (!SEARCH_ACTION && home.indexOf("search_query[query]") >= 0)
+    SEARCH_ACTION = absUrl("/search", BASE);
   if (!SEARCH_ACTION) SEARCH_ACTION_FAILED_AT = Date.now();
   return SEARCH_ACTION;
 }
@@ -608,7 +628,10 @@ function scriptLiteral(html, re) {
   while (start < html.length && html.charAt(start) !== "{" && html.charAt(start) !== "[") start++;
   if (start >= html.length) return "";
   var depth = 0, quote = "", esc = false;
-  for (var i = start; i < html.length; i++) {
+  // Cap the scan: an unbalanced literal in a MB page must not walk
+  // the whole document char by char (CPU guard).
+  var scanEnd = Math.min(html.length, start + 524288);
+  for (var i = start; i < scanEnd; i++) {
     var ch = html.charAt(i);
     if (quote) {
       if (esc) esc = false;
@@ -760,7 +783,14 @@ function extractXhamster(html, pageUrl, col) {
     if (sources.hls && sources.hls.url) col.add(decipherXh(sources.hls.url), 0, "自动画质", pageUrl);
   }
   // Preloaded HLS master with a _TPL_ placeholder expands to every tier.
-  var text = html.replace(/\\\//g, "/");
+  // Gate on the marker and sweep only the region around it instead of
+  // copying + regexing the whole page on every upstream (CPU guard).
+  var tplAt = html.indexOf("_TPL_");
+  if (tplAt < 0) {
+    var share0 = data && data.sharingComponent && data.sharingComponent.shareLink;
+    return share0 ? absUrl(share0, pageUrl) : "";
+  }
+  var text = html.slice(Math.max(0, tplAt - 4096), tplAt + 8192).replace(/\\\//g, "/");
   var re = /https?:\/\/[^\s'"<>]+\.m3u8[^\s'"<>]*/g, m;
   while ((m = re.exec(text)) !== null) {
     if (m[0].indexOf("_TPL_") < 0) continue;
@@ -778,7 +808,7 @@ function flashvarsFields(html) {
   var fields = {};
   var re = /\bvar\s+flashvars(?:_\d+)?\s*=\s*(?=\{)/g, m;
   while ((m = re.exec(html)) !== null) {
-    var block = scriptLiteral(html.slice(m.index), /=\s*(?=\{)/);
+    var block = scriptLiteral(html.slice(m.index, m.index + 262144), /=\s*(?=\{)/);
     if (!block) continue;
     var parsed = null;
     try { parsed = JSON.parse(block); } catch (e) {}
@@ -787,8 +817,8 @@ function flashvarsFields(html) {
       continue;
     }
     // Non-JSON literal: read top-level string fields only, never eval.
-    var fre = /(?:^|[,{]\s*)["']?([A-Za-z_]\w*)["']?\s*:\s*(["'])((?:\\.|(?!\2)[\s\S])*)\2/g, fm;
-    while ((fm = fre.exec(block)) !== null) {
+    var fre = /(?:^|[,{]\s*)["']?([A-Za-z_]\w*)["']?\s*:\s*(["'])((?:\\.|(?!\2)[\s\S]){0,8192}?)\2/g, fm, freCount = 0;
+    while ((fm = fre.exec(block)) !== null && ++freCount <= 400) {
       fields[fm[1]] = fm[3].replace(/\\\//g, "/").replace(/\\"/g, '"').replace(/\\'/g, "'");
     }
   }
@@ -887,9 +917,15 @@ async function epornerStreams(url, col) {
   }
 }
 async function extractGeneric(html, pageUrl, col) {
-  await extractMediaDefinitions(html, pageUrl, col);
-  var share = extractXhamster(html, pageUrl, col);
-  extractFlashvars(html, pageUrl, col);
+  // Host/marker-gate every extractor (CPU guard): running all of them
+  // (full-page regex sweeps + DOM parses) on every upstream page was
+  // the detail hot path behind Rex's high-load pause.
+  var host = hostOf(pageUrl);
+  if (html.indexOf("mediaDefinitions") >= 0)
+    await extractMediaDefinitions(html, pageUrl, col);
+  var share = (host === "xhamster.com" || html.indexOf("window.initials") >= 0)
+    ? extractXhamster(html, pageUrl, col) : "";
+  if (html.indexOf("flashvars") >= 0) extractFlashvars(html, pageUrl, col);
   var m;
   var xvRe = /html5player\.setVideoUrl(High|Low)\(\s*['"]([^'"]+)['"]\s*\)/g;
   while ((m = xvRe.exec(html)) !== null)
@@ -901,46 +937,46 @@ async function extractGeneric(html, pageUrl, col) {
   // SpankBang stream_data = { '720p': [mp4], 'm3u8_720p': [hls], ... }:
   // parse tiers explicitly instead of relying on the bare-URL sweep
   // (which also loses quality labels).
-  var sdM = html.match(/stream_data\s*=\s*(\{[\s\S]*?\});/);
+  var sdM = html.indexOf("stream_data") >= 0
+    ? html.match(/stream_data\s*=\s*(\{[\s\S]{0,65536}?\});/) : null;
   if (sdM) {
     var sdRe = /['"](m3u8_)?(\d{3,4})p['"]\s*:\s*\[\s*['"]([^'"]+)['"]/g, sm2;
     while ((sm2 = sdRe.exec(sdM[1])) !== null)
       col.add(sm2[3], Number(sm2[2]), "", pageUrl);
   }
-  try {
-    var $ = Widget.html.load(html);
-    $("video source[src], video[src]").each(function () {
-      var src = $(this).attr("src") || "";
-      var q = parseInt($(this).attr("label") || $(this).attr("data-quality") || "", 10) || 0;
-      col.add(absUrl(src, pageUrl), q, q ? "" : "自动画质", pageUrl);
-    });
-    var ogVideo = $("meta[property='og:video'], meta[property='og:video:url'], meta[name='twitter:player:stream']").first().attr("content");
-    if (ogVideo) col.add(absUrl(ogVideo, pageUrl), 0, "自动画质", pageUrl);
-  } catch (e) {}
-  var init = html.match(/window\.initPlayer\([\s\S]*?\}\}\},\s*'([^']+)'/);
+  // <video>/<source>/og:video via regex: no second full DOM parse.
+  var vRe = /<(?:video|source)\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi, vm2, vCount = 0;
+  while ((vm2 = vRe.exec(html)) !== null && ++vCount <= 24) {
+    var labM = vm2[0].match(/\b(?:label|data-quality)\s*=\s*["'](\d{3,4})/i);
+    var vq = labM ? Number(labM[1]) : 0;
+    col.add(absUrl(vm2[1], pageUrl), vq, vq ? "" : "自动画质", pageUrl);
+  }
+  var ogM = html.match(/<meta\b[^>]*(?:property\s*=\s*["']og:video(?::url)?["']|name\s*=\s*["']twitter:player:stream["'])[^>]*\bcontent\s*=\s*["']([^"']+)["']/i) ||
+    html.match(/<meta\b[^>]*\bcontent\s*=\s*["']([^"']+)["'][^>]*(?:property\s*=\s*["']og:video(?::url)?["']|name\s*=\s*["']twitter:player:stream["'])/i);
+  if (ogM) col.add(absUrl(ogM[1], pageUrl), 0, "自动画质", pageUrl);
+  var init = html.indexOf("initPlayer") >= 0
+    ? html.match(/window\.initPlayer\([\s\S]{0,262144}?\}\}\},\s*'([^']+)'/) : null;
   if (init) {
     try { videofileStreams(JSON.parse(decodeVideoFile(init[1])), originOf(pageUrl), col); } catch (e) {}
   }
   if (!col.list.length) {
-    var text = html.replace(/\\\//g, "/");
-    var re = /https?:\/\/[^\s'"<>\\]+\.(?:m3u8|mp4)(?:\?[^\s'"<>\\]*)?/g;
-    while ((m = re.exec(text)) !== null) col.add(m[0], 0, "自动画质", pageUrl);
+    var re = /https?:(?:\\?\/){2}(?:[^\s'"<>\\]|\\\/)+\.(?:m3u8|mp4)(?:\?[^\s'"<>\\]*)?/g, bareCount = 0;
+    while ((m = re.exec(html)) !== null && ++bareCount <= 64)
+      col.add(m[0].replace(/\\\//g, "/"), 0, "自动画质", pageUrl);
   }
   return share;
 }
 
 function iframeTargets(html, pageUrl) {
-  var out = [];
-  try {
-    var $ = Widget.html.load(html);
-    $("iframe[src], iframe[data-src]").each(function () {
-      var src = absUrl($(this).attr("src") || $(this).attr("data-src") || "", pageUrl);
-      if (src && hostOf(src) && hostOf(src) !== hostOf(BASE) &&
-          !/ads|doubleclick|googlesyndication|trafficjunky|exoclick|popads/i.test(src) &&
-          out.indexOf(src) < 0) out.push(src);
-    });
-  } catch (e) {}
-  return out.slice(0, 3);
+  // Regex instead of a third full DOM parse of the upstream page.
+  var out = [], re = /<iframe\b[^>]*\b(?:src|data-src)\s*=\s*["']([^"']+)["']/gi, m, n = 0;
+  while ((m = re.exec(html)) !== null && ++n <= 32 && out.length < 3) {
+    var src = absUrl(m[1], pageUrl);
+    if (src && hostOf(src) && hostOf(src) !== hostOf(BASE) &&
+        !/ads|doubleclick|googlesyndication|trafficjunky|exoclick|popads/i.test(src) &&
+        out.indexOf(src) < 0) out.push(src);
+  }
+  return out;
 }
 
 // Resolve an upstream video page (or embed) to direct streams.
@@ -1055,7 +1091,7 @@ function detailExtraGeneric(html, upstreamUrl, cover) {
   var extra = { peoples: [], genreItems: [], backdropPaths: cover ? [cover] : [] };
   if (!html) return extra;
   try {
-    var $ = Widget.html.load(html);
+    var $ = Widget.html.load(slimHtml(html, true).slice(0, 524288));
     extra.title = cleanText($("meta[property='og:title']").attr("content") || $("h1").first().text());
     extra.description = cleanText($("meta[property='og:description']").attr("content") ||
       $("meta[name='description']").attr("content"));
@@ -1115,13 +1151,19 @@ function detailExtraGeneric(html, upstreamUrl, cover) {
         $("time[datetime]").first().attr("datetime"));
     String($("meta[name='keywords']").attr("content") || "")
       .split(/[,，、]/).slice(0, 16).forEach(addGenre);
-    $("a[href*='/pornstar'], a[href*='/model'], a[href*='/channel'], a[href*='/creator'], a[href*='/user/']").each(function () {
-      var a = $(this);
-      addPerson(a.text() || a.attr("title"), /channel|creator|user/i.test(a.attr("href") || "") ? "频道" : "演员",
-        a.find("img").first().attr("src"));
-    });
-    $("a[href*='/tags/'], a[href*='/tag/'], a[href*='/categories/'], a[href*='/category/']").each(function () {
-      addGenre($(this).text() || $(this).attr("title"));
+    // One anchor pass instead of nine attribute-contains selector
+    // scans over the whole DOM (CPU guard).
+    $("a[href]").each(function () {
+      if (extra.peoples.length >= 24 && extra.genreItems.length >= 32) return false;
+      var a = $(this), href = a.attr("href") || "";
+      if (extra.peoples.length < 24 &&
+          /\/(?:pornstars?|models?|channels?|creators?|user)\//.test(href))
+        addPerson(a.text() || a.attr("title"),
+          /channel|creator|user/i.test(href) ? "频道" : "演员",
+          a.find("img").first().attr("src"));
+      else if (extra.genreItems.length < 32 &&
+          /\/(?:tags?|categories|category)\//.test(href))
+        addGenre(a.text() || a.attr("title"));
     });
     extra.peoples = extra.peoples.slice(0, 16);
     extra.genreItems = extra.genreItems.slice(0, 24);
@@ -1198,7 +1240,9 @@ function cacheStreams(link, streams, briefName) {
 // instead of the detail URL; cache under stream URLs too so only this
 // module (which cached them) answers for its own playlist.
 function cacheStreamUrls(streams, briefName) {
-  (streams || []).forEach(function (x) {
+  // Only the main (first) stream URL: Rex passes the detail videoUrl,
+  // and a storage write per tier was pure CPU/IO on every detail.
+  (streams || []).slice(0, 1).forEach(function (x) {
     var u = typeof x === "string" ? x : x && x.url;
     if (u) { try { Widget.storage.set(CACHE_NS + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {} }
   });
@@ -1219,11 +1263,32 @@ function cachedEntry(link) {
 // List-card metadata (title/cover/authors/source) is not passed to
 // loadDetail, and an aggregator has no detail page of its own to refetch it
 // from, so parseList caches it keyed by the detail link.
-function cacheMeta(link, meta) {
-  try { Widget.storage.set(CACHE_NS + "meta:" + link, JSON.stringify({ t: Date.now(), meta: meta })); } catch (e) {}
+var __metaMem = null;
+function metaBatchRead() {
+  if (__metaMem) return __metaMem;
+  try {
+    var raw = Widget.storage.get(CACHE_NS + "meta:batch");
+    var o = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : null;
+    __metaMem = (o && o.map) ? o : { t: 0, map: {} };
+  } catch (e) { __metaMem = { t: 0, map: {} }; }
+  return __metaMem;
+}
+function cacheMetaBatch(batch) {
+  var keys = Object.keys(batch || {});
+  if (!keys.length) return;
+  var store = metaBatchRead();
+  keys.forEach(function (k) { store.map[k] = batch[k]; });
+  // Prune to the newest ~240 cards so the batch JSON stays small.
+  var all = Object.keys(store.map);
+  if (all.length > 240) all.slice(0, all.length - 240)
+    .forEach(function (k) { delete store.map[k]; });
+  store.t = Date.now();
+  try { Widget.storage.set(CACHE_NS + "meta:batch", JSON.stringify(store)); } catch (e) {}
 }
 function cachedMeta(link) {
-  try {
+  var store = metaBatchRead();
+  if (store.map[link] && Date.now() - store.t < 86400000) return store.map[link];
+  try { // legacy per-card keys from <=1.0.20
     var raw = Widget.storage.get(CACHE_NS + "meta:" + link);
     if (!raw) return null;
     var o = typeof raw === "string" ? JSON.parse(raw) : raw;

@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.123av",
   title: "123AV",
-  version: "1.0.18",
+  version: "1.0.19",
   detailCacheDuration: 30,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -559,9 +559,11 @@ function cacheStreams(link, streams, briefName) {
   try { Widget.storage.set("123av:streams:v1:" + link, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "", referer: lastEmbedReferer || "" })); } catch (e) {}
 }
 function cacheStreamUrls(streams, briefName) {
+  // Serialize once, reuse for every stream URL (CPU guard 2026-12-30).
+  var payload = JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "", referer: lastEmbedReferer || "" });
   (streams || []).forEach(function (x) {
-    const u = typeof x === "string" ? x : (x && x.url);
-    if (u) { try { Widget.storage.set("123av:streams:v1:" + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "", referer: lastEmbedReferer || "" })); } catch (e) {} }
+    var u = typeof x === "string" ? x : (x && x.url);
+    if (u) { try { Widget.storage.set("123av:streams:v1:" + u, payload); } catch (e) {} }
   });
 }
 function cachedEntry(link) {

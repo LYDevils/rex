@@ -16,7 +16,7 @@
 var WidgetMetadata = {
   id: "com.mia.javgg",
   title: "JavGG",
-  version: "1.0.11",
+  version: "1.0.12",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 300,
@@ -597,6 +597,10 @@ function looksLikePlayer(url) {
 async function resolveStreams(link, depth, visited) {
   depth = depth || 0;
   visited = visited || {};
+  // Global fetch cap (CPU guard 2026-12-30, aligned with JavMost):
+  // depth 3 x 6 parallel candidates had no total bound, each page
+  // DOM-parsed + regex-swept.
+  if (Object.keys(visited).length >= 8) return { html: "", streams: [] };
   const key = String(link).split("#")[0];
   visited[key] = 1;
   // Per-request deadline: the detail page itself (and any same-site
@@ -648,7 +652,9 @@ function cacheStreams(link, streams, briefName) {
 // instead of the detail URL; cache under stream URLs too so only this
 // module (which cached them) answers for its own playlist.
 function cacheStreamUrls(streams, briefName) {
-  (streams || []).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("javgg:streams:v1:" + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {} } });
+  // Serialize once, reuse for every stream URL (CPU guard 2026-12-30).
+  var payload = JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" });
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set("javgg:streams:v1:" + u, payload); } catch (e) {} } });
 }
 function cachedEntry(link) {
   try {

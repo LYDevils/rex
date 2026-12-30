@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.thumbzilla",
   title: "Thumbzilla",
-  version: "1.0.24",
+  version: "1.0.25",
   detailCacheDuration: 180,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -167,9 +167,13 @@ async function coverAlive(cover) {
   }
 }
 async function fixBrokenCovers(items) {
+  // Cap network probes (CPU/IO guard 2026-12-30): the 1.8s race cap
+  // never fires without setTimeout, so probing every related cover
+  // ran to completion on the detail path. First 8 only; the rest
+  // keep original covers (explicit-404 cache still applies in lists).
   const targets = (items || []).filter(function (it) {
     return it && it.posterPath && it.posterPath.indexOf("pix-cdn77") >= 0;
-  });
+  }).slice(0, 8);
   if (!targets.length) return items;
   const probeAll = (async function () {
     for (let i = 0; i < targets.length; i += 8) {
@@ -607,7 +611,8 @@ async function resolveStreams(html, link) {
   if (!entries.length) {
     const re = /https?:\/\/[^\s'"<>\\]+\.m3u8[^\s'"<>\\]*/g;
     let m;
-    while ((m = re.exec(html.replace(/\\\//g, "/"))) !== null) {
+    var __unesc = html.replace(/\\\//g, "/");
+    while ((m = re.exec(__unesc)) !== null) {
       if (/preview|mediabook|thumb/i.test(m[0])) continue;
       add(m[0], null);
     }
@@ -638,7 +643,9 @@ function cacheStreams(link, streams, briefName) {
 // instead of the detail URL; cache under stream URLs too so only this
 // module (which cached them) answers for its own playlist.
 function cacheStreamUrls(streams, briefName) {
-  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set(CACHE_NS + u, JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" })); } catch (e) {} } });
+  // Serialize once, reuse for every stream URL (CPU guard 2026-12-30).
+  var payload = JSON.stringify({ t: Date.now(), streams: streams, briefName: briefName || "" });
+  (streams||[]).forEach(function (x) { var u = typeof x === "string" ? x : (x && x.url); if (u) { try { Widget.storage.set(CACHE_NS + u, payload); } catch (e) {} } });
 }
 function cachedEntry(link) {
   try {
