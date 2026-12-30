@@ -5,7 +5,7 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.17",
+  version: "1.0.18",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -13,35 +13,35 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://www.ixxx.com",
   modules: [
-    { id: "kawakita-saika-v2-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-b3", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "asian-b3", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "japanese-b3", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-b3", title: "中文", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "rating-b3", title: "最高评分", functionName: "load_rating", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "home-v2-b3", title: "首页推荐", functionName: "load_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur-b3", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "milf-b3", title: "熟女", functionName: "load_milf", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mature-b3", title: "成熟", functionName: "load_mature", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-tits-b3", title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "big-ass-b3", title: "巨臀", functionName: "load_big_ass", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pov-b3", title: "主视角", functionName: "load_pov", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lesbian-b3", title: "女同", functionName: "load_lesbian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hentai-b3", title: "里番", functionName: "load_hentai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cartoon-b3", title: "卡通", functionName: "load_cartoon", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cosplay-b3", title: "角色扮演", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "creampie-b3", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "compilation-b3", title: "合集", functionName: "load_compilation", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "vintage-b3", title: "复古", functionName: "load_vintage", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "massage-b3", title: "按摩", functionName: "load_massage", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "threesome-b3", title: "三人", functionName: "load_threesome", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "latina-b3", title: "拉丁", functionName: "load_latina", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ebony-b3", title: "黑人", functionName: "load_ebony", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "homemade-b3", title: "自拍", functionName: "load_homemade", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "east-asian-b3", title: "日韩国产", functionName: "load_east_asian_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v2-b4", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-b4", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "asian-b4", title: "亚洲", functionName: "load_asian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "japanese-b4", title: "日本", functionName: "load_japanese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-b4", title: "中文", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "rating-b4", title: "最高评分", functionName: "load_rating", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "home-v2-b4", title: "首页推荐", functionName: "load_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-b4", title: "素人", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "milf-b4", title: "熟女", functionName: "load_milf", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mature-b4", title: "成熟", functionName: "load_mature", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-tits-b4", title: "巨乳", functionName: "load_big_tits", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "big-ass-b4", title: "巨臀", functionName: "load_big_ass", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pov-b4", title: "主视角", functionName: "load_pov", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lesbian-b4", title: "女同", functionName: "load_lesbian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hentai-b4", title: "里番", functionName: "load_hentai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cartoon-b4", title: "卡通", functionName: "load_cartoon", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cosplay-b4", title: "角色扮演", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "creampie-b4", title: "中出", functionName: "load_creampie", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "compilation-b4", title: "合集", functionName: "load_compilation", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "vintage-b4", title: "复古", functionName: "load_vintage", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "massage-b4", title: "按摩", functionName: "load_massage", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "threesome-b4", title: "三人", functionName: "load_threesome", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "latina-b4", title: "拉丁", functionName: "load_latina", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ebony-b4", title: "黑人", functionName: "load_ebony", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "homemade-b4", title: "自拍", functionName: "load_homemade", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "east-asian-b4", title: "日韩国产", functionName: "load_east_asian_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b4", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -175,7 +175,7 @@ function parseList(html) {
 // the remaining budget (cap 6s) and degrade to fewer items; a fast
 // node still merges ~50. Rex page N -> site pages
 // (N-1)*LIST_PAGES+1 .. N*LIST_PAGES, paging never overlaps.
-var LIST_PAGES = 2;
+var LIST_PAGES = 1;
 var LIST_TIMEOUT_MS = 6000;
 var LIST_EXTRA_TIMEOUT_MS = 6000;
 var LIST_FALLBACK_TIMEOUT_MS = 3000;

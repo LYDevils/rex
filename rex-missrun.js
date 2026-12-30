@@ -9,7 +9,7 @@
 var WidgetMetadata = {
   id: "com.mia.missrun",
   title: "MissRun",
-  version: "1.0.10",
+  version: "1.0.11",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -17,13 +17,13 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://missrun.mrst.one",
   modules: [
-    { id: "kawakita-saika-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-leaked-b3", title: "无码流出", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-b3", title: "最近更新", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle-b3", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b4", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-leaked-b4", title: "无码流出", functionName: "load_uncensored_leaked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b4", title: "最近更新", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle-b4", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
-  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b4", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -154,10 +154,10 @@ function labelVersions(items) {
 // host intermittently 503s) instead of erroring the whole list. The
 // first page failing, or Rex page 1 parsing empty, throws explicitly.
 // Rex page >1 with an empty/404 first site page is end-of-list ([]).
-var LIST_PAGES = 2;
+var LIST_PAGES = 1;
 async function fetchListPages(urlForPage, page, stride) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
-  stride = Math.max(1, Math.floor(Number(stride)) || LIST_PAGES);
+  stride = 1; // single site page (2026-12-30 speed)
   const first = (page - 1) * stride + 1;
   const deadline = Date.now() + 12000;
   let firstItems;

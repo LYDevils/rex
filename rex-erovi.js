@@ -7,7 +7,7 @@
 var WidgetMetadata = {
   id: "com.mia.erovi",
   title: "erovi",
-  version: "1.0.6",
+  version: "1.0.7",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -15,16 +15,16 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://erovi.jp",
   modules: [
-    { id: "kawakita-saika-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-b3", title: "新着配信", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "kyonyu-b3", title: "巨乳", functionName: "load_kyonyu", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jukujo-b3", title: "熟女", functionName: "load_jukujo", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hitozuma-b3", title: "人妻・主婦", functionName: "load_hitozuma", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "nakadashi-b3", title: "中出し", functionName: "load_nakadashi", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "vr-b3", title: "VR専用", functionName: "load_vr", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b4", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b4", title: "新着配信", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kyonyu-b4", title: "巨乳", functionName: "load_kyonyu", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "jukujo-b4", title: "熟女", functionName: "load_jukujo", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hitozuma-b4", title: "人妻・主婦", functionName: "load_hitozuma", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "nakadashi-b4", title: "中出し", functionName: "load_nakadashi", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "vr-b4", title: "VR専用", functionName: "load_vr", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
-  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b4", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -138,19 +138,10 @@ async function fetchListPages(urlForPage, page, label) {
     }
     if (!firstItems.length) throw new Error((label || "列表") +
       "第一页没有解析到影片：" + urlForPage(1));
-    stride = firstItems.length >= 50 ? 1 :
-      Math.min(5, Math.ceil(50 / firstItems.length));
+    stride = 1;
     lastListStride = stride;
     startItems = firstItems;
-  } else {
-    try {
-      const probe = parseList(await fetchHtml(urlForPage(1), 3000));
-      if (!probe.length) return [];
-      stride = probe.length >= 50 ? 1 :
-        Math.min(5, Math.ceil(50 / probe.length));
-      lastListStride = stride;
-    } catch (e) { stride = lastListStride || 2; }
-  }
+  } else { stride = 1; } // no page-1 probe: single page (2026-12-30 speed)
   const start = (page - 1) * stride + 1;
   if (!startItems) {
     try {

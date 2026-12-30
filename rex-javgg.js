@@ -16,7 +16,7 @@
 var WidgetMetadata = {
   id: "com.mia.javgg",
   title: "JavGG",
-  version: "1.0.9",
+  version: "1.0.10",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -24,16 +24,16 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://javgg.net",
   modules: [
-    { id: "kawakita-saika-v3-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-v3-b3", title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "decensored-v3-b3", title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-post-v3-b3", title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "english-subtitle-v3-b3", title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle-v3-b3", title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "amateur-v3-b3", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v3-b4", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-v3-b4", title: "Uncensored", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "decensored-v3-b4", title: "Decensored", functionName: "load_decensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-post-v3-b4", title: "New Post", functionName: "load_new_post", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "english-subtitle-v3-b4", title: "English Subtitle", functionName: "load_english_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle-v3-b4", title: "Chinese Subtitle", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "amateur-v3-b4", title: "Amateur", functionName: "load_amateur", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b4", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -229,7 +229,7 @@ function searchUrl(kw, page) {
 // site pages (~40 items); Rex page N -> site pages
 // (N-1)*LIST_PAGES+1 .. N*LIST_PAGES, paging never overlaps.
 // Detail/same-site embed fetches keep DETAIL_TIMEOUT_MS=45s.
-var LIST_PAGES = 2;
+var LIST_PAGES = 1;
 var LIST_TIMEOUT_MS = 6000;
 var LIST_EXTRA_TIMEOUT_MS = 6000;
 var LIST_FALLBACK_TIMEOUT_MS = 3000;

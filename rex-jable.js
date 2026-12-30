@@ -4,7 +4,7 @@
 var WidgetMetadata = {
   id: "com.mia.jable",
   title: "Jable",
-  version: "1.0.23",
+  version: "1.0.24",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -12,24 +12,24 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://jable.space",
   modules: [
-    { id: "kawakita-saika-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-b3", title: "无码解放", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "latest-updates-b3", title: "最近更新", functionName: "load_latest", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "hot-b3", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-subtitle-b3", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "roleplay-b3", title: "角色剧情", functionName: "load_roleplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uniform-b3", title: "制服诱惑", functionName: "load_uniform", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pantyhose-b3", title: "丝袜美腿", functionName: "load_pantyhose", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "bdsm-b3", title: "主奴调教", functionName: "load_bdsm", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "sex-only-b3", title: "直接开啪", functionName: "load_sex_only", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "insult-b3", title: "凌辱快感", functionName: "load_insult", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "private-cam-b3", title: "盗摄偷拍", functionName: "load_private_cam", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "pov-b3", title: "男友视角", functionName: "load_pov", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "groupsex-b3", title: "多P群交", functionName: "load_groupsex", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "lesbian-b3", title: "女同欢愉", functionName: "load_lesbian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b4", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-b4", title: "无码解放", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "latest-updates-b4", title: "最近更新", functionName: "load_latest", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "hot-b4", title: "热门", functionName: "load_hot", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-subtitle-b4", title: "中文字幕", functionName: "load_chinese_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "roleplay-b4", title: "角色剧情", functionName: "load_roleplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uniform-b4", title: "制服诱惑", functionName: "load_uniform", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pantyhose-b4", title: "丝袜美腿", functionName: "load_pantyhose", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "bdsm-b4", title: "主奴调教", functionName: "load_bdsm", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "sex-only-b4", title: "直接开啪", functionName: "load_sex_only", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "insult-b4", title: "凌辱快感", functionName: "load_insult", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "private-cam-b4", title: "盗摄偷拍", functionName: "load_private_cam", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "pov-b4", title: "男友视角", functionName: "load_pov", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "groupsex-b4", title: "多P群交", functionName: "load_groupsex", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "lesbian-b4", title: "女同欢愉", functionName: "load_lesbian", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
-  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b4", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -161,10 +161,10 @@ function parseList(html) {
 // the first page of a batch failing, or Rex page 1 parsing empty,
 // throws explicitly. Rex page >1 with an empty/404 first site page
 // is end-of-list ([]).
-var LIST_PAGES = 2;
+var LIST_PAGES = 1;
 async function fetchListPages(urlForPage, page, stride) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
-  stride = Math.max(1, Math.floor(Number(stride)) || LIST_PAGES);
+  stride = 1; // single site page (2026-12-30 speed)
   const first = (page - 1) * stride + 1;
   // Entry deadline 12s total (2026-12-29 night): ea67's 25s first
   // page + serial 10s extras (35-65s with candidates/probes) likely

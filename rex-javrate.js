@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.42",
+  version: "1.4.43",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -14,23 +14,23 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://www.javrate.com",
   modules: [
-    { id: "kawakita-saika-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-b3", title: "无码A片", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "demosaic-b3", title: "无码破解", functionName: "load_demosaic", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "home-b3", title: "首页", functionName: "load_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-b3", title: "最新A片", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "best-b3", title: "热门A片", functionName: "load_best", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored-b3", title: "日本A片", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-b3", title: "国产AV", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "subtitle-b3", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "actors-b3", title: "AV女优", functionName: "load_actors", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "issuers-b3", title: "A片厂商", functionName: "load_issuers", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "keywords-b3", title: "全部标签", functionName: "load_keywords", type: "video", cacheDuration: 300, params: [] },
-    { id: "moviesets-b3", title: "全部专辑", functionName: "load_moviesets", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b4", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-b4", title: "无码A片", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "demosaic-b4", title: "无码破解", functionName: "load_demosaic", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "home-b4", title: "首页", functionName: "load_home", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b4", title: "最新A片", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "best-b4", title: "热门A片", functionName: "load_best", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored-b4", title: "日本A片", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-b4", title: "国产AV", functionName: "load_chinese", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "subtitle-b4", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "actors-b4", title: "AV女优", functionName: "load_actors", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "issuers-b4", title: "A片厂商", functionName: "load_issuers", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "keywords-b4", title: "全部标签", functionName: "load_keywords", type: "video", cacheDuration: 300, params: [] },
+    { id: "moviesets-b4", title: "全部专辑", functionName: "load_moviesets", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] },
     { id: "loadSubtitle", title: "字幕", functionName: "loadSubtitle", type: "subtitle", cacheDuration: 10, params: [] }
   ],
-  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b4", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -287,7 +287,7 @@ function labelVersions(items) {
 // pages failing/empty degrade to what loaded; the first page of a
 // batch failing, or Rex page 1 parsing empty, throws explicitly.
 // Rex page >1 with an empty/404 first site page is end-of-list ([]).
-var LIST_PAGES = 3;
+var LIST_PAGES = 1;
 async function fetchSiteListPage(url, pg, b, parseFn, searchTotal) {
   const html = await fetchHtml(url, b + "/");
   if (pg > 1) {
@@ -319,11 +319,11 @@ async function fetchListPages(urlForPage, page, b, opts) {
   page = Math.max(1, Math.floor(Number(page)) || 1);
   const parseFn = opts.parseFn || function (html) { return parseList(html, b); };
   const finish = opts.finishFn || labelVersions;
-  let stride = Math.max(1, Math.floor(Number(opts.stride)) || LIST_PAGES);
+  let stride = 1; // single site page (2026-12-30 speed)
   let probe = null;
   const deadline = opts.deadline || Date.now() + 12000;
   const remainMs = function () { return Math.max(0, deadline - Date.now()); };
-  if (opts.adaptive) {
+  if (opts.adaptive && page <= 1) { // page>1: no probe fetch, single page
     // Page 1 probe is the first page itself (full budget, extras
     // extras); page >1 probe only sizes stride, cap 3s, failure
     // reuses the cached stride instead of erroring the entry.
@@ -332,12 +332,11 @@ async function fetchListPages(urlForPage, page, b, opts) {
       page <= 1 ? Math.max(1000, remainMs()) : 3000,
       null);
     if (!probe || !probe.length) {
-      if (page > 1 && !probe) { stride = lastListStride || LIST_PAGES; }
+      if (page > 1 && !probe) { stride = 1; }
       else if (page > 1) return [];
       else throw new Error("列表第一页没有解析到影片：" + urlForPage(1));
     } else {
-      stride = probe.length >= 50 ? 1 :
-        Math.min(5, Math.max(1, Math.round(50 / probe.length)));
+      stride = 1;
       lastListStride = stride;
     }
   }

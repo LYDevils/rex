@@ -14,7 +14,7 @@
 var WidgetMetadata = {
   id: "com.mia.javday",
   title: "JAVDay",
-  version: "1.0.19",
+  version: "1.0.20",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -22,15 +22,15 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://javday.app",
   modules: [
-    { id: "kawakita-saika-v2-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "uncensored-v2-b3", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-release-v2-b3", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "censored-v2-b3", title: "日本中字", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "chinese-av-v2-b3", title: "国产AV", functionName: "load_chinese_av", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "aiav-v2-b3", title: "AI短剧", functionName: "load_aiav", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-v2-b4", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "uncensored-v2-b4", title: "无码", functionName: "load_uncensored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-release-v2-b4", title: "新作上市", functionName: "load_new_release", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "censored-v2-b4", title: "日本中字", functionName: "load_censored", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "chinese-av-v2-b4", title: "国产AV", functionName: "load_chinese_av", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "aiav-v2-b4", title: "AI短剧", functionName: "load_aiav", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
-  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b4", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -260,19 +260,10 @@ async function fetchListPages(urlForPage, page, label) {
     }
     if (!firstItems.length) throw new Error((label || "列表") +
       "第一页没有解析到影片：" + urlForPage(1));
-    stride = firstItems.length >= 50 ? 1 :
-      Math.min(5, Math.ceil(50 / firstItems.length));
+    stride = 1;
     lastListStride = stride;
     startItems = firstItems;
-  } else {
-    try {
-      const probe = parseList(await fetchHtml(urlForPage(1), undefined, 3000));
-      if (!probe.length) return [];
-      stride = probe.length >= 50 ? 1 :
-        Math.min(5, Math.ceil(50 / probe.length));
-      lastListStride = stride;
-    } catch (e) { stride = lastListStride || 2; }
-  }
+  } else { stride = 1; } // no page-1 probe: single page (2026-12-30 speed)
   const start = (page - 1) * stride + 1;
   if (!startItems) {
     try {

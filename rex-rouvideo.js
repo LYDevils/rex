@@ -12,7 +12,7 @@
 var WidgetMetadata = {
   id: "com.mia.rouvideo",
   title: "RouVideo 肉视频",
-  version: "1.0.9",
+  version: "1.0.10",
   requiredVersion: "0.0.7",
   contentType: "video",
   detailCacheDuration: 60,
@@ -20,35 +20,35 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://rou.video",
   modules: [
-    { id: "kawakita-saika-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "newest-b3", title: "最新", functionName: "load_newest", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "most-viewed-b3", title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "most-liked-b3", title: "最多喜欢", functionName: "load_most_liked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "guochan-b3", title: "国产AV", functionName: "load_guochan", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "zipai-b3", title: "自拍流出", functionName: "load_zipai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tanhua-b3", title: "探花", functionName: "load_tanhua", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "japan-b3", title: "日本", functionName: "load_japan", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "madou-b3", title: "麻豆传媒", functionName: "load_madou", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "onlyfans-b3", title: "OnlyFans", functionName: "load_onlyfans", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "subtitle-b3", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "shunu-b3", title: "熟女", functionName: "load_shunu", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "juru-b3", title: "巨乳", functionName: "load_juru", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "zhongchu-b3", title: "中出", functionName: "load_zhongchu", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "renqi-b3", title: "人妻", functionName: "load_renqi", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "siwa-b3", title: "丝袜", functionName: "load_siwa", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tangxin-b3", title: "糖心Vlog", functionName: "load_tangxin", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mitao-b3", title: "蜜桃影像", functionName: "load_mitao", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "tianmei-b3", title: "天美传媒", functionName: "load_tianmei", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "studio91-b3", title: "91制片厂", functionName: "load_91", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingkong-b3", title: "星空无限", functionName: "load_xingkong", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "jingdong-b3", title: "精东影业", functionName: "load_jingdong", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "xingba-b3", title: "杏吧传媒", functionName: "load_xingba", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ai-drama-b3", title: "AI短剧", functionName: "load_ai_drama", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "modern-b3", title: "现代", functionName: "load_modern", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "city-b3", title: "都市", functionName: "load_city", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b4", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "newest-b4", title: "最新", functionName: "load_newest", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "most-viewed-b4", title: "最多观看", functionName: "load_most_viewed", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "most-liked-b4", title: "最多喜欢", functionName: "load_most_liked", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "guochan-b4", title: "国产AV", functionName: "load_guochan", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "zipai-b4", title: "自拍流出", functionName: "load_zipai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tanhua-b4", title: "探花", functionName: "load_tanhua", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "japan-b4", title: "日本", functionName: "load_japan", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "madou-b4", title: "麻豆传媒", functionName: "load_madou", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "onlyfans-b4", title: "OnlyFans", functionName: "load_onlyfans", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "subtitle-b4", title: "中文字幕", functionName: "load_subtitle", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "shunu-b4", title: "熟女", functionName: "load_shunu", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "juru-b4", title: "巨乳", functionName: "load_juru", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "zhongchu-b4", title: "中出", functionName: "load_zhongchu", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "renqi-b4", title: "人妻", functionName: "load_renqi", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "siwa-b4", title: "丝袜", functionName: "load_siwa", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tangxin-b4", title: "糖心Vlog", functionName: "load_tangxin", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mitao-b4", title: "蜜桃影像", functionName: "load_mitao", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "tianmei-b4", title: "天美传媒", functionName: "load_tianmei", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "studio91-b4", title: "91制片厂", functionName: "load_91", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xingkong-b4", title: "星空无限", functionName: "load_xingkong", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "jingdong-b4", title: "精东影业", functionName: "load_jingdong", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "xingba-b4", title: "杏吧传媒", functionName: "load_xingba", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ai-drama-b4", title: "AI短剧", functionName: "load_ai_drama", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "modern-b4", title: "现代", functionName: "load_modern", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "city-b4", title: "都市", functionName: "load_city", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 60, params: [] }
   ],
-  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b4", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -195,19 +195,10 @@ async function fetchListPages(urlForPage, page, label) {
     }
     if (!firstItems.length) throw new Error((label || "列表") +
       "第一页没有解析到影片：" + urlForPage(1));
-    stride = firstItems.length >= 50 ? 1 :
-      Math.min(3, Math.ceil(50 / firstItems.length));
+    stride = 1;
     lastListStride = stride;
     startItems = firstItems;
-  } else {
-    try {
-      const probe = parseList(await fetchHtml(urlForPage(1), 3000));
-      if (!probe.length) return [];
-      stride = probe.length >= 50 ? 1 :
-        Math.min(3, Math.ceil(50 / probe.length));
-      lastListStride = stride;
-    } catch (e) { stride = lastListStride || 2; }
-  }
+  } else { stride = 1; } // no page-1 probe: single page (2026-12-30 speed)
   const start = (page - 1) * stride + 1;
   if (!startItems) {
     try {

@@ -6,7 +6,7 @@
 var WidgetMetadata = {
   id: "com.mia.hanime1",
   title: "Hanime1",
-  version: "1.0.9",
+  version: "1.0.10",
   detailCacheDuration: 60,
   requiredVersion: "0.0.7",
   contentType: "video",
@@ -14,18 +14,18 @@ var WidgetMetadata = {
   author: "Mia",
   site: "https://hanime1.baby",
   modules: [
-    { id: "kawakita-saika-b3", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "new-b3", title: "最新上市", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "upload-b3", title: "最新上传", functionName: "load_upload", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ribang-b3", title: "里番", functionName: "load_ribang", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "motion-b3", title: "Motion Anime", functionName: "load_motion", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "3dcg-b3", title: "3DCG", functionName: "load_3dcg", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "ai-b3", title: "AI生成", functionName: "load_ai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "mmd-b3", title: "MMD", functionName: "load_mmd", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
-    { id: "cosplay-b3", title: "Cosplay", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "kawakita-saika-b4", title: "河北彩花", functionName: "load_kawakita_saika", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "new-b4", title: "最新上市", functionName: "load_new", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "upload-b4", title: "最新上传", functionName: "load_upload", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ribang-b4", title: "里番", functionName: "load_ribang", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "motion-b4", title: "Motion Anime", functionName: "load_motion", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "3dcg-b4", title: "3DCG", functionName: "load_3dcg", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "ai-b4", title: "AI生成", functionName: "load_ai", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "mmd-b4", title: "MMD", functionName: "load_mmd", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
+    { id: "cosplay-b4", title: "Cosplay", functionName: "load_cosplay", type: "video", cacheDuration: 300, params: [{ name: "page", title: "页码", type: "page" }] },
     { id: "loadResource", title: "播放资源", functionName: "loadResource", type: "stream", cacheDuration: 10, params: [] } // signed mp4: keep 10s, do not extend
   ],
-  search: { id: "search-b3", title: "搜索", functionName: "search", cacheDuration: 300,
+  search: { id: "search-b4", title: "搜索", functionName: "search", cacheDuration: 300,
     params: [{ name: "page", title: "页码", type: "page" }] }
 };
 
@@ -167,19 +167,10 @@ async function fetchListPages(urlForPage, page, label) {
     }
     if (!firstItems.length) throw new Error((label || "列表") +
       "第一页没有解析到影片：" + urlForPage(1));
-    stride = firstItems.length >= 50 ? 1 :
-      Math.min(5, Math.ceil(50 / firstItems.length));
+    stride = 1;
     lastListStride = stride;
     startItems = firstItems;
-  } else {
-    try {
-      const probe = parseList(await fetchHtml(urlForPage(1), undefined, 3000));
-      if (!probe.length) return [];
-      stride = probe.length >= 50 ? 1 :
-        Math.min(5, Math.ceil(50 / probe.length));
-      lastListStride = stride;
-    } catch (e) { stride = lastListStride || 2; }
-  }
+  } else { stride = 1; } // no page-1 probe: single page (2026-12-30 speed)
   const start = (page - 1) * stride + 1;
   if (!startItems) {
     try {
