@@ -5,8 +5,8 @@
 var WidgetMetadata = {
   id: "com.mia.ixxx",
   title: "iXXX",
-  version: "1.0.19",
-  detailCacheDuration: 60,
+  version: "1.0.20",
+  detailCacheDuration: 30,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "iXXX 聚合搜索公开页面列表、搜索与播放（外站来源解析直链）",
@@ -1279,11 +1279,76 @@ function titleWords(title) {
     .split(/\s+/).filter(function (w) { return w.length > 2; }).slice(0, 5).join(" ");
 }
 
+
+// Related background fetch (2026-12-30, Mia: 推荐要抓但可以后抓):
+// Rex has no lazy relatedItems mechanism -- loadDetail returns once.
+// So: start the actress/maker/related-search fetch early, never await
+// it for the first screen, write results to Widget.storage; the next
+// detail load (detailCacheDuration shortened to 30s on these sites)
+// merges the cached full related list. If the fetch happens to finish
+// while the rest of the detail is still loading, it is included in
+// this very response. Failures are swallowed (no unhandled rejection,
+// no empty-result cache poisoning); a 15s claim stamp stops duplicate
+// background fetches across JS contexts.
+var __relatedInFlight = {};
+function cachedRelated(link) {
+  try {
+    var raw = Widget.storage.get("ixxx:related:v1:" + link);
+    var o = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : null;
+    if (o && Array.isArray(o.items) && o.items.length &&
+        Date.now() - o.t < 3600000) return o.items;
+  } catch (e) {}
+  return null;
+}
+function scheduleRelated(link, fetchFn) {
+  var cached = cachedRelated(link);
+  if (cached) return { done: true, items: cached };
+  var key = "ixxx:related:v1:" + link;
+  if (__relatedInFlight[key]) return __relatedInFlight[key];
+  var state = { done: false, items: [] };
+  try {
+    var craw = Widget.storage.get(key + ":claim");
+    var c = craw ? (typeof craw === "string" ? JSON.parse(craw) : craw) : null;
+    if (c && Date.now() - c.t < 15000) return state;
+    Widget.storage.set(key + ":claim", JSON.stringify({ t: Date.now() }));
+  } catch (e) {}
+  __relatedInFlight[key] = state;
+  Promise.resolve().then(fetchFn).then(function (items) {
+    items = (items || []).slice(0, 24);
+    state.done = true; state.items = items;
+    if (items.length) {
+      try {
+        Widget.storage.set(key, JSON.stringify({ t: Date.now(),
+          items: items.map(function (it) {
+            return { id: it.id, link: it.link, title: it.title, type: it.type,
+              mediaType: it.mediaType, posterPath: it.posterPath,
+              coverUrl: it.coverUrl, genreTitle: it.genreTitle,
+              durationText: it.durationText,
+              customHeaders: it.customHeaders, headers: it.headers };
+          }) }));
+      } catch (e) {}
+    }
+  }).catch(function () { state.done = true; })
+    .then(function () { delete __relatedInFlight[key]; });
+  return state;
+}
+function relatedNow(state, fallback) {
+  return (state && state.done && state.items && state.items.length)
+    ? state.items : (fallback || []);
+}
+
 async function buildDetail(link) {
   var target = await ownTarget(link);
   var meta = target.meta || {};
   if (!target.upstream)
     throw new Error("无法识别该影片的来源地址（聚合链接已失效或站点结构已变化）");
+  // Related search: background fetch from list-card meta, never
+  // awaited for the first screen; cached for next detail load.
+  var relatedKw = (meta.authors && meta.authors[0]) || titleWords(meta.title || "");
+  var relatedState = relatedKw ? scheduleRelated(link, async function () {
+    var items = await searchListSingle(relatedKw, 1, Date.now() + 15000);
+    return (items || []).filter(function (it) { return it.link !== link; }).slice(0, 24);
+  }) : null;
   var resolved = await resolveUpstream(target.upstream, target.presetHtml || "");
   var streams = resolved.streams;
   if (!streams.length) {
@@ -1365,11 +1430,17 @@ async function buildDetail(link) {
       "。播放直链解析自来源站公开播放器配置。";
   var relatedItems = (pageExtra.relatedItems || [])
     .filter(function (it) { return it.link !== link; }).slice(0, 24);
-  // Related-search fetch dropped (2026-12-30 speed): own-host
-  // search is POST->GET->slug behind Cloudflare retries and sat
-  // serially at the end of buildDetail after streams were ready;
-  // its 4s cap cannot cut it without setTimeout. Related items
-  // now only come from the detail page itself, if any.
+  // Related: page cards first screen; background search results
+  // merge in when cached/finished (see scheduleRelated above). If
+  // meta had no keyword, schedule now from the resolved title.
+  if (!relatedState) {
+    var kw2 = (peoples[0] && peoples[0].title) || titleWords(title);
+    if (kw2) relatedState = scheduleRelated(link, async function () {
+      var items = await searchListSingle(kw2, 1, Date.now() + 15000);
+      return (items || []).filter(function (it) { return it.link !== link; }).slice(0, 24);
+    });
+  }
+  relatedItems = relatedNow(relatedState, relatedItems);
   var briefName = briefFromParts(title, desc, mergedExtra, genreItems, source);
   cacheStreams(link, streams, briefName);
   cacheStreamUrls(streams, briefName);

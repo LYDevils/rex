@@ -6,8 +6,8 @@
 var WidgetMetadata = {
   id: "com.mia.123av",
   title: "123AV",
-  version: "1.0.17",
-  detailCacheDuration: 300,
+  version: "1.0.18",
+  detailCacheDuration: 30,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "123AV 公开页面列表、搜索与播放",
@@ -633,6 +633,64 @@ function codeFromParams(params, link) {
 }
 
 
+
+// Related background fetch (2026-12-30, Mia: 推荐要抓但可以后抓):
+// Rex has no lazy relatedItems mechanism -- loadDetail returns once.
+// So: start the actress/maker/related-search fetch early, never await
+// it for the first screen, write results to Widget.storage; the next
+// detail load (detailCacheDuration shortened to 30s on these sites)
+// merges the cached full related list. If the fetch happens to finish
+// while the rest of the detail is still loading, it is included in
+// this very response. Failures are swallowed (no unhandled rejection,
+// no empty-result cache poisoning); a 15s claim stamp stops duplicate
+// background fetches across JS contexts.
+var __relatedInFlight = {};
+function cachedRelated(link) {
+  try {
+    var raw = Widget.storage.get("123av:related:v1:" + link);
+    var o = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : null;
+    if (o && Array.isArray(o.items) && o.items.length &&
+        Date.now() - o.t < 3600000) return o.items;
+  } catch (e) {}
+  return null;
+}
+function scheduleRelated(link, fetchFn) {
+  var cached = cachedRelated(link);
+  if (cached) return { done: true, items: cached };
+  var key = "123av:related:v1:" + link;
+  if (__relatedInFlight[key]) return __relatedInFlight[key];
+  var state = { done: false, items: [] };
+  try {
+    var craw = Widget.storage.get(key + ":claim");
+    var c = craw ? (typeof craw === "string" ? JSON.parse(craw) : craw) : null;
+    if (c && Date.now() - c.t < 15000) return state;
+    Widget.storage.set(key + ":claim", JSON.stringify({ t: Date.now() }));
+  } catch (e) {}
+  __relatedInFlight[key] = state;
+  Promise.resolve().then(fetchFn).then(function (items) {
+    items = (items || []).slice(0, 24);
+    state.done = true; state.items = items;
+    if (items.length) {
+      try {
+        Widget.storage.set(key, JSON.stringify({ t: Date.now(),
+          items: items.map(function (it) {
+            return { id: it.id, link: it.link, title: it.title, type: it.type,
+              mediaType: it.mediaType, posterPath: it.posterPath,
+              coverUrl: it.coverUrl, genreTitle: it.genreTitle,
+              durationText: it.durationText,
+              customHeaders: it.customHeaders, headers: it.headers };
+          }) }));
+      } catch (e) {}
+    }
+  }).catch(function () { state.done = true; })
+    .then(function () { delete __relatedInFlight[key]; });
+  return state;
+}
+function relatedNow(state, fallback) {
+  return (state && state.done && state.items && state.items.length)
+    ? state.items : (fallback || []);
+}
+
 // Code-search cache (2026-12-30 speed): detail version search and
 // cross-site loadResource answering run the SAME 番号 search; without
 // a timer the 4s caps cannot cut a slow search, so reuse the parsed
@@ -836,6 +894,9 @@ function detailExtra(html, $, slug, cover) {
     if (viewsM) extra.lines.push("观看：" + viewsM[1]);
     extra.relatedItems = labelVersions(parseList(html)
       .filter(function (x) { return x.id !== slug; })).slice(0, 24);
+    extra.relatedUrls = [((rows["演员"] || {}).links || [])[0],
+      ((rows["制作商"] || {}).links || [])[0]]
+      .filter(Boolean).map(function (l) { return l.href; }).filter(Boolean);
   } catch (e) {}
   return extra;
 }
@@ -930,10 +991,22 @@ async function loadDetail(link) {
   // actress/maker related fetch can also run parallel to
   // extractStreams instead of serially after the version await.
   const extra = detailExtra(html, $, slug, cover);
-  // Actress/maker related fetch dropped (2026-12-30 speed): serial
-  // full pages competing with the embed stream chain, cap cannot
-  // cut them without setTimeout. Page-parsed related + version
-  // items below remain.
+  // Actress/maker related: background fetch, never awaited for the
+  // first screen; cached for next detail load (see scheduleRelated).
+  const relatedState = (extra.relatedUrls && extra.relatedUrls.length)
+    ? scheduleRelated(link, async function () {
+        for (const href of extra.relatedUrls) {
+          try {
+            const u = /^https?:\/\//i.test(href) ? href
+              : "https://123av.online" + (href.charAt(0) === "/" ? href : "/" + href);
+            const items = labelVersions(parseList(await fetchHtml(u, null, 12000)))
+              .filter(function (x) { return x.id !== slug; }).slice(0, 24);
+            if (items.length) return items;
+          } catch (e) {}
+        }
+        return [];
+      })
+    : { done: true, items: [] };
   const relatedPromise = Promise.resolve(extra.relatedItems);
   const streams = await extractStreams(html, link);
   if (!streams.length) throw new Error("未找到播放源（站点结构可能已变化）");
@@ -996,7 +1069,7 @@ async function loadDetail(link) {
     withTimeout(relatedPromise, 4000, extra.relatedItems)
   ]);
   const versionItems = nonEssential[0];
-  extra.relatedItems = nonEssential[1];
+  extra.relatedItems = relatedNow(relatedState, nonEssential[1]);
   if (versionItems.length) {
     const vIds = {};
     versionItems.forEach(function (it) { vIds[it.id] = 1; });

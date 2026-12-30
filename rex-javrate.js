@@ -6,8 +6,8 @@
 var WidgetMetadata = {
   id: "com.mia.javrate",
   title: "JavRate",
-  version: "1.4.44",
-  detailCacheDuration: 60,
+  version: "1.4.45",
+  detailCacheDuration: 30,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "JavRate 公开页面列表、搜索与播放",
@@ -866,6 +866,64 @@ async function expandVersionsLimit2(versions, fn) {
 // Only return [] when nothing identifies a JavRate film (other modules'
 // detail pages must not get our resources).
 
+
+// Related background fetch (2026-12-30, Mia: 推荐要抓但可以后抓):
+// Rex has no lazy relatedItems mechanism -- loadDetail returns once.
+// So: start the actress/maker/related-search fetch early, never await
+// it for the first screen, write results to Widget.storage; the next
+// detail load (detailCacheDuration shortened to 30s on these sites)
+// merges the cached full related list. If the fetch happens to finish
+// while the rest of the detail is still loading, it is included in
+// this very response. Failures are swallowed (no unhandled rejection,
+// no empty-result cache poisoning); a 15s claim stamp stops duplicate
+// background fetches across JS contexts.
+var __relatedInFlight = {};
+function cachedRelated(link) {
+  try {
+    var raw = Widget.storage.get("javrate:related:v1:" + link);
+    var o = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : null;
+    if (o && Array.isArray(o.items) && o.items.length &&
+        Date.now() - o.t < 3600000) return o.items;
+  } catch (e) {}
+  return null;
+}
+function scheduleRelated(link, fetchFn) {
+  var cached = cachedRelated(link);
+  if (cached) return { done: true, items: cached };
+  var key = "javrate:related:v1:" + link;
+  if (__relatedInFlight[key]) return __relatedInFlight[key];
+  var state = { done: false, items: [] };
+  try {
+    var craw = Widget.storage.get(key + ":claim");
+    var c = craw ? (typeof craw === "string" ? JSON.parse(craw) : craw) : null;
+    if (c && Date.now() - c.t < 15000) return state;
+    Widget.storage.set(key + ":claim", JSON.stringify({ t: Date.now() }));
+  } catch (e) {}
+  __relatedInFlight[key] = state;
+  Promise.resolve().then(fetchFn).then(function (items) {
+    items = (items || []).slice(0, 24);
+    state.done = true; state.items = items;
+    if (items.length) {
+      try {
+        Widget.storage.set(key, JSON.stringify({ t: Date.now(),
+          items: items.map(function (it) {
+            return { id: it.id, link: it.link, title: it.title, type: it.type,
+              mediaType: it.mediaType, posterPath: it.posterPath,
+              coverUrl: it.coverUrl, genreTitle: it.genreTitle,
+              durationText: it.durationText,
+              customHeaders: it.customHeaders, headers: it.headers };
+          }) }));
+      } catch (e) {}
+    }
+  }).catch(function () { state.done = true; })
+    .then(function () { delete __relatedInFlight[key]; });
+  return state;
+}
+function relatedNow(state, fallback) {
+  return (state && state.done && state.items && state.items.length)
+    ? state.items : (fallback || []);
+}
+
 // Code-search cache (2026-12-30 speed): detail version search and
 // cross-site loadResource answering run the SAME 番号 search; without
 // a timer the 4s caps cannot cut a slow search, so reuse the parsed
@@ -1249,9 +1307,17 @@ async function loadDetail(link) {
   // remains of these two, never their serial sum. Each promise
   // swallows its own failure and degrades exactly as before (also
   // keeps the no-streams throw below free of unhandled rejections).
-  // Actress-page related fetch dropped (2026-12-30 speed): full
-  // extra page competing with the signed player chain; related
-  // falls back to this page's own cards + version items below.
+  // Actress related: background fetch, never awaited (signed
+  // variants must not age waiting for it); cached for next detail
+  // load, included now only if already finished. See scheduleRelated.
+  const relatedState = actorHrefs.length ? scheduleRelated(link, async function () {
+    const path = await resolveActorListPath(b,
+      actorHrefs[0].replace(/^https?:\/\/[^/]+/i, ""));
+    const items = labelVersions(parseList(
+      await fetchHtml(b + encodeURI(decodeURI(path)), b + "/"), b))
+      .filter(function (it) { return it.id !== selfId; }).slice(0, 24);
+    return items;
+  }) : { done: true, items: [] };
   const actressRelatedP = Promise.resolve([]);
   // Same-番号 versions merged as front related entries (无码/中字/普通):
   // search the 番号, label by title badges, include self marked 当前 so
@@ -1351,7 +1417,7 @@ async function loadDetail(link) {
     withTimeout(actressRelatedP, 4000, []),
     withTimeout(versionItemsP, 4000, [])
   ]);
-  let relatedItems = relatedPair[0];
+  let relatedItems = relatedNow(relatedState, relatedPair[0]);
   if (!relatedItems.length) {
     try {
       relatedItems = labelVersions(parseList(html, b)

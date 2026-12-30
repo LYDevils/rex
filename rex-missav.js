@@ -3,8 +3,8 @@
 var WidgetMetadata = {
   id: "com.mia.missav",
   title: "MissAV",
-  version: "1.4.41",
-  detailCacheDuration: 300,
+  version: "1.4.42",
+  detailCacheDuration: 30,
   requiredVersion: "0.0.7",
   contentType: "video",
   description: "MissAV 公开页面列表、搜索与播放",
@@ -581,6 +581,64 @@ function codeFromParams(params, link) {
 
 // Playback resources: one entry per quality, Rex groups/filters by description (720P/480P/360P).
 
+
+// Related background fetch (2026-12-30, Mia: 推荐要抓但可以后抓):
+// Rex has no lazy relatedItems mechanism -- loadDetail returns once.
+// So: start the actress/maker/related-search fetch early, never await
+// it for the first screen, write results to Widget.storage; the next
+// detail load (detailCacheDuration shortened to 30s on these sites)
+// merges the cached full related list. If the fetch happens to finish
+// while the rest of the detail is still loading, it is included in
+// this very response. Failures are swallowed (no unhandled rejection,
+// no empty-result cache poisoning); a 15s claim stamp stops duplicate
+// background fetches across JS contexts.
+var __relatedInFlight = {};
+function cachedRelated(link) {
+  try {
+    var raw = Widget.storage.get("missav:related:v1:" + link);
+    var o = raw ? (typeof raw === "string" ? JSON.parse(raw) : raw) : null;
+    if (o && Array.isArray(o.items) && o.items.length &&
+        Date.now() - o.t < 3600000) return o.items;
+  } catch (e) {}
+  return null;
+}
+function scheduleRelated(link, fetchFn) {
+  var cached = cachedRelated(link);
+  if (cached) return { done: true, items: cached };
+  var key = "missav:related:v1:" + link;
+  if (__relatedInFlight[key]) return __relatedInFlight[key];
+  var state = { done: false, items: [] };
+  try {
+    var craw = Widget.storage.get(key + ":claim");
+    var c = craw ? (typeof craw === "string" ? JSON.parse(craw) : craw) : null;
+    if (c && Date.now() - c.t < 15000) return state;
+    Widget.storage.set(key + ":claim", JSON.stringify({ t: Date.now() }));
+  } catch (e) {}
+  __relatedInFlight[key] = state;
+  Promise.resolve().then(fetchFn).then(function (items) {
+    items = (items || []).slice(0, 24);
+    state.done = true; state.items = items;
+    if (items.length) {
+      try {
+        Widget.storage.set(key, JSON.stringify({ t: Date.now(),
+          items: items.map(function (it) {
+            return { id: it.id, link: it.link, title: it.title, type: it.type,
+              mediaType: it.mediaType, posterPath: it.posterPath,
+              coverUrl: it.coverUrl, genreTitle: it.genreTitle,
+              durationText: it.durationText,
+              customHeaders: it.customHeaders, headers: it.headers };
+          }) }));
+      } catch (e) {}
+    }
+  }).catch(function () { state.done = true; })
+    .then(function () { delete __relatedInFlight[key]; });
+  return state;
+}
+function relatedNow(state, fallback) {
+  return (state && state.done && state.items && state.items.length)
+    ? state.items : (fallback || []);
+}
+
 // Code-search cache (2026-12-30 speed): detail version search and
 // cross-site loadResource answering run the SAME 番号 search; without
 // a timer the 4s caps cannot cut a slow search, so reuse the parsed
@@ -986,10 +1044,23 @@ async function loadDetail(link) {
   // variant expansion only depend on the parsed detail page, not on each
   // other: run them in parallel and merge in the original order below.
   // Inside related, maker stays a fallback for the actress page (serial).
-  // Actress-page related fetch dropped (2026-12-30 speed): it was a
-  // full extra page competing with the version search + playlist
-  // probe, and without setTimeout its 4s cap could not cut it.
-  // Related now = same-番号 version items (below) only.
+  // Actress/maker related: background fetch, never awaited for the
+  // first screen (see scheduleRelated). Starts now so it can finish
+  // alongside the version search + playlist probe.
+  const makerHref = (((info["发行商"] || info["發行商"] || info["厂商"] || info["廠商"] || {}).links || [])[0] || {}).href || "";
+  const relatedState = scheduleRelated(link, async function () {
+    const urls = [actressHrefs[0], makerHref].filter(Boolean).map(function (u) {
+      return /^https?:\/\//i.test(u) ? u : "https://missav.media" + (u.charAt(0) === "/" ? u : "/" + u);
+    });
+    for (const u of urls) {
+      try {
+        const items = labelVersions(parseList(await fetchHtml(u, 12000)))
+          .filter(function (it) { return it.id !== slug; }).slice(0, 24);
+        if (items.length) return items;
+      } catch (e) {}
+    }
+    return [];
+  });
   const relatedPromise = Promise.resolve([]);
   const versionPromise = (async function () {
     let versionItems = [];
@@ -1035,7 +1106,7 @@ async function loadDetail(link) {
     withTimeout(tierPromise, 4000,
       streams.filter(function (u) { return qualityNum(u) > 0; }))
   ]);
-  let relatedItems = parallelResults[0];
+  let relatedItems = relatedNow(relatedState, parallelResults[0]);
   const versionItems = parallelResults[1];
   let tierUrls = parallelResults[2];
   if (versionItems.length) {
