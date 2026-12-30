@@ -1,5 +1,5 @@
 {
-  "description": "Rex 模块合集｜MissAV + JavRate + Pornhub + RedTube + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + MissTV + Jable + MissRun + Hanime1 + 麻豆社 + erovi + JAVDay + RouVideo + JavGG + JavMost",
+  "description": "Rex 模块合集｜MissAV + JavRate + Pornhub + RedTube + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + MissTV + Jable + MissRun + Hanime1 + 麻豆社 + erovi + JAVDay + RouVideo + iXXX + JavGG + JavMost",
   "icon": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "logo": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "name": "mia-collection",
@@ -184,6 +184,16 @@
       "title": "RouVideo 肉视频",
       "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-rouvideo.js",
       "version": "1.0.10"
+    },
+    {
+      "author": "Mia",
+      "description": "iXXX 聚合搜索列表、搜索与播放（外站来源解析直链）",
+      "icon": "",
+      "id": "com.mia.ixxx",
+      "requiredVersion": "0.0.7",
+      "title": "iXXX",
+      "url": "https://raw.githubusercontent.com/LYDevils/rex/main/rex-ixxx.js",
+      "version": "1.0.18"
     },
     {
       "author": "Mia",
