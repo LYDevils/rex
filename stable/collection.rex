@@ -1,5 +1,5 @@
 {
-  "description": "正式版（stable）：日常测试改动不影响本版，更新由 Mia 测试确认后发布。｜Rex 模块合集｜MissAV + JavRate + Pornhub + RedTube + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + MissTV + Jable + MissRun + Hanime1 + 麻豆社 + JAVDay + RouVideo + iXXX + JavGG + JavMost",
+  "description": "正式版 v1.0.0（stable）：日常测试改动不影响本版，更新由 Mia 测试确认后发布。｜Rex 模块合集｜MissAV + JavRate + Pornhub + RedTube + xHamster + XVideos + YouPorn + 123AV + Eporner + Thumbzilla + MissTV + Jable + MissRun + Hanime1 + 麻豆社 + JAVDay + RouVideo + iXXX + JavGG + JavMost",
   "icon": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "logo": "https://images.weserv.nl/?url=ssl:d-surrit.mrstcdn.store/snos-535/cover-n.jpg&crop=400,400,375,0&output=jpg",
   "name": "mia-collection-stable",
